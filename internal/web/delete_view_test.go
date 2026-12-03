@@ -42,6 +42,8 @@ func TestNewDeleteView(t *testing.T) {
 				When:     tt.wantWhen,
 				Content:  "+ Jan Kowalski",
 				CloseURL: "/?week=2026-11-02",
+				Title:    "Usunąć intencję?",
+				week:     "2026-11-02",
 			}
 			if got != want {
 				t.Errorf("newDeleteView = %+v, want %+v", got, want)

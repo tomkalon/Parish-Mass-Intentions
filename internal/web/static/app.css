@@ -3516,6 +3516,94 @@ a.series-day:hover {
 	margin-left: auto;
 }
 
+.series-buttons {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	margin-left: auto;
+}
+
+.series-buttons .button-small {
+	margin-left: 0;
+}
+
+.series-pager {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	margin-top: 16px;
+	color: var(--muted);
+	font-size: 14px;
+}
+
+.series-pager .button-small {
+	margin-left: 0;
+}
+
+.series-undo {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px 16px;
+	margin: 0 0 14px;
+	padding: 10px 14px;
+	border-radius: var(--radius);
+	background: var(--bg);
+	font-size: 15px;
+}
+
+.series-undo .button-small {
+	margin-left: auto;
+	background: var(--surface);
+	font-family: var(--font-ui);
+	cursor: pointer;
+}
+
+.series-pinned {
+	margin: 0 0 8px;
+	color: var(--muted);
+	font-size: 11px;
+	font-weight: 700;
+	letter-spacing: .1em;
+	text-transform: uppercase;
+}
+
+.series-list + .archive-table {
+	margin-top: 20px;
+}
+
+.archive-note {
+	margin: 12px 0 0;
+}
+
+.dialog-actions-stack {
+	flex-wrap: wrap;
+}
+
+.dialog-choices {
+	display: grid;
+	gap: 14px;
+}
+
+.dialog-choice {
+	display: grid;
+	justify-items: start;
+	gap: 6px;
+	padding: 12px 14px;
+	border: 1px solid var(--line);
+	border-radius: var(--radius);
+}
+
+.dialog-choice .hint,
+.dialog-choices > .hint {
+	margin: 0;
+}
+
+.dialog-effect {
+	color: var(--ink-2);
+}
+
 .series-empty {
 	margin: 0;
 	padding: 24px;

@@ -121,6 +121,7 @@ func RegisterRoutes(router chi.Router, db *gorm.DB, opts Options) {
 		r.Post("/clear", h.clearWeek)
 		r.Post("/trash/{batch}/restore", h.restoreTrash)
 		r.Post("/series/{id}/stop", h.stopSeries)
+		r.Post("/series/{id}/delete", h.deleteSeries)
 		r.Post("/days/{date}", h.saveFeast)
 		r.Post("/feasts/import", h.importFeasts)
 		r.Post("/settings", h.saveSettings)
@@ -226,6 +227,24 @@ func (h *handler) week(w http.ResponseWriter, r *http.Request) {
 		}
 
 		d := newDeleteView(start, intention)
+		all := query.Get("all") == "1"
+		valid := !all
+		if intention.SeriesID > 0 {
+			summary, err := gregorian.Load(h.db, intention.SeriesID, h.now())
+			switch {
+			case errors.Is(err, gregorian.ErrSeriesNotFound):
+			case err != nil:
+				log.Printf("error loading gregorian series %d: %v", intention.SeriesID, err)
+				serverError(w)
+				return
+			default:
+				valid = d.addSeries(summary, intention.ID, h.now(), all)
+			}
+		}
+		if !valid {
+			http.Error(w, "całą serię można usunąć tylko z pierwszej Mszy serii (1/30)", http.StatusBadRequest)
+			return
+		}
 		state.delete = &d
 	case query.Get("edit") != "":
 		intention, ok := h.findIntention(w, query.Get("edit"))
@@ -297,7 +316,7 @@ func (h *handler) week(w http.ResponseWriter, r *http.Request) {
 	case query.Get("gregorian") != "":
 		g, err := parseGregorianQuery(query)
 		if err != nil {
-			http.Error(w, "nieprawidłowe parametry okna mszy gregoriańskich, oczekiwano gregorian=active|done[&series=ID]", http.StatusBadRequest)
+			http.Error(w, "nieprawidłowe parametry okna mszy gregoriańskich, oczekiwano gregorian=active|done|archive[&series=ID][&page=N]", http.StatusBadRequest)
 			return
 		}
 
@@ -1244,13 +1263,14 @@ func (h *handler) save(w http.ResponseWriter, r *http.Request, intention intenti
 
 	step := 0
 	if seriesID > 0 {
-		isGregorian, deceased, outside = true, true, summary.Series.IsOutsideParish
+		isGregorian, deceased = true, true
 		for i, m := range summary.Masses {
 			if m.ID == intention.ID {
 				step = i + 1
 			}
 		}
 		if step != 1 {
+			outside = summary.Series.IsOutsideParish
 			content = summary.Series.Content
 			amount, amountErr = 0, nil
 			if len(summary.Masses) > 0 && summary.Masses[0].AcceptedOn != "" {
@@ -1335,6 +1355,7 @@ func (h *handler) save(w http.ResponseWriter, r *http.Request, intention intenti
 	newSeries := intention.ID == 0 && seriesID == 0 && isGregorian && !copying
 	rename := seriesID > 0 && step == 1 && input.Content != summary.Series.Content
 	syncAccepted := seriesID > 0 && step == 1 && input.AcceptedOn != "" && input.AcceptedOn != intention.AcceptedOn
+	moveSeries := seriesID > 0 && step == 1 && input.IsOutsideParish != summary.Series.IsOutsideParish
 
 	err = h.db.Transaction(func(tx *gorm.DB) error {
 		switch {
@@ -1355,6 +1376,12 @@ func (h *handler) save(w http.ResponseWriter, r *http.Request, intention intenti
 		}
 		if syncAccepted {
 			err := gregorian.SetAccepted(tx, seriesID, input.AcceptedOn)
+			if err != nil {
+				return err
+			}
+		}
+		if moveSeries {
+			err := gregorian.SetOutside(tx, seriesID, input.IsOutsideParish)
 			if err != nil {
 				return err
 			}
@@ -1571,20 +1598,15 @@ func (h *handler) renderWeek(w http.ResponseWriter, status int, start time.Time,
 		markUnpaid(view.Days)
 	}
 	if state.gregorian != nil {
-		var closed []gregorian.Summary
-		var total int64
-		if state.gregorian.tab == seriesClosed || (state.gregorian.open > 0 && !containsSeries(active, state.gregorian.open)) {
-			closed, total, err = gregorian.Closed(h.db, h.now(), closedSeriesLimit)
-		} else {
-			total, err = gregorian.CountClosed(h.db, h.now())
-		}
+		g, err := h.gregorianDialog(*state.gregorian, start, active)
 		if err != nil {
 			log.Printf("error loading closed gregorian series: %v", err)
 			serverError(w)
 			return
 		}
-
-		g := newGregorianView(*state.gregorian, start, h.now(), active, closed, total)
+		if state.undo != nil {
+			g.CloseURL = deletedURL(start, state.undo.Batch)
+		}
 		view.Gregorian = &g
 	}
 	view.ImportError = state.importError
@@ -1637,7 +1659,9 @@ func (h *handler) prepareSeriesForm(form *formView, active []gregorian.Summary) 
 		form.SeriesPaid = paidLabel(summary)
 		form.IsGregorian = true
 		form.IsDeceased = true
-		form.IsOutsideParish = summary.Series.IsOutsideParish
+		if form.SeriesStep != 1 {
+			form.IsOutsideParish = summary.Series.IsOutsideParish
+		}
 
 		return nil
 	}
@@ -1717,7 +1741,44 @@ func (h *handler) stopSeries(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	err = gregorian.Stop(h.db, id, h.now())
+	future := r.PostForm.Get("future")
+	if future != "" && future != "keep" && future != "delete" {
+		http.Error(w, "nieprawidłowy wybór, oczekiwano future=keep|delete", http.StatusBadRequest)
+		return
+	}
+
+	var batch int64
+	var removed []intentions.Intention
+	gone := false
+	err = h.db.Transaction(func(tx *gorm.DB) error {
+		if future == "delete" {
+			var err error
+			removed, err = gregorian.Intentions(tx, id, h.now())
+			if err != nil {
+				return err
+			}
+			if len(removed) > 0 {
+				batch, err = h.trashIntentions(tx, removed)
+				if err != nil {
+					return err
+				}
+				err = trash.MarkStopped(tx, batch, id)
+				if err != nil {
+					return err
+				}
+				_, err = gregorian.Find(tx, id)
+				if errors.Is(err, gregorian.ErrSeriesNotFound) {
+					gone = true
+					return nil
+				}
+				if err != nil {
+					return err
+				}
+			}
+		}
+
+		return gregorian.Stop(tx, id, h.now())
+	})
 	if errors.Is(err, gregorian.ErrSeriesNotFound) {
 		http.Error(w, "nie znaleziono serii gregoriańskiej", http.StatusNotFound)
 		return
@@ -1727,6 +1788,91 @@ func (h *handler) stopSeries(w http.ResponseWriter, r *http.Request) {
 		serverError(w)
 		return
 	}
+	h.discardDrafts(removed)
 
-	http.Redirect(w, r, gregorianURL(start.Format(intentions.DateLayout), seriesClosed, id), http.StatusSeeOther)
+	week := start.Format(intentions.DateLayout)
+	target := gregorianURL(week, seriesClosed, id)
+	if gone {
+		target = gregorianURL(week, seriesActive, 0)
+	}
+	if batch > 0 {
+		target += "&deleted=" + strconv.FormatInt(batch, 10)
+	}
+
+	http.Redirect(w, r, target, http.StatusSeeOther)
+}
+
+func (h *handler) trashIntentions(tx *gorm.DB, list []intentions.Intention) (int64, error) {
+	batch, err := trash.Move(tx, list, time.Time{}, h.now())
+	if err != nil {
+		return 0, err
+	}
+
+	ids := make([]int, 0, len(list))
+	for _, intention := range list {
+		ids = append(ids, intention.ID)
+	}
+	err = tx.Delete(&intentions.Intention{}, ids).Error
+	if err != nil {
+		return 0, err
+	}
+
+	return batch, gregorian.Release(tx, list)
+}
+
+func (h *handler) discardDrafts(list []intentions.Intention) {
+	for _, intention := range list {
+		err := h.drafts.DiscardEdit(intention.ID)
+		if err != nil {
+			log.Printf("error removing draft of deleted intention %d: %v", intention.ID, err)
+		}
+	}
+}
+
+func (h *handler) deleteSeries(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.Atoi(chi.URLParam(r, "id"))
+	if err != nil {
+		http.Error(w, "nieprawidłowy identyfikator serii", http.StatusBadRequest)
+		return
+	}
+
+	err = r.ParseForm()
+	if err != nil {
+		http.Error(w, "nieprawidłowe dane formularza", http.StatusBadRequest)
+		return
+	}
+
+	start, err := postedWeekStart(r)
+	if err != nil {
+		http.Error(w, "nieprawidłowa data tygodnia, oczekiwano RRRR-MM-DD", http.StatusBadRequest)
+		return
+	}
+
+	var batch int64
+	var removed []intentions.Intention
+	err = h.db.Transaction(func(tx *gorm.DB) error {
+		var err error
+		removed, err = gregorian.Intentions(tx, id, time.Time{})
+		if err != nil {
+			return err
+		}
+		if len(removed) == 0 {
+			return gregorian.ErrSeriesNotFound
+		}
+
+		batch, err = h.trashIntentions(tx, removed)
+		return err
+	})
+	if errors.Is(err, gregorian.ErrSeriesNotFound) {
+		http.Error(w, "nie znaleziono serii gregoriańskiej", http.StatusNotFound)
+		return
+	}
+	if err != nil {
+		log.Printf("error deleting gregorian series %d: %v", id, err)
+		serverError(w)
+		return
+	}
+	h.discardDrafts(removed)
+
+	http.Redirect(w, r, deletedURL(start, batch), http.StatusSeeOther)
 }

@@ -72,6 +72,10 @@ func (f formView) StartsSeries() bool {
 	return f.EditID == 0 && f.SeriesID == 0 && f.IsGregorian
 }
 
+func (f formView) OffersEmptyMass() bool {
+	return f.EditID == 0 && !f.SeriesLocked
+}
+
 func (f formView) ContentLocked() bool {
 	return f.SeriesID > 0 && f.SeriesStep != 1
 }

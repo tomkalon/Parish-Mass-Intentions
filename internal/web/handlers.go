@@ -114,6 +114,7 @@ func RegisterRoutes(router chi.Router, db *gorm.DB, opts Options) {
 		r.Use(h.backups.TrackChanges)
 
 		r.Post("/intentions", h.create)
+		r.Post("/masses", h.createEmptyMass)
 		r.Post("/intentions/{id}", h.update)
 		r.Post("/intentions/{id}/delete", h.delete)
 		r.Post("/slots", h.createSlots)
@@ -498,6 +499,91 @@ func (h *handler) pdf(w http.ResponseWriter, r *http.Request) {
 
 func (h *handler) create(w http.ResponseWriter, r *http.Request) {
 	h.save(w, r, intentions.Intention{})
+}
+
+func (h *handler) createEmptyMass(w http.ResponseWriter, r *http.Request) {
+	err := r.ParseForm()
+	if err != nil {
+		http.Error(w, "nieprawidłowe dane formularza", http.StatusBadRequest)
+		return
+	}
+
+	day := r.PostForm.Get("day")
+	massTime := r.PostForm.Get("time")
+	input := intentions.Input{MassAt: day + " " + massTime, Content: "-"}
+	err = h.validate.Struct(input)
+	messages, ok := intentions.ValidationMessages(err)
+	if err != nil && !ok {
+		log.Printf("unexpected validation error: %v", err)
+		serverError(w)
+		return
+	}
+
+	massAtOnly := make(map[string]string)
+	if message, found := messages["mass_at"]; found {
+		massAtOnly["mass_at"] = message
+	}
+	errs := formErrors(day, massTime, massAtOnly, nil)
+
+	var mass intentions.Intention
+	if len(errs) == 0 {
+		mass.MassAt, _ = time.ParseInLocation(intentions.MassAtLayout, input.MassAt, intentions.TimeZone)
+		mass.IsPlaceholder = true
+
+		var taken int64
+		err = h.db.Model(&intentions.Intention{}).Where("mass_at = ? AND is_outside_parish = ?", mass.MassAt, false).Count(&taken).Error
+		if err != nil {
+			log.Printf("error checking the Mass at %s: %v", input.MassAt, err)
+			serverError(w)
+			return
+		}
+		if taken > 0 {
+			errs["time"] = "O tej godzinie jest już Msza – dodaj do niej intencję."
+		}
+	}
+
+	if len(errs) > 0 {
+		start := intentions.NextWeekStart(h.now())
+		if week, parseErr := time.ParseInLocation(intentions.DateLayout, r.PostForm.Get("week"), intentions.TimeZone); parseErr == nil {
+			start = intentions.WeekStart(week)
+		}
+
+		form := newFormView(start, day, massTime)
+		form.Content = r.PostForm.Get("content")
+		form.IsOutsideParish = r.PostForm.Get("outside") == "on"
+		form.IsGregorian = r.PostForm.Get("gregorian") == "on"
+		form.IsDeceased = r.PostForm.Get("deceased") == "on"
+		form.IsHidden = r.PostForm.Get("hidden") == "on"
+		form.Amount = r.PostForm.Get("amount")
+		form.AcceptedOn = strings.TrimSpace(r.PostForm.Get("accepted"))
+		form.SeriesID, _ = strconv.Atoi(r.PostForm.Get("series"))
+		form.Errors = errs
+		if token := r.PostForm.Get("draft_token"); len(token) <= maxDraftToken {
+			form.DraftToken = token
+		}
+		if r.PostForm.Get("from") == fromSearch {
+			h.openedFromSearch(&form)
+		}
+
+		h.renderWeek(w, http.StatusUnprocessableEntity, start, weekState{form: &form})
+		return
+	}
+
+	err = intentions.Save(h.db, &mass)
+	if err != nil {
+		log.Printf("error adding an empty Mass at %s: %v", input.MassAt, err)
+		serverError(w)
+		return
+	}
+	h.finishDraft(r.PostForm.Get("draft_token"))
+
+	week := intentions.WeekStart(mass.MassAt).Format(intentions.DateLayout)
+	if r.PostForm.Get("from") == fromSearch {
+		http.Redirect(w, r, h.backToSearchURL(week, mass.ID), http.StatusSeeOther)
+		return
+	}
+
+	http.Redirect(w, r, fmt.Sprintf("/?week=%s&saved=%d#i-%d", week, mass.ID, mass.ID), http.StatusSeeOther)
 }
 
 func (h *handler) update(w http.ResponseWriter, r *http.Request) {

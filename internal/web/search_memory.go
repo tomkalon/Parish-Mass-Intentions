@@ -101,6 +101,7 @@ func (h *handler) backToSearchURL(week string, saved int) string {
 type searchSaved struct {
 	Label   string
 	WeekURL string
+	Empty   bool
 }
 
 func (h *handler) searchSaved(param string) *searchSaved {
@@ -125,5 +126,6 @@ func (h *handler) searchSaved(param string) *searchSaved {
 	return &searchSaved{
 		Label:   strings.ToLower(weekdayNames[at.Weekday()]) + " " + at.Format("2.1.2006") + ", godz. " + clockLabel(at),
 		WeekURL: fmt.Sprintf("/?week=%s&saved=%d&from=%s#i-%d", week, intention.ID, fromSearch, intention.ID),
+		Empty:   intention.IsPlaceholder,
 	}
 }

@@ -96,12 +96,17 @@
 
 			<div class="field">
 				<label class="label" for="time">Godzina</label>
-				<select class="select{{if .Errors.time}} is-invalid{{end}}" id="time" name="time" required{{if .Errors.time}} aria-invalid="true" aria-describedby="time-error"{{end}}>
-					<option value="">wybierz</option>
-					{{- range .Times}}
-					<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>
+				<div class="time-row">
+					<select class="select{{if .Errors.time}} is-invalid{{end}}" id="time" name="time" required{{if .Errors.time}} aria-invalid="true" aria-describedby="time-error"{{end}}>
+						<option value="">wybierz</option>
+						{{- range .Times}}
+						<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>
+						{{- end}}
+					</select>
+					{{- if .OffersEmptyMass}}
+					<button class="button-small time-empty" type="submit" formaction="/masses" formnovalidate title="Dodaj w wybranym dniu i godzinie Mszę bez intencji – w tygodniu pojawi się jako „do uzupełnienia”">+ Dodaj pustą Mszę</button>
 					{{- end}}
-				</select>
+				</div>
 				{{- with .Errors.time}}
 				<p class="field-error" id="time-error">{{.}}</p>
 				{{- end}}

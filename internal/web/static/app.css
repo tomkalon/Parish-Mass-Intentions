@@ -1163,6 +1163,24 @@ body:has(.toolbar-return) .intention {
 	font-size: 13px;
 }
 
+.time-row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px 12px;
+}
+
+.time-empty {
+	margin-left: 0;
+	background: var(--surface);
+	font-family: var(--font-ui);
+	cursor: pointer;
+}
+
+.time-empty:hover {
+	border-color: var(--accent);
+}
+
 .select {
 	width: 170px;
 	height: 42px;

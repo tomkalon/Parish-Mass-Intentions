@@ -1455,8 +1455,10 @@ a.badge-funeral:hover {
 
 .count-badge {
 	position: absolute;
-	top: -7px;
-	right: -7px;
+	top: -8px;
+	right: 1px;
+	z-index: 3;
+	pointer-events: none;
 	min-width: 20px;
 	height: 20px;
 	padding: 0 5px;

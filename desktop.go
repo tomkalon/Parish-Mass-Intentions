@@ -78,6 +78,10 @@ func programPath() string {
 	return exe
 }
 
+func fullScreenWindow() func() {
+	return window.keepMaximised
+}
+
 func restartProgram() func(string) error {
 	return window.restart
 }
@@ -96,6 +100,7 @@ func run(router http.Handler, dataDir string, backups *backup.Backups) error {
 		Windows:          &windows.Options{WebviewUserDataPath: filepath.Join(dataDir, "webview")},
 		OnStartup:        window.startup,
 		OnBeforeClose:    window.beforeClose,
+		OnShutdown:       window.shutdown,
 		SingleInstanceLock: &options.SingleInstanceLock{
 			UniqueId:               "go-parafia-b6a1c0e4-intencje",
 			OnSecondInstanceLaunch: window.bringToFront,
@@ -104,10 +109,40 @@ func run(router http.Handler, dataDir string, backups *backup.Backups) error {
 }
 
 type desktopWindow struct {
-	mu       sync.Mutex
-	ctx      context.Context
-	backups  *backup.Backups
-	updating atomic.Bool
+	mu        sync.Mutex
+	ctx       context.Context
+	backups   *backup.Backups
+	updating  atomic.Bool
+	closed    atomic.Bool
+	maximised sync.Once
+}
+
+func (w *desktopWindow) keepMaximised() {
+	ctx, err := w.context()
+	if err != nil {
+		return
+	}
+	runtime.WindowMaximise(ctx)
+
+	w.maximised.Do(func() {
+		go func() {
+			defer applog.Recover("keeping the window maximised")
+			ticker := time.NewTicker(250 * time.Millisecond)
+			defer ticker.Stop()
+			for range ticker.C {
+				if w.closed.Load() || w.updating.Load() {
+					return
+				}
+				if runtime.WindowIsNormal(ctx) {
+					runtime.WindowMaximise(ctx)
+				}
+			}
+		}()
+	})
+}
+
+func (w *desktopWindow) shutdown(context.Context) {
+	w.closed.Store(true)
 }
 
 func (w *desktopWindow) startup(ctx context.Context) {

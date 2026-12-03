@@ -60,6 +60,7 @@ func main() {
 		DatabaseWarning: warning,
 		Version:         appVersion(winres),
 		Updater:         updater,
+		FullScreen:      fullScreenWindow(),
 	}
 
 	err = run(newRouter(db, opts), dir, backups)

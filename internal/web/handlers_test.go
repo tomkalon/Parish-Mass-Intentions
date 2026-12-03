@@ -2643,7 +2643,7 @@ func TestStartPage(t *testing.T) {
 		`<h1>Intencje mszalne</h1>`,
 		`<p class="start-parish">Parafia św. Jana &amp; Pawła</p>`,
 		`<p class="start-address">ul. Kościelna 1, 32-765 Rzezawa</p>`,
-		`<a class="button button-primary" href="/?week=2026-11-02">Przejdź do intencji →</a>`,
+		`<a class="button button-primary" href="/open">Przejdź do intencji →</a>`,
 		`<a class="button" href="/settings">Ustawienia</a>`,
 		`<p class="start-credit">autor: Tomasz Kaliński, Rzezawa</p>`,
 	} {
@@ -2667,8 +2667,8 @@ func TestStartPageDefaults(t *testing.T) {
 	if strings.Contains(body, `class="start-address"`) {
 		t.Error("start page shows an empty address")
 	}
-	if want := `href="/?week=2026-11-02"`; !strings.Contains(body, want) {
-		t.Errorf("start page does not link to the upcoming week (%q)", want)
+	if want := `href="/open"`; !strings.Contains(body, want) {
+		t.Errorf("start page does not link to the intentions (%q)", want)
 	}
 }
 
@@ -3044,5 +3044,28 @@ func TestFailedFeastImportLeavesNoMarker(t *testing.T) {
 	}
 	if body := getWeek(t, h, "/?week=2026-11-02").Body.String(); strings.Contains(body, "feast-done") {
 		t.Error("failed import marked the week")
+	}
+}
+
+func TestOpenIntentionsFillsTheScreen(t *testing.T) {
+	h := newTestHandler(t, time.Date(2026, 10, 29, 10, 0, 0, 0, intentions.TimeZone))
+	calls := 0
+	h.fullScreen = func() { calls++ }
+
+	rec := httptest.NewRecorder()
+	h.openIntentions(rec, httptest.NewRequest(http.MethodGet, "/open", nil))
+
+	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/?week=2026-11-02" {
+		t.Errorf("open: %d %q, want the upcoming week", rec.Code, rec.Header().Get("Location"))
+	}
+	if calls != 1 {
+		t.Errorf("full screen called %d times, want 1", calls)
+	}
+
+	h.fullScreen = nil
+	rec = httptest.NewRecorder()
+	h.openIntentions(rec, httptest.NewRequest(http.MethodGet, "/open", nil))
+	if rec.Code != http.StatusSeeOther {
+		t.Errorf("open in the browser: %d", rec.Code)
 	}
 }

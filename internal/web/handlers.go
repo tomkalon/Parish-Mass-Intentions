@@ -72,6 +72,7 @@ type handler struct {
 	updater           *update.Updater
 	logFile           string
 	searches          searchMemory
+	fullScreen        func()
 }
 
 type Options struct {
@@ -83,6 +84,7 @@ type Options struct {
 	DatabaseWarning string
 	Version         string
 	Updater         *update.Updater
+	FullScreen      func()
 }
 
 func RegisterRoutes(router chi.Router, db *gorm.DB, opts Options) {
@@ -94,15 +96,16 @@ func RegisterRoutes(router chi.Router, db *gorm.DB, opts Options) {
 		fetchCelebrations: func(ctx context.Context, year int) ([]gcatholic.Celebration, error) {
 			return gcatholic.Fetch(ctx, client, gcatholic.BaseURL, year)
 		},
-		dataDir:   opts.DataDir,
-		logFile:   opts.LogFile,
-		saveFile:  opts.SaveFile,
-		backups:   opts.Backups,
-		chooseDir: opts.ChooseDir,
-		drafts:    draft.NewStore(draftPath(opts.DataDir)),
-		dbWarning: opts.DatabaseWarning,
-		version:   opts.Version,
-		updater:   opts.Updater,
+		dataDir:    opts.DataDir,
+		logFile:    opts.LogFile,
+		saveFile:   opts.SaveFile,
+		backups:    opts.Backups,
+		chooseDir:  opts.ChooseDir,
+		drafts:     draft.NewStore(draftPath(opts.DataDir)),
+		dbWarning:  opts.DatabaseWarning,
+		version:    opts.Version,
+		updater:    opts.Updater,
+		fullScreen: opts.FullScreen,
 	}
 	if h.updater == nil {
 		h.updater = update.New(opts.Version, "", nil)
@@ -154,6 +157,7 @@ func RegisterRoutes(router chi.Router, db *gorm.DB, opts Options) {
 	router.Post("/draft/discard", h.discardDraft)
 	router.Get("/", h.home)
 	router.Get("/start", h.start)
+	router.Get("/open", h.openIntentions)
 	router.Get("/search", h.search)
 	router.Get("/settings", h.settingsPage)
 	router.Get("/settings/schedules/new", h.scheduleForm)
@@ -187,6 +191,14 @@ func (h *handler) home(w http.ResponseWriter, r *http.Request) {
 	h.start(w, r)
 }
 
+func (h *handler) openIntentions(w http.ResponseWriter, r *http.Request) {
+	if h.fullScreen != nil {
+		h.fullScreen()
+	}
+
+	http.Redirect(w, r, weekURL(intentions.NextWeekStart(h.now())), http.StatusSeeOther)
+}
+
 func (h *handler) start(w http.ResponseWriter, r *http.Request) {
 	setting, err := settings.Load(h.db)
 	if err != nil {
@@ -196,7 +208,7 @@ func (h *handler) start(w http.ResponseWriter, r *http.Request) {
 	render(w, http.StatusOK, startTemplate, startView{
 		ParishName: setting.ParishName,
 		Address:    setting.Address,
-		WeekURL:    weekURL(intentions.NextWeekStart(h.now())),
+		WeekURL:    "/open",
 		Draft:      h.draftNotice(),
 		Warning:    h.dbWarning,
 		Version:    h.version,

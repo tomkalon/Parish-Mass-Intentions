@@ -115,7 +115,7 @@ func (h *handler) receiptPage(w http.ResponseWriter, r *http.Request) {
 		Title:     "Potwierdzenie przyjęcia intencji",
 		BackURL:   editURL(week, id),
 		BackLabel: "Wróć do intencji",
-		Note:      "POTWIERDZENIE DLA WIERNEGO · górna połowa A4, do odcięcia",
+		Note:      "POTWIERDZENIE DLA WIERNEGO · A5 poziomo – cała strona",
 		PDFURL:    receiptURL(id) + ".pdf?" + pdfQuery.Encode(),
 		Action:    receiptURL(id),
 		Hidden:    []previewField{{Name: "set", Value: "1"}},

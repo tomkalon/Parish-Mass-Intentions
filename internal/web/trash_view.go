@@ -34,13 +34,48 @@ func restoreURL(batch int64) string {
 type undoView struct {
 	Text   string
 	Action string
+	Batch  int64
 }
 
 func newUndoView(b trash.Batch) undoView {
-	return undoView{Text: batchSummary(b), Action: restoreURL(b.ID)}
+	return undoView{Text: batchSummary(b), Action: restoreURL(b.ID), Batch: b.ID}
+}
+
+func seriesBatch(b trash.Batch) (string, bool) {
+	if b.Week != "" || len(b.Intentions) == 0 || (len(b.Intentions) < 2 && b.StoppedSeries == 0) {
+		return "", false
+	}
+	id := b.Intentions[0].SeriesID
+	if id == 0 {
+		return "", false
+	}
+	for _, intention := range b.Intentions {
+		if intention.SeriesID != id {
+			return "", false
+		}
+	}
+
+	return shorten(b.Intentions[0].Content, trashPreviewSize), true
+}
+
+func seriesBatchDates(b trash.Batch) string {
+	first := b.Intentions[0].MassAt.In(intentions.TimeZone)
+	last := b.Intentions[len(b.Intentions)-1].MassAt.In(intentions.TimeZone)
+	if first.Format(intentions.DateLayout) == last.Format(intentions.DateLayout) {
+		return first.Format("2.1.2006")
+	}
+
+	return first.Format("2.1") + "–" + last.Format("2.1.2006")
 }
 
 func batchSummary(b trash.Batch) string {
+	if name, ok := seriesBatch(b); ok {
+		if b.StoppedSeries > 0 {
+			return "Przerwano serię „" + name + "” i usunięto " + countOf(len(b.Intentions), "zaplanowaną Mszę", "zaplanowane Msze", "zaplanowanych Mszy") + "."
+		}
+		return "Usunięto serię gregoriańską „" + name + "” (" + countOf(len(b.Intentions), "Msza", "Msze", "Mszy") + ")."
+	}
+
 	if b.Week != "" {
 		parts := []string{}
 		if len(b.Intentions) > 0 {
@@ -149,6 +184,14 @@ func newTrashRows(batches []trash.Batch, now time.Time, week string) []trashRow 
 	for _, b := range batches {
 		row := trashRow{ID: b.ID, DeletedAt: backupTime(b.TrashedAt, now), Action: restoreURL(b.ID), ConfirmURL: settingsTrashURL(week, b.ID)}
 
+		if name, ok := seriesBatch(b); ok {
+			row.Title = "Seria gregoriańska „" + name + "” – " + countOf(len(b.Intentions), "Msza", "Msze", "Mszy") + ", " + seriesBatchDates(b)
+			if b.StoppedSeries > 0 {
+				row.Title = "Przerwana seria „" + name + "” – " + countOf(len(b.Intentions), "zaplanowana Msza", "zaplanowane Msze", "zaplanowanych Mszy") + ", " + seriesBatchDates(b)
+			}
+			rows = append(rows, row)
+			continue
+		}
 		if b.Week != "" {
 			start, err := time.ParseInLocation(intentions.DateLayout, b.Week, intentions.TimeZone)
 			if err == nil {

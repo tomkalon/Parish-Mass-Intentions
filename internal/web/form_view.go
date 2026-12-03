@@ -76,6 +76,14 @@ func (f formView) OffersEmptyMass() bool {
 	return f.EditID == 0 && !f.SeriesLocked
 }
 
+func (f formView) OutsideLocked() bool {
+	return f.SeriesID > 0 && f.SeriesStep != 1
+}
+
+func (f formView) OutsideForSeries() bool {
+	return f.SeriesID > 0 && f.SeriesStep == 1
+}
+
 func (f formView) ContentLocked() bool {
 	return f.SeriesID > 0 && f.SeriesStep != 1
 }

@@ -282,20 +282,57 @@
 
 	{{- with .Delete}}
 	<div class="dialog-backdrop">
+		{{- with .All}}
+		<div class="dialog" role="alertdialog" aria-modal="true" aria-labelledby="dialog-title" aria-describedby="dialog-when">
+			<h2 class="dialog-title" id="dialog-title">Usunąć całą serię gregoriańską?</h2>
+			<p class="dialog-when" id="dialog-when">{{.Text}}</p>
+			<p class="dialog-content">{{$.Delete.Content}}</p>
+			{{- with .Paid}}
+			<p class="hint">{{.}}</p>
+			{{- end}}
+			<p class="hint">Wszystkie Msze serii trafią do kosza – przez {{$.TrashDays}} dni przywrócisz je razem z serią jednym kliknięciem.</p>
+			<form class="dialog-actions" method="post" action="{{.Action}}">
+				<input type="hidden" name="week" value="{{$.Week}}">
+				<button class="button button-danger" type="submit">Tak, usuń całą serię</button>
+				<a class="button" href="{{.BackURL}}" data-close autofocus>Wróć</a>
+			</form>
+		</div>
+		{{- else}}
 		<div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title" aria-describedby="dialog-when">
-			<h2 class="dialog-title" id="dialog-title">Usunąć intencję?</h2>
+			<h2 class="dialog-title" id="dialog-title">{{.Title}}</h2>
 			<p class="dialog-when" id="dialog-when">{{.When}}</p>
 			{{- if .IsPlaceholder}}
 			<p class="dialog-content placeholder">do uzupełnienia</p>
 			{{- else}}
 			<p class="dialog-content">{{.Content}}</p>
 			{{- end}}
+			{{- if .AllURL}}
+			<form class="dialog-choices" method="post" action="{{.Action}}">
+				<div class="dialog-choice">
+					<button class="button button-danger" type="submit" autofocus>{{.OnlyLabel}}</button>
+					<p class="hint">{{.Effect}}</p>
+				</div>
+				<div class="dialog-choice">
+					<a class="button button-soft-danger" href="{{.AllURL}}">{{.AllLabel}}</a>
+					<p class="hint">Wszystkie Msze tej serii trafią do kosza, a seria zniknie z listy gregorianek. Poprosimy jeszcze o potwierdzenie.</p>
+				</div>
+				<p class="hint">Usunięte Msze trafią do kosza – przez {{$.TrashDays}} dni można je przywrócić.</p>
+				<div class="dialog-actions">
+					<a class="button" href="{{.CloseURL}}" data-close>Anuluj</a>
+				</div>
+			</form>
+			{{- else}}
+			{{- with .Effect}}
+			<p class="hint dialog-effect">{{.}}</p>
+			{{- end}}
 			<p class="hint">Intencja trafi do kosza – przez {{$.TrashDays}} dni można ją przywrócić.</p>
 			<form class="dialog-actions" method="post" action="{{.Action}}">
 				<button class="button button-danger" type="submit" autofocus>Usuń</button>
 				<a class="button" href="{{.CloseURL}}" data-close>Anuluj</a>
 			</form>
+			{{- end}}
 		</div>
+		{{- end}}
 	</div>
 	{{- end}}
 
@@ -503,10 +540,18 @@
 		<div class="dialog" role="alertdialog" aria-modal="true" aria-labelledby="dialog-title" aria-describedby="dialog-content">
 			<h2 class="dialog-title" id="dialog-title">Przerwać serię gregoriańską?</h2>
 			<p class="dialog-when">{{.Name}}</p>
-			<p class="dialog-content" id="dialog-content">Zapisano {{.Count}} z 30 Mszy, odprawiono {{.Done}}. Seria trafi do zakończonych jako przerwana i zniknie z przypomnień. Zapisane Msze zostają w tygodniach.</p>
-			<form class="dialog-actions" method="post" action="/series/{{.ID}}/stop">
+			<p class="dialog-content" id="dialog-content">Zapisano {{.Count}} z 30 Mszy, odprawiono {{.Done}}. Seria trafi do zakończonych jako przerwana i zniknie z przypomnień.</p>
+			{{- if .Future}}
+			<p class="hint">{{if .Done}}Zaplanowane Msze możesz zostawić w tygodniach albo przenieść do kosza – przez 30 dni przywrócisz je razem z serią.{{else}}Żadna Msza nie jest jeszcze odprawiona – jeśli usuniesz zaplanowane, seria zniknie całkiem (przez 30 dni przywrócisz ją z kosza).{{end}}</p>
+			{{- end}}
+			<form class="dialog-actions dialog-actions-stack" method="post" action="/series/{{.ID}}/stop">
 				<input type="hidden" name="week" value="{{$.Week}}">
-				<button class="button button-danger" type="submit">Przerwij serię</button>
+				{{- if .Future}}
+				<button class="button button-danger" type="submit" name="future" value="keep">{{.KeepLabel}}</button>
+				<button class="button button-soft-danger" type="submit" name="future" value="delete">{{.DeleteLabel}}</button>
+				{{- else}}
+				<button class="button button-danger" type="submit" name="future" value="keep">Przerwij serię</button>
+				{{- end}}
 				<a class="button" href="{{.CloseURL}}" data-close autofocus>Anuluj</a>
 			</form>
 		</div>
@@ -517,16 +562,28 @@
 				<nav class="segmented" aria-label="Serie">
 					<a class="segmented-item" href="{{.ActiveURL}}"{{if eq .Tab "active"}} aria-current="page" autofocus{{end}}>W trakcie · {{.ActiveCount}}</a>
 					<a class="segmented-item" href="{{.ClosedURL}}"{{if eq .Tab "done"}} aria-current="page" autofocus{{end}}>Zakończone · {{.ClosedCount}}</a>
+					<a class="segmented-item" href="{{.ArchiveURL}}"{{if eq .Tab "archive"}} aria-current="page" autofocus{{end}}>Archiwum · {{.ArchiveCount}}</a>
 				</nav>
 				<a class="panel-close" href="{{.CloseURL}}" aria-label="Zamknij msze gregoriańskie" data-close>×</a>
 			</div>
+			{{- with $.Undo}}
+			<form class="series-undo" method="post" action="{{.Action}}" role="status">
+				<span>{{.Text}}</span>
+				<button class="button-small" type="submit">Cofnij</button>
+			</form>
+			{{- end}}
+			{{- if or (ne .Tab "archive") .Rows}}
 			<p class="series-legend" aria-hidden="true">
 				<span><i class="legend-seg seg done"></i>odprawione</span>
 				<span><i class="legend-seg seg planned"></i>zapisane w tygodniach</span>
 				<span><i class="legend-seg seg todo"></i>do dodania</span>
 				<span><i class="legend-gap"></i>przerwa w serii</span>
 			</p>
+			{{- end}}
 			{{- if .Rows}}
+			{{- if eq .Tab "archive"}}
+			<p class="series-pinned">Seria z archiwum</p>
+			{{- end}}
 			<ul class="series-list">
 				{{- range .Rows}}
 				<li class="series-row{{if .IsOpen}} is-open{{end}}" id="s-{{.ID}}">
@@ -545,9 +602,17 @@
 						{{- with .Gap}}
 						<span class="series-gap"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9.5"/><path d="M12 7.5v5.5M12 16.5v.01"/></svg>{{.}}</span>
 						{{- end}}
-						{{- if .AddURL}}
-						<a class="button-small" href="{{.AddURL}}">{{.AddLabel}}</a>
-						{{- end}}
+						<span class="series-buttons">
+							{{- if .AddURL}}
+							<a class="button-small" href="{{.AddURL}}">{{.AddLabel}}</a>
+							{{- end}}
+							{{- with .EditURL}}
+							<a class="button-small" href="{{.}}" title="Otwórz tydzień pierwszej Mszy i jej edycję – treść, ofiara, poza parafią">Edytuj 1/30</a>
+							{{- end}}
+							{{- with .StopURL}}
+							<a class="button-small is-danger" href="{{.}}">Przerwij…</a>
+							{{- end}}
+						</span>
 					</div>
 					{{- if .IsOpen}}
 					<div class="series-days">
@@ -561,19 +626,39 @@
 					</div>
 					<div class="series-actions">
 						<span>{{if .Paid}}Ofiara: <strong>{{.Paid}}</strong> · wpisana przy 1/30{{else}}Ofiara nie została wpisana{{end}}</span>
-						{{- with .EditURL}}
-						<a class="series-edit" href="{{.}}">Zmień treść lub ofiarę</a>
-						{{- end}}
-						{{- with .StopURL}}
-						<a class="delete-link" href="{{.}}">Przerwij serię</a>
-						{{- end}}
 					</div>
 					{{- end}}
 				</li>
 				{{- end}}
 			</ul>
+			{{- with .Pager}}
+			<nav class="series-pager" aria-label="Strony zakończonych serii">
+				{{- if .NewerURL}}<a class="button-small" href="{{.NewerURL}}">‹ Nowsze</a>{{else}}<span></span>{{end}}
+				<span>strona {{.Page}} z {{.Pages}}</span>
+				{{- if .OlderURL}}<a class="button-small" href="{{.OlderURL}}">Starsze ›</a>{{else}}<span></span>{{end}}
+			</nav>
+			{{- end}}
+			{{- else if eq .Tab "active"}}
+			<p class="series-empty">Nie ma serii w trakcie. Nową serię zaczniesz, dodając intencję z zaznaczonym „Msza gregoriańska”.</p>
+			{{- else if eq .Tab "done"}}
+			<p class="series-empty">Nie ma serii zakończonych w ostatnich 12 miesiącach.{{if .ArchiveCount}} Starsze są w Archiwum.{{end}}</p>
+			{{- end}}
+			{{- if eq .Tab "archive"}}
+			{{- if .Archive}}
+			<table class="payments-table archive-table">
+				<thead>
+					<tr><th scope="col">Rok</th><th scope="col" class="num">Serie</th><th scope="col" class="num">Zakończone</th><th scope="col" class="num">Przerwane</th><th scope="col" class="num">Msze</th><th scope="col" class="num">Ofiary</th></tr>
+				</thead>
+				<tbody>
+					{{- range .Archive}}
+					<tr><th scope="row">{{.Year}}</th><td class="num">{{.Series}}</td><td class="num">{{.Finished}}</td><td class="num">{{.Stopped}}</td><td class="num">{{.Masses}}</td><td class="num">{{.Amount}}</td></tr>
+					{{- end}}
+				</tbody>
+			</table>
+			<p class="hint archive-note">Serie zakończone ponad rok temu. Ich Msze zostają w tygodniach, w wyszukiwarce i w księdze intencji.</p>
 			{{- else}}
-			<p class="series-empty">{{if eq .Tab "active"}}Nie ma serii w trakcie. Nową serię zaczniesz, dodając intencję z zaznaczonym „Msza gregoriańska”.{{else}}Nie ma jeszcze zakończonych serii.{{end}}</p>
+			<p class="series-empty">Archiwum jest puste – trafiają tu serie zakończone ponad rok temu.</p>
+			{{- end}}
 			{{- end}}
 		</div>
 		{{- end}}

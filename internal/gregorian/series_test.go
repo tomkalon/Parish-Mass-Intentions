@@ -199,22 +199,26 @@ func TestStatusesAndLists(t *testing.T) {
 		t.Errorf("series with all 30 masses has NextDay %v, want none", list[0].NextDay)
 	}
 
-	closed, total, err := Closed(db, now, 50)
+	closings, err := Closings(db, now)
 	if err != nil {
-		t.Fatalf("Closed: %v", err)
+		t.Fatalf("Closings: %v", err)
 	}
-	if total != 2 || len(closed) != 2 {
-		t.Fatalf("closed = %d (total %d), want 2", len(closed), total)
+	if len(closings) != 2 {
+		t.Fatalf("closings = %+v, want 2", closings)
 	}
-	if count, err := CountClosed(db, now); err != nil || count != 2 {
-		t.Errorf("CountClosed = %d, %v; want 2", count, err)
+	if c := closings[0]; c.ID != stopped.ID || !c.Stopped || !c.ClosedAt.Equal(now) || c.Masses != 5 || c.Amount != 150000 {
+		t.Errorf("newest closing = %+v, want the series stopped now with 5 masses", c)
 	}
-	statuses := map[int]Status{}
-	for _, s := range closed {
-		statuses[s.Series.ID] = s.Status
+	if c := closings[1]; c.ID != finished.ID || c.Stopped || !c.ClosedAt.Equal(at(t, "2026-10-31 18:00")) || c.Masses != 30 {
+		t.Errorf("older closing = %+v, want the finished series closed on its last mass 31.10", c)
 	}
-	if statuses[finished.ID] != StatusFinished || statuses[stopped.ID] != StatusStopped {
-		t.Errorf("statuses = %v, want finished and stopped", statuses)
+
+	closed, err := LoadMany(db, []int{finished.ID, stopped.ID}, now)
+	if err != nil {
+		t.Fatalf("LoadMany: %v", err)
+	}
+	if len(closed) != 2 || closed[0].Series.ID != finished.ID || closed[0].Status != StatusFinished || closed[1].Status != StatusStopped {
+		t.Errorf("LoadMany = %+v, want finished then stopped in the given order", closed)
 	}
 
 	if err := Stop(db, 999, now); !errors.Is(err, ErrSeriesNotFound) {
@@ -364,5 +368,124 @@ func TestActiveQueryUsesSeriesIndex(t *testing.T) {
 	}
 	if !found {
 		t.Errorf("plan = %+v, want a covering search on idx_intentions_series_mass (no table lookups)", plan)
+	}
+}
+
+func TestWithout(t *testing.T) {
+	db := newTestDB(t)
+	now := at(t, "2026-11-03 16:00")
+	series := seedSeries(t, db, "+ Jan", at(t, "2026-11-02 18:00"), 30)
+	summary, err := Load(db, series.ID, now)
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+
+	first := summary.Without(summary.Masses[0].ID, now)
+	if first.Count() != 29 || !first.First().Equal(at(t, "2026-11-03 18:00")) || len(first.Gaps) != 0 {
+		t.Errorf("without 1/30: %d masses from %v, gaps %v; want 29 from 3.11 without gaps", first.Count(), first.First(), first.Gaps)
+	}
+	if want := at(t, "2026-12-02 00:00"); !first.NextDay.Equal(want) || !first.End.Equal(want) {
+		t.Errorf("without 1/30: next %v, end %v; want one more Mass on 2.12", first.NextDay, first.End)
+	}
+
+	middle := summary.Without(summary.Masses[13].ID, now)
+	if len(middle.Gaps) != 1 || !middle.Gaps[0].Equal(at(t, "2026-11-15 00:00")) || middle.GapsAfter[0] != 13 {
+		t.Errorf("without 14/30: gaps %v after %v, want 15.11 after 13/30", middle.Gaps, middle.GapsAfter)
+	}
+
+	finishedAt := at(t, "2026-12-10 12:00")
+	done, err := Load(db, series.ID, finishedAt)
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if done.Status != StatusFinished || done.Without(done.Masses[0].ID, finishedAt).Status != StatusActive {
+		t.Error("a finished series without one Mass does not become active again")
+	}
+}
+
+func TestIntentionsFrom(t *testing.T) {
+	db := newTestDB(t)
+	series := seedSeries(t, db, "+ Jan", at(t, "2026-11-01 18:00"), 5)
+
+	all, err := Intentions(db, series.ID, time.Time{})
+	if err != nil || len(all) != 5 {
+		t.Fatalf("Intentions = %d, %v; want 5", len(all), err)
+	}
+	future, err := Intentions(db, series.ID, at(t, "2026-11-03 18:00"))
+	if err != nil || len(future) != 3 || !future[0].MassAt.Equal(at(t, "2026-11-03 18:00")) {
+		t.Fatalf("Intentions from 3.11 18:00 = %d, %v; want 3 starting at that Mass", len(future), err)
+	}
+}
+
+func TestSetOutside(t *testing.T) {
+	db := newTestDB(t)
+	series := seedSeries(t, db, "+ Jan", at(t, "2026-11-01 18:00"), 3)
+	other := intentions.Intention{MassAt: at(t, "2026-11-01 18:00"), Content: "+ Anna"}
+	if err := db.Create(&other).Error; err != nil {
+		t.Fatal(err)
+	}
+
+	if err := SetOutside(db, series.ID, true); err != nil {
+		t.Fatalf("SetOutside(true): %v", err)
+	}
+	slot := intentions.Intention{MassAt: at(t, "2026-11-02 18:00"), IsPlaceholder: true}
+	if err := db.Create(&slot).Error; err != nil {
+		t.Fatal(err)
+	}
+
+	loaded, err := Find(db, series.ID)
+	if err != nil || !loaded.IsOutsideParish {
+		t.Fatalf("series after SetOutside(true) = %+v, %v; want outside", loaded, err)
+	}
+	var outside int64
+	db.Model(&intentions.Intention{}).Where("series_id = ? AND is_outside_parish = ?", series.ID, true).Count(&outside)
+	if outside != 3 {
+		t.Errorf("outside masses = %d, want 3", outside)
+	}
+
+	if err := SetOutside(db, series.ID, false); err != nil {
+		t.Fatalf("SetOutside(false): %v", err)
+	}
+	var slots int64
+	db.Model(&intentions.Intention{}).Where("is_placeholder = ?", true).Count(&slots)
+	if slots != 0 {
+		t.Error("the empty Mass on 2.11 stays after the series moved back to the parish")
+	}
+	var anna int64
+	db.Model(&intentions.Intention{}).Where("id = ?", other.ID).Count(&anna)
+	if anna != 1 {
+		t.Error("another intention at the same Mass was removed")
+	}
+}
+
+func TestResume(t *testing.T) {
+	db := newTestDB(t)
+	series := seedSeries(t, db, "+ Jan", at(t, "2026-11-01 18:00"), 3)
+	if err := Stop(db, series.ID, at(t, "2026-11-02 12:00")); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := Resume(db, series.ID); err != nil {
+		t.Fatalf("Resume: %v", err)
+	}
+	if loaded, err := Find(db, series.ID); err != nil || loaded.StoppedAt != nil {
+		t.Errorf("series after Resume = %+v, %v; want not stopped", loaded, err)
+	}
+}
+
+func TestArchiveStats(t *testing.T) {
+	list := []Closing{
+		{ID: 1, ClosedAt: at(t, "2025-12-31 23:30"), Masses: 30, Amount: 150000},
+		{ID: 2, ClosedAt: at(t, "2025-03-01 18:00"), Stopped: true, Masses: 12, Amount: 50000},
+		{ID: 3, ClosedAt: at(t, "2026-01-01 00:15"), Masses: 30},
+	}
+
+	got := ArchiveStats(list)
+	want := []YearStats{
+		{Year: 2026, Series: 1, Finished: 1, Masses: 30},
+		{Year: 2025, Series: 2, Finished: 1, Stopped: 1, Masses: 42, Amount: 200000},
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("ArchiveStats = %+v, want %+v", got, want)
 	}
 }

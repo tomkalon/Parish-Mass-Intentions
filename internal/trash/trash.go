@@ -25,6 +25,8 @@ type Entry struct {
 	ScheduleID int                  `gorm:"not null;default:0"`
 	Intention  intentions.Intention `gorm:"serializer:json;not null"`
 	Series     *gregorian.Series    `gorm:"serializer:json"`
+
+	StoppedSeries int `gorm:"not null;default:0"`
 }
 
 func (Entry) TableName() string {
@@ -32,11 +34,12 @@ func (Entry) TableName() string {
 }
 
 type Batch struct {
-	ID         int64
-	TrashedAt  time.Time
-	Week       string
-	Intentions []intentions.Intention
-	Empty      int
+	ID            int64
+	TrashedAt     time.Time
+	Week          string
+	Intentions    []intentions.Intention
+	Empty         int
+	StoppedSeries int
 }
 
 func Move(tx *gorm.DB, list []intentions.Intention, week time.Time, now time.Time) (int64, error) {
@@ -96,6 +99,10 @@ func Move(tx *gorm.DB, list []intentions.Intention, week time.Time, now time.Tim
 	return batch, nil
 }
 
+func MarkStopped(tx *gorm.DB, batch int64, seriesID int) error {
+	return tx.Model(&Entry{}).Where("batch = ?", batch).Update("stopped_series", seriesID).Error
+}
+
 func Load(db *gorm.DB, batch int64) (Batch, error) {
 	var entries []Entry
 	err := db.Where("batch = ?", batch).Order("id").Find(&entries).Error
@@ -135,7 +142,7 @@ func List(db *gorm.DB, now time.Time) ([]Batch, error) {
 }
 
 func newBatch(entries []Entry) Batch {
-	b := Batch{ID: entries[0].Batch, TrashedAt: entries[0].TrashedAt, Week: entries[0].Week}
+	b := Batch{ID: entries[0].Batch, TrashedAt: entries[0].TrashedAt, Week: entries[0].Week, StoppedSeries: entries[0].StoppedSeries}
 	for _, entry := range entries {
 		if entry.Intention.IsPlaceholder {
 			b.Empty++
@@ -227,6 +234,12 @@ func Restore(db *gorm.DB, batch int64) ([]intentions.Intention, error) {
 
 		for _, id := range touched {
 			err = gregorian.Normalize(tx, id)
+			if err != nil {
+				return err
+			}
+		}
+		if id := entries[0].StoppedSeries; id > 0 {
+			err = gregorian.Resume(tx, id)
 			if err != nil {
 				return err
 			}

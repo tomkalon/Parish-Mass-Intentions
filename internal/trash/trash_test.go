@@ -327,6 +327,38 @@ func TestRestoreSeriesInAnyOrderKeepsTheOffering(t *testing.T) {
 	}
 }
 
+func TestRestoreStoppedBatchResumesTheSeries(t *testing.T) {
+	db := newTestDB(t)
+	series, list := seedSeries(t, db, 5, 300000)
+
+	batch := remove(t, db, list[2:], time.Time{}, testNow)
+	err := MarkStopped(db, batch, series.ID)
+	if err != nil {
+		t.Fatalf("MarkStopped: %v", err)
+	}
+	err = gregorian.Stop(db, series.ID, testNow)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	b, err := Load(db, batch)
+	if err != nil || b.StoppedSeries != series.ID || len(b.Intentions) != 3 {
+		t.Fatalf("Load = %+v, %v; want 3 masses of a stopped series", b, err)
+	}
+
+	_, err = Restore(db, batch)
+	if err != nil {
+		t.Fatalf("Restore: %v", err)
+	}
+	found, err := gregorian.Find(db, series.ID)
+	if err != nil || found.StoppedAt != nil {
+		t.Errorf("series after restore = %+v, %v; want it running again", found, err)
+	}
+	if got, want := seriesAmounts(t, db, series.ID), []intentions.Grosze{300000, 0, 0, 0, 0}; !slices.Equal(got, want) {
+		t.Errorf("amounts = %v, want %v", got, want)
+	}
+}
+
 func TestListAndPurge(t *testing.T) {
 	db := newTestDB(t)
 	old := create(t, db, intentions.Intention{MassAt: at(t, "2026-10-01 18:00"), Content: "stara"})

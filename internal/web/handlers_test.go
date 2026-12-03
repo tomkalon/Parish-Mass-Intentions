@@ -2735,10 +2735,16 @@ func TestTopbar(t *testing.T) {
 		"settings": getSettings(t, h, "/settings?week=2026-11-02").Body.String(),
 		"schedule": serveRouter(t, h.db, http.MethodGet, "/settings/schedules/new?week=2026-11-02", nil).Body.String(),
 	}
+	for _, name := range []string{"week", "settings"} {
+		if want := `<a class="topbar-brand" href="/?week=2026-10-26" title="Bieżący tydzień">`; !strings.Contains(pages[name], want) {
+			t.Errorf("%s page: logo does not open the current week %q", name, want)
+		}
+	}
 	for name, body := range pages {
 		for _, want := range []string{
 			`<header class="topbar">`,
-			`<a class="topbar-brand" href="/start">`,
+			`<a class="topbar-brand" href="/?week=`,
+			`title="Bieżący tydzień">`,
 			`<img src="/static/logo.svg" width="28" height="28" alt="">`,
 			`<span class="topbar-parish">Parafia św. Jana · ul. Kościelna 1</span>`,
 			`<link rel="icon" href="/static/logo.svg" type="image/svg+xml">`,

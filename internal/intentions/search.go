@@ -156,9 +156,10 @@ func Search(db *gorm.DB, query string) ([]Hit, error) {
 		return nil, nil
 	}
 
+	pattern := globPattern(string(needle))
 	rows, err := db.Model(&Intention{}).
-		Select("id", "mass_at", "content").
-		Where("is_placeholder = ? AND content GLOB ?", false, globPattern(string(needle))).
+		Select("id", "mass_at", "content", "ordered_by").
+		Where("is_placeholder = ? AND (content GLOB ? OR ordered_by GLOB ?)", false, pattern, pattern).
 		Rows()
 	if err != nil {
 		return nil, err
@@ -169,13 +170,18 @@ func Search(db *gorm.DB, query string) ([]Hit, error) {
 	var folded []rune
 	for rows.Next() {
 		var hit Hit
-		var content string
-		err := rows.Scan(&hit.ID, &hit.MassAt, &content)
+		var content, orderedBy string
+		err := rows.Scan(&hit.ID, &hit.MassAt, &content, &orderedBy)
 		if err != nil {
 			return nil, err
 		}
 		folded = foldInto(folded[:0], content)
-		if containsRunes(folded, needle) {
+		matched := containsRunes(folded, needle)
+		if !matched && orderedBy != "" {
+			folded = foldInto(folded[:0], orderedBy)
+			matched = containsRunes(folded, needle)
+		}
+		if matched {
 			hits = append(hits, hit)
 		}
 	}

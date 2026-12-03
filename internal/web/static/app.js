@@ -564,6 +564,11 @@ if (seriesForm) {
 		for (const box of boxes) {
 			box.disabled = Boolean(series);
 		}
+		const funeralBox = document.getElementById("funeral-box");
+		if (funeralBox) {
+			funeralBox.disabled = Boolean(series);
+			document.getElementById("funeral-fields").disabled = Boolean(series);
+		}
 		contentHint.hidden = !series;
 		paid.hidden = !series;
 		if (acceptedField) {
@@ -654,4 +659,57 @@ if (updateProgress) {
 	if (failed.hidden) {
 		setTimeout(poll, 500);
 	}
+}
+
+const funeralBox = document.getElementById("funeral-box");
+if (funeralBox) {
+	const fields = document.getElementById("funeral-fields");
+	const panel = funeralBox.form;
+	const content = panel.querySelector("#content");
+	const deceasedBox = panel.querySelector('input[name="deceased"]');
+	const newFields = document.getElementById("deceased-new-fields");
+	const newName = document.getElementById("deceased_name");
+	const radios = [...fields.querySelectorAll('input[name="deceased_id"]')];
+	let filled = "";
+
+	const chosen = () => radios.find((radio) => radio.checked);
+	const prefill = () => {
+		const radio = chosen();
+		if (!funeralBox.checked || !radio || content.readOnly) {
+			return;
+		}
+		const name = radio.value === "new" ? newName.value.trim() : radio.dataset.name;
+		if (!name) {
+			return;
+		}
+		if (content.value.trim() === "" || content.value === filled) {
+			content.value = "+ " + name;
+			filled = content.value;
+			content.dispatchEvent(new Event("input", { bubbles: true }));
+		}
+	};
+	const sync = () => {
+		fields.hidden = !funeralBox.checked;
+		const radio = chosen();
+		newFields.hidden = !(radio && radio.value === "new");
+		if (funeralBox.checked && deceasedBox && !deceasedBox.disabled) {
+			deceasedBox.checked = true;
+		}
+	};
+
+	funeralBox.addEventListener("change", () => {
+		sync();
+		prefill();
+	});
+	for (const radio of radios) {
+		radio.addEventListener("change", () => {
+			sync();
+			prefill();
+			if (radio.value === "new") {
+				newName.focus();
+			}
+		});
+	}
+	newName.addEventListener("input", prefill);
+	sync();
 }

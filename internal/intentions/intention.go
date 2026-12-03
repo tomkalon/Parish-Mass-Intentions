@@ -15,6 +15,8 @@ type Intention struct {
 	SeriesID        int       `json:"series_id" gorm:"index:idx_intentions_series_mass,priority:1;not null;default:0"`
 	AcceptedOn      string    `json:"accepted_on" gorm:"not null;default:''"`
 	FixedID         int       `json:"fixed_id" gorm:"not null;default:0"`
+	DeceasedID      int       `json:"deceased_id" gorm:"index;not null;default:0"`
+	OrderedBy       string    `json:"ordered_by" gorm:"not null;default:''"`
 }
 
 type Input struct {
@@ -26,6 +28,7 @@ type Input struct {
 	IsHidden        bool   `json:"is_hidden"`
 	Amount          Grosze `json:"amount" validate:"amount"`
 	AcceptedOn      string `json:"accepted_on" validate:"omitempty,datetime=2006-01-02"`
+	OrderedBy       string `json:"ordered_by" validate:"max=200"`
 }
 
 func (i *Intention) Apply(input Input) {
@@ -39,5 +42,6 @@ func (i *Intention) Apply(input Input) {
 	if input.AcceptedOn != "" {
 		i.AcceptedOn = input.AcceptedOn
 	}
+	i.OrderedBy = input.OrderedBy
 	i.IsPlaceholder = false
 }

@@ -1,0 +1,289 @@
+package funeral
+
+import (
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"gorm.io/gorm"
+
+	"go-parafia/internal/intentions"
+)
+
+const (
+	OpenDays      = 30
+	ArchiveMonths = 5
+
+	NameMax = 120
+	NoteMax = 200
+)
+
+var (
+	ErrNotFound = errors.New("deceased not found")
+	ErrNotEmpty = errors.New("deceased still has masses")
+)
+
+type Deceased struct {
+	ID         int        `json:"id"`
+	Name       string     `json:"name" gorm:"not null"`
+	DiedOn     string     `json:"died_on" gorm:"not null;default:''"`
+	Note       string     `json:"note" gorm:"not null;default:''"`
+	CreatedAt  time.Time  `json:"created_at"`
+	ReopenedAt *time.Time `json:"reopened_at"`
+}
+
+func (Deceased) TableName() string {
+	return "deceased"
+}
+
+func (d Deceased) Died() time.Time {
+	day, err := time.ParseInLocation(intentions.DateLayout, d.DiedOn, intentions.TimeZone)
+	if err != nil {
+		return time.Time{}
+	}
+
+	return day
+}
+
+type Status int
+
+const (
+	StatusOpen Status = iota
+	StatusClosed
+	StatusArchived
+)
+
+type Summary struct {
+	Deceased Deceased
+	Masses   int
+	Done     int
+	Outside  int
+	Amount   intentions.Grosze
+	Last     time.Time
+	Status   Status
+	ClosedAt time.Time
+}
+
+func (s Summary) Planned() int {
+	return s.Masses - s.Done
+}
+
+func (s Summary) Empty() bool {
+	return s.Masses == 0
+}
+
+func Check(name, diedOn, note, today string) map[string]string {
+	errs := make(map[string]string)
+	switch {
+	case strings.TrimSpace(name) == "":
+		errs["name"] = intentions.RequiredMessage
+	case utf8.RuneCountInString(name) > NameMax:
+		errs["name"] = fmt.Sprintf("Maksymalnie %d znaków.", NameMax)
+	}
+	if _, err := time.ParseInLocation(intentions.DateLayout, diedOn, intentions.TimeZone); diedOn == "" {
+		errs["died"] = intentions.RequiredMessage
+	} else if err != nil {
+		errs["died"] = "Nieprawidłowy format, oczekiwano RRRR-MM-DD."
+	} else if diedOn > today {
+		errs["died"] = "Data śmierci nie może być późniejsza niż dzisiaj."
+	}
+	if utf8.RuneCountInString(note) > NoteMax {
+		errs["note"] = fmt.Sprintf("Maksymalnie %d znaków.", NoteMax)
+	}
+
+	return errs
+}
+
+func Create(db *gorm.DB, d *Deceased, now time.Time) error {
+	d.ID = 0
+	d.CreatedAt = now.In(intentions.TimeZone)
+	d.ReopenedAt = nil
+
+	return db.Create(d).Error
+}
+
+func Find(db *gorm.DB, id int) (Deceased, error) {
+	var list []Deceased
+	err := db.Where("id = ?", id).Limit(1).Find(&list).Error
+	if err != nil {
+		return Deceased{}, err
+	}
+	if len(list) == 0 {
+		return Deceased{}, ErrNotFound
+	}
+
+	return list[0], nil
+}
+
+func Update(db *gorm.DB, d Deceased) error {
+	result := db.Model(&Deceased{}).Where("id = ?", d.ID).Updates(map[string]any{
+		"name":    d.Name,
+		"died_on": d.DiedOn,
+		"note":    d.Note,
+	})
+	if result.Error != nil {
+		return result.Error
+	}
+	if result.RowsAffected == 0 {
+		_, err := Find(db, d.ID)
+		return err
+	}
+
+	return nil
+}
+
+func Reopen(db *gorm.DB, id int, now time.Time) error {
+	result := db.Model(&Deceased{}).Where("id = ?", id).Update("reopened_at", now.In(intentions.TimeZone))
+	if result.Error != nil {
+		return result.Error
+	}
+	if result.RowsAffected == 0 {
+		return ErrNotFound
+	}
+
+	return nil
+}
+
+func Delete(db *gorm.DB, id int) error {
+	return db.Transaction(func(tx *gorm.DB) error {
+		var linked int64
+		err := tx.Model(&intentions.Intention{}).Where("deceased_id = ?", id).Count(&linked).Error
+		if err != nil {
+			return err
+		}
+		if linked > 0 {
+			return ErrNotEmpty
+		}
+
+		result := tx.Delete(&Deceased{}, id)
+		if result.Error != nil {
+			return result.Error
+		}
+		if result.RowsAffected == 0 {
+			return ErrNotFound
+		}
+
+		return nil
+	})
+}
+
+func Masses(db *gorm.DB, id int) ([]intentions.Intention, error) {
+	var list []intentions.Intention
+	err := db.Where("deceased_id = ? AND is_placeholder = ?", id, false).Order("mass_at, id").Find(&list).Error
+
+	return list, err
+}
+
+type totals struct {
+	DeceasedID int
+	Masses     int
+	Done       int
+	Outside    int
+	Amount     int64
+	LastAt     string
+}
+
+func Lists(db *gorm.DB, now time.Time) ([]Summary, error) {
+	var people []Deceased
+	err := db.Find(&people).Error
+	if err != nil {
+		return nil, err
+	}
+
+	return summarize(db, people, now)
+}
+
+func Load(db *gorm.DB, id int, now time.Time) (Summary, error) {
+	d, err := Find(db, id)
+	if err != nil {
+		return Summary{}, err
+	}
+
+	list, err := summarize(db, []Deceased{d}, now)
+	if err != nil {
+		return Summary{}, err
+	}
+
+	return list[0], nil
+}
+
+func summarize(db *gorm.DB, people []Deceased, now time.Time) ([]Summary, error) {
+	if len(people) == 0 {
+		return nil, nil
+	}
+	ids := make([]int, 0, len(people))
+	for _, d := range people {
+		ids = append(ids, d.ID)
+	}
+
+	var rows []totals
+	err := db.Model(&intentions.Intention{}).
+		Select("deceased_id, COUNT(*) AS masses, SUM(CASE WHEN mass_at < ? THEN 1 ELSE 0 END) AS done, SUM(CASE WHEN is_outside_parish THEN 1 ELSE 0 END) AS outside, COALESCE(SUM(amount), 0) AS amount, MAX(mass_at) AS last_at", now.In(intentions.TimeZone)).
+		Where("deceased_id IN ? AND is_placeholder = ?", ids, false).
+		Group("deceased_id").
+		Scan(&rows).Error
+	if err != nil {
+		return nil, err
+	}
+	byID := make(map[int]totals, len(rows))
+	for _, row := range rows {
+		byID[row.DeceasedID] = row
+	}
+
+	list := make([]Summary, 0, len(people))
+	for _, d := range people {
+		s := Summary{Deceased: d}
+		if row, ok := byID[d.ID]; ok {
+			s.Masses, s.Done, s.Outside, s.Amount = row.Masses, row.Done, row.Outside, intentions.Grosze(row.Amount)
+			s.Last, err = intentions.ParseStoredTime(row.LastAt)
+			if err != nil {
+				return nil, fmt.Errorf("reading the last Mass for deceased %d: %w", d.ID, err)
+			}
+			s.Last = s.Last.In(intentions.TimeZone)
+		}
+		s.Status, s.ClosedAt = status(d, s.Last, now)
+		list = append(list, s)
+	}
+
+	slices.SortFunc(list, func(a, b Summary) int {
+		if a.Status != b.Status {
+			return int(a.Status) - int(b.Status)
+		}
+		if a.Status == StatusOpen {
+			if order := strings.Compare(b.Deceased.DiedOn, a.Deceased.DiedOn); order != 0 {
+				return order
+			}
+			return b.Deceased.ID - a.Deceased.ID
+		}
+		if order := b.ClosedAt.Compare(a.ClosedAt); order != 0 {
+			return order
+		}
+		return b.Deceased.ID - a.Deceased.ID
+	})
+
+	return list, nil
+}
+
+func status(d Deceased, last, now time.Time) (Status, time.Time) {
+	until := d.CreatedAt.AddDate(0, 0, OpenDays)
+	if last.After(until) {
+		until = last
+	}
+	if d.ReopenedAt != nil {
+		if reopened := d.ReopenedAt.AddDate(0, 0, OpenDays); reopened.After(until) {
+			until = reopened
+		}
+	}
+
+	switch {
+	case !until.Before(now):
+		return StatusOpen, time.Time{}
+	case until.Before(now.AddDate(0, -ArchiveMonths, 0)):
+		return StatusArchived, until.In(intentions.TimeZone)
+	default:
+		return StatusClosed, until.In(intentions.TimeZone)
+	}
+}

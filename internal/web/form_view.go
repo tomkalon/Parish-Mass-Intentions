@@ -43,6 +43,8 @@ type formView struct {
 	DeceasedOptions []deceasedOption
 	OrderedBy       string
 	OrderID         int
+	ComposeOrders   []int
+	Compose         *composeView
 	prefillOrder    bool
 
 	SeriesID      int
@@ -89,7 +91,7 @@ func (f formView) OffersEmptyMass() bool {
 }
 
 func (f formView) OffersPool() bool {
-	return f.EditID == 0 && !f.SeriesLocked
+	return f.EditID == 0 && !f.SeriesLocked && len(f.ComposeOrders) == 0
 }
 
 func (f formView) OutsideLocked() bool {

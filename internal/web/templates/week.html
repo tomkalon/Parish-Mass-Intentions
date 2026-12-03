@@ -725,6 +725,16 @@
 				{{- end}}
 				<a class="button-small" href="{{.NewURL}}">+ Nowy zmarły</a>
 			</div>
+			{{- with .Undo}}
+			<form class="series-undo" method="post" action="{{.Action}}" role="status">
+				<input type="hidden" name="week" value="{{$.Week}}">
+				{{- range .Fields}}
+				<input type="hidden" name="{{.Name}}" value="{{.Value}}">
+				{{- end}}
+				<span>{{.Text}}</span>
+				<button class="button-small" type="submit" autofocus>Cofnij</button>
+			</form>
+			{{- end}}
 			{{- with .SearchHint}}
 			<p class="hint funeral-hint">{{.}}</p>
 			{{- end}}
@@ -762,7 +772,7 @@
 						<thead><tr><th scope="col">Termin</th><th scope="col">Od kogo</th><th scope="col" class="num">Ofiara</th><th scope="col" class="num"><span class="visually-hidden">Akcje</span></th></tr></thead>
 						<tbody>
 							{{- range .Masses}}
-							<tr{{if .Done}} class="is-done"{{end}}><th scope="row">{{.When}}{{if .Outside}} <span class="badge badge-outside">poza parafią</span>{{end}}</th><td>{{.OrderedBy}}</td><td class="num">{{with .Amount}}{{.}}{{else}}—{{end}}</td><td class="num"><a class="link-action" href="{{.URL}}">Edytuj</a></td></tr>
+							<tr{{if .Done}} class="is-done"{{end}}><th scope="row">{{.When}}{{if .Outside}} <span class="badge badge-outside">poza parafią</span>{{end}}</th><td>{{.OrderedBy}}</td><td class="num">{{with .Amount}}{{.}}{{else}}—{{end}}</td><td class="num"><a class="link-action" href="{{.URL}}">{{if .Series}}Pokaż serię{{else}}Edytuj{{end}}</a></td></tr>
 							{{- end}}
 						</tbody>
 					</table>
@@ -808,14 +818,6 @@
 							</div>
 						</form>
 						{{- end}}
-						{{- with .Remove}}
-						<form class="pool-remove" method="post" action="/funerals/{{$row.ID}}/orders/{{.ID}}/delete" role="alert">
-							<input type="hidden" name="week" value="{{$.Week}}">
-							<span>Usunąć z puli zamówienie „{{.OrderedBy}}” ({{.Amount}})?</span>
-							<button class="button-small is-danger" type="submit" autofocus>Usuń</button>
-							<a class="button-small" href="{{$row.Back}}">Anuluj</a>
-						</form>
-						{{- end}}
 						{{- if .Pool}}
 						<form class="pool-form" method="get" action="/" data-pool>
 							<input type="hidden" name="week" value="{{$.Week}}">
@@ -825,12 +827,13 @@
 								<thead><tr><th scope="col"><span class="visually-hidden">Zaznacz</span></th><th scope="col">Od kogo</th><th scope="col" class="num">Ofiara</th><th scope="col">Przyjęto</th><th scope="col" class="num"><span class="visually-hidden">Akcje</span></th></tr></thead>
 								<tbody>
 									{{- range .Pool}}
-									<tr><td class="pool-check"><input type="checkbox" name="order" value="{{.ID}}" data-amount="{{.AmountValue}}"{{if .Checked}} checked{{end}} aria-label="Zaznacz: {{.OrderedBy}}"></td><th scope="row">{{.OrderedBy}}</th><td class="num">{{.Amount}}</td><td>{{.Accepted}}</td><td class="num"><a class="link-action" href="{{.PlanURL}}">Zaplanuj</a> <a class="link-action is-danger" href="{{.RemoveURL}}">Usuń</a></td></tr>
+									<tr><td class="pool-check"><input type="checkbox" name="order" value="{{.ID}}" data-amount="{{.AmountValue}}"{{if .Checked}} checked{{end}} aria-label="Zaznacz: {{.OrderedBy}}"></td><th scope="row">{{.OrderedBy}}</th><td class="num">{{.Amount}}</td><td>{{.Accepted}}</td><td class="num"><a class="link-action" href="{{.PlanURL}}">Zaplanuj</a> <button class="link-action is-danger" type="submit" formaction="{{.DeleteURL}}" formmethod="post" aria-label="Usuń z puli: {{.OrderedBy}}">Usuń</button></td></tr>
 									{{- end}}
 								</tbody>
 							</table>
 							<div class="pool-actions">
-								<span class="pool-selection" data-pool-sum aria-live="polite">Zaznacz zamówienia, aby je przekazać poza parafię.</span>
+								<span class="pool-selection" data-pool-sum aria-live="polite">Zaznacz zamówienia, aby złożyć z nich gregoriankę albo przekazać je poza parafię.</span>
+								<button class="button-small button-compose" type="submit" name="compose" value="1">Złóż gregoriankę z zaznaczonych</button>
 								<button class="button-small" type="submit" name="hand" value="1">Przekaż poza parafię…</button>
 							</div>
 						</form>

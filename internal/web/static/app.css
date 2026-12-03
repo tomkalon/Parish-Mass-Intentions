@@ -3646,6 +3646,36 @@ a.series-day:hover {
 	width: 200px;
 }
 
+.compose-box {
+	display: grid;
+	gap: 6px;
+	padding: 10px 12px;
+	border: 1px solid #E8C9C4;
+	border-radius: var(--radius);
+	background: var(--accent-soft);
+}
+
+.compose-title {
+	margin: 0;
+	font-weight: 600;
+}
+
+.compose-items {
+	margin: 0;
+	padding-left: 20px;
+	font-size: 14px;
+}
+
+.compose-box .hint {
+	margin: 0;
+}
+
+.pool-actions .button-compose {
+	margin-left: auto;
+	border-color: #E8C9C4;
+	background: var(--accent-soft);
+}
+
 .pool-choice {
 	display: grid;
 	gap: 6px;

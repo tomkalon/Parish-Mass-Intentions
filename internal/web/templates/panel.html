@@ -130,6 +130,23 @@
 			</div>
 			<fieldset class="field funeral-fields{{if .Errors.deceased}} is-invalid{{end}}" id="funeral-fields"{{if not .IsFuneral}} hidden{{end}}{{if .FuneralLocked}} disabled{{end}}>
 				<legend class="label">Za zmarłego</legend>
+				{{- with .Compose}}
+				<div class="compose-box">
+					<p class="compose-title">Gregorianka z {{.Count}} z puli · razem <strong>{{.Total}}</strong></p>
+					<ul class="compose-items">
+						{{- range .Items}}
+						<li>{{.}}</li>
+						{{- end}}
+					</ul>
+					<p class="hint">Po zapisie te zamówienia znikną z puli, a ich ofiary złożą się na ofiarę za całą serię (wpisaną przy 1/30).</p>
+				</div>
+				{{- end}}
+				{{- range .ComposeOrders}}
+				<input type="hidden" name="orders" value="{{.}}">
+				{{- end}}
+				{{- with .Errors.compose}}
+				<p class="field-error">{{.}}</p>
+				{{- end}}
 				{{- if .FuneralLocked}}
 				<p class="hint">Zmarły i „Od kogo” pochodzą z pierwszej Mszy serii (1/30).</p>
 				{{- end}}

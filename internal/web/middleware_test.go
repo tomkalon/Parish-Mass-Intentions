@@ -39,7 +39,7 @@ func TestRecoverPanicsShowsErrorPage(t *testing.T) {
 	if rec.Code != http.StatusInternalServerError {
 		t.Errorf("status = %d, want 500", rec.Code)
 	}
-	checkBody(t, rec.Body.String(), `<h1>Coś poszło nie tak</h1>`, `<a class="button button-primary" href="/">Wróć do strony głównej</a>`)
+	checkBody(t, rec.Body.String(), `<h1>Coś poszło nie tak</h1>`, `<a class="button button-primary" href="/start">Wróć do strony głównej</a>`)
 	if got := rec.Header().Get("Content-Type"); got != "text/html; charset=utf-8" {
 		t.Errorf("Content-Type = %q", got)
 	}

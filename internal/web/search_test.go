@@ -162,7 +162,7 @@ func TestSearchWithPlannedMasses(t *testing.T) {
 		`<option value="1" selected>Porządek zwykły</option>`,
 		`<a class="search-filter-chip" href="/search?period=m3&amp;planned=1&amp;schedule=1&amp;skipgreg=1&amp;week=2026-11-23" aria-label="Usuń filtr: Wolne">Wolne`,
 		`<h2>Listopad 2026</h2>`,
-		`<a href="/?week=2026-11-16#d-2026-11-22">Nd 22.11</a>`,
+		`<a href="/?week=2026-11-16&amp;from=search#d-2026-11-22">Nd 22.11</a>`,
 		`<a class="mass-chip is-planned" href="/?day=2026-11-22&amp;new=1&amp;time=07%3A00&amp;week=2026-11-16&amp;from=search" title="Dodaj intencję: niedziela 22.11, godz. 7:00"><b>7:00</b><span>planowana</span></a>`,
 		`<span class="search-day-planned">godziny wg porządku „Porządek zwykły”</span>`,
 		`<a class="mass-chip is-free" href="/?day=2026-11-23&amp;new=1&amp;time=06%3A30&amp;week=2026-11-23&amp;from=search" title="Dodaj intencję: poniedziałek 23.11, godz. 6:30"><b>6:30</b><span>wolna</span></a>`,
@@ -341,7 +341,7 @@ func TestCreateSlotsMarksWeekAndClearUnmarks(t *testing.T) {
 	}
 
 	body := getSearch(t, h, "/search?period=m1&n=0&schedule=1&planned=1")
-	if strings.Contains(body, `<a href="/?week=2026-11-30#d-2026-11-30">`) && strings.Contains(body, "Pn 30.11</a>") {
+	if strings.Contains(body, `<a href="/?week=2026-11-30&amp;from=search#d-2026-11-30">`) && strings.Contains(body, "Pn 30.11</a>") {
 		checkBody(t, body, `href="/?day=2026-11-30&amp;new=1&amp;time=06%3A30&amp;week=2026-11-30&amp;from=search" title="Dodaj intencję: poniedziałek 30.11, godz. 6:30"><b>6:30</b><span>wolna</span>`)
 	} else {
 		t.Error("loaded empty slot on 30.11 not listed as free")

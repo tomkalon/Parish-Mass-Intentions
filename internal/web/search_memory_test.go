@@ -86,8 +86,45 @@ func TestSearchMassOpensPanelThatReturnsToSearch(t *testing.T) {
 		t.Error("the way back to search is not on its own line at the end of the toolbar")
 	}
 
-	if plain := getWeek(t, h, "/?day=2026-12-01&new=1&time=18%3A00&week=2026-11-30").Body.String(); strings.Contains(plain, `name="from"`) || strings.Contains(plain, "toolbar-return") {
+	fresh := newTestHandler(t, searchNow)
+	if plain := getWeek(t, fresh, "/?day=2026-12-01&new=1&time=18%3A00&week=2026-11-30").Body.String(); strings.Contains(plain, `name="from"`) || strings.Contains(plain, "toolbar-return") {
 		t.Error("panel opened from the week offers a way back to search")
+	}
+}
+
+func TestOpenWeekFromSearchKeepsTheWayBackInThatWeek(t *testing.T) {
+	h := newTestHandler(t, searchNow)
+	seedIntention(t, h.db, "2026-12-01 18:00", false, "+ Jan Kowalski")
+
+	body := getSearch(t, h, "/search?week=2026-11-30&period=m1&view=calendar&day=2026-12-01")
+	checkBody(t, body, `<a class="button-small search-preview-week" href="/?week=2026-11-30&amp;from=search#d-2026-12-01">`)
+	back, _ := h.searches.url("2026-11-30")
+	button := `<div class="toolbar-return">
+			<a class="button button-primary button-return" href="` + html.EscapeString(back) + `" title="Wróć do wyników wyszukiwania">`
+
+	for _, target := range []string{
+		"/?week=2026-11-30&from=search",
+		"/?week=2026-11-30&edit=1",
+		"/?week=2026-11-30&saved=1",
+	} {
+		page := getWeek(t, h, target).Body.String()
+		checkBody(t, page, button)
+		if strings.Contains(page, `title="Wróć do wyników wyszukiwania" data-discard`) {
+			t.Errorf("GET %s: the way back discards the open panel", target)
+		}
+	}
+
+	if page := getWeek(t, h, "/?week=2026-12-07").Body.String(); strings.Contains(page, "toolbar-return") {
+		t.Error("another week still offers the way back to search")
+	}
+	if page := getWeek(t, h, "/?week=2026-11-30").Body.String(); strings.Contains(page, "toolbar-return") {
+		t.Error("the way back came back after leaving the week")
+	}
+
+	getWeek(t, h, "/?week=2026-11-30&from=search")
+	getSearch(t, h, "/search?week=2026-11-30&period=m1")
+	if page := getWeek(t, h, "/?week=2026-11-30").Body.String(); strings.Contains(page, "toolbar-return") {
+		t.Error("the way back stays after returning to search")
 	}
 }
 
@@ -119,7 +156,7 @@ func TestSaveFromSearchReturnsToSearch(t *testing.T) {
 	body := getSearch(t, h, location.String())
 	checkBody(t, body,
 		`<span>Zapisano intencję: wtorek 1.12.2026, godz. 18:00.</span>`,
-		`<a href="/?week=2026-11-30&amp;saved=1#i-1">Zobacz w tygodniu</a>`,
+		`<a href="/?week=2026-11-30&amp;saved=1&amp;from=search#i-1">Zobacz w tygodniu</a>`,
 	)
 
 	if again, _ := weekSearchLink(t, h, "/?week=2026-11-30"); again.Get("saved") != "" {

@@ -126,7 +126,7 @@ func TestTextSearchPage(t *testing.T) {
 		`<p class="search-total">Znaleziono 4 intencje</p>`,
 		`<h2>Nadchodzące</h2>`,
 		`<h2>Wcześniejsze – Msze, które już były</h2>`,
-		`<a class="text-hit" href="/?edit=`+strconv.Itoa(ids["Za + Jana Kowalskiego"])+`&amp;week=2026-11-23">`,
+		`<a class="text-hit" href="/?edit=`+strconv.Itoa(ids["Za + Jana Kowalskiego"])+`&amp;week=2026-11-23&amp;from=search">`,
 		`<span class="text-hit-when"><b>Pn 23.11.2026</b><span>18:00</span></span>`,
 		`<span class="text-hit-content">Za &#43; Jana <mark>Kowal</mark>skiego</span>`,
 		`<span class="text-hit-content is-outside">(W intencji Łukasza <mark>Kowal</mark>czyka)</span> <span class="badge badge-outside">poza parafią</span>`,

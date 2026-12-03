@@ -15,8 +15,9 @@ import (
 const fromSearch = "search"
 
 type searchMemory struct {
-	mu    sync.Mutex
-	query url.Values
+	mu         sync.Mutex
+	query      url.Values
+	returnWeek string
 }
 
 func (m *searchMemory) remember(q searchQuery) {
@@ -24,6 +25,31 @@ func (m *searchMemory) remember(q searchQuery) {
 	defer m.mu.Unlock()
 
 	m.query = q.values()
+	m.returnWeek = ""
+}
+
+func (m *searchMemory) openWeek(week string) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	m.returnWeek = week
+}
+
+func (m *searchMemory) returnURL(week string) (string, bool) {
+	m.mu.Lock()
+	returning := m.returnWeek != "" && m.returnWeek == week
+	if !returning {
+		m.returnWeek = ""
+	}
+	m.mu.Unlock()
+
+	if !returning {
+		return "", false
+	}
+
+	target, _ := m.url(week)
+
+	return target, true
 }
 
 func (m *searchMemory) url(week string) (string, bool) {
@@ -48,6 +74,24 @@ func (h *handler) openedFromSearch(f *formView) {
 	f.CloseURL, _ = h.searches.url(f.Week)
 }
 
+type searchReturn struct {
+	URL     string
+	Title   string
+	Discard bool
+}
+
+func (h *handler) returnToSearch(week string, form *formView) *searchReturn {
+	target, returning := h.searches.returnURL(week)
+	switch {
+	case form != nil && form.FromSearch:
+		return &searchReturn{URL: form.CloseURL, Title: "Wróć do wyników wyszukiwania bez zapisywania", Discard: true}
+	case returning:
+		return &searchReturn{URL: target, Title: "Wróć do wyników wyszukiwania"}
+	default:
+		return nil
+	}
+}
+
 func (h *handler) backToSearchURL(week string, saved int) string {
 	searchURL, _ := h.searches.url(week)
 
@@ -57,6 +101,7 @@ func (h *handler) backToSearchURL(week string, saved int) string {
 type searchSaved struct {
 	Label   string
 	WeekURL string
+	Empty   bool
 }
 
 func (h *handler) searchSaved(param string) *searchSaved {
@@ -80,6 +125,7 @@ func (h *handler) searchSaved(param string) *searchSaved {
 
 	return &searchSaved{
 		Label:   strings.ToLower(weekdayNames[at.Weekday()]) + " " + at.Format("2.1.2006") + ", godz. " + clockLabel(at),
-		WeekURL: fmt.Sprintf("/?week=%s&saved=%d#i-%d", week, intention.ID, intention.ID),
+		WeekURL: fmt.Sprintf("/?week=%s&saved=%d&from=%s#i-%d", week, intention.ID, fromSearch, intention.ID),
+		Empty:   intention.IsPlaceholder,
 	}
 }

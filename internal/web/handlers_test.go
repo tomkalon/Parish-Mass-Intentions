@@ -2715,6 +2715,11 @@ func TestStartRoute(t *testing.T) {
 	if !strings.Contains(body, `<h1>Intencje mszalne</h1>`) {
 		t.Error("GET / does not show the start page")
 	}
+
+	body = serveRouter(t, newTestHandler(t, time.Now()).db, http.MethodGet, "/start", nil).Body.String()
+	if !strings.Contains(body, `<h1>Intencje mszalne</h1>`) {
+		t.Error("GET /start does not show the start page")
+	}
 }
 
 func TestTopbar(t *testing.T) {
@@ -2732,7 +2737,7 @@ func TestTopbar(t *testing.T) {
 	for name, body := range pages {
 		for _, want := range []string{
 			`<header class="topbar">`,
-			`<a class="topbar-brand" href="/">`,
+			`<a class="topbar-brand" href="/start">`,
 			`<img src="/static/logo.svg" width="28" height="28" alt="">`,
 			`<span class="topbar-parish">Parafia św. Jana · ul. Kościelna 1</span>`,
 			`<link rel="icon" href="/static/logo.svg" type="image/svg+xml">`,

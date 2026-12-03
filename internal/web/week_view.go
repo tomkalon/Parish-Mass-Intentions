@@ -20,6 +20,7 @@ type weekView struct {
 
 	SearchURL        string
 	SearchRemembered bool
+	Return           *searchReturn
 
 	SelectedScheduleID int
 	ParishName         string

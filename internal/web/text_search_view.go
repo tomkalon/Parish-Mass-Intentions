@@ -31,6 +31,8 @@ type textHit struct {
 	IsGregorian bool
 	IsDeceased  bool
 	IsHidden    bool
+	IsFuneral   bool
+	FuneralURL  string
 	SeriesStep  int
 	SeriesURL   string
 }
@@ -134,9 +136,13 @@ func newTextHit(intention intentions.Intention, query string) textHit {
 		IsGregorian: intention.IsGregorian,
 		IsDeceased:  intention.IsDeceased,
 		IsHidden:    intention.IsHidden,
+		IsFuneral:   intention.DeceasedID > 0,
 	}
 
 	content := intention.Content
+	if intention.OrderedBy != "" {
+		content += " – " + intention.OrderedBy
+	}
 	last := 0
 	for _, r := range intentions.Find(content, query) {
 		if r[0] > last {

@@ -126,7 +126,59 @@
 				<label class="checkbox"><input type="checkbox" name="deceased"{{if .IsDeceased}} checked{{end}}{{if .SeriesID}} disabled{{end}}> Za zmarłych</label>
 				<label class="checkbox"><input type="checkbox" name="gregorian"{{if .IsGregorian}} checked{{end}}{{if .SeriesID}} disabled{{end}}> Msza gregoriańska</label>
 				<label class="checkbox checkbox-print"><input type="checkbox" name="hidden"{{if .IsHidden}} checked{{end}}> Ukryj na wydruku</label>
+				<label class="checkbox checkbox-funeral"><input type="checkbox" name="funeral" id="funeral-box"{{if .IsFuneral}} checked{{end}}{{if .FuneralLocked}} disabled{{end}}> Zamówiona po pogrzebie</label>
 			</div>
+			<fieldset class="field funeral-fields{{if .Errors.deceased}} is-invalid{{end}}" id="funeral-fields"{{if not .IsFuneral}} hidden{{end}}{{if .FuneralLocked}} disabled{{end}}>
+				<legend class="label">Za zmarłego</legend>
+				{{- if .FuneralLocked}}
+				<p class="hint">Zmarły i „Od kogo” pochodzą z pierwszej Mszy serii (1/30).</p>
+				{{- end}}
+				<div class="series-options deceased-options">
+					{{- range .DeceasedOptions}}
+					<div class="series-option">
+						<input type="radio" id="deceased-{{.ID}}" name="deceased_id" value="{{.ID}}"{{if .Checked}} checked{{end}} data-name="{{.Name}}">
+						<label for="deceased-{{.ID}}">
+							<span class="series-radio" aria-hidden="true"></span>
+							<span class="series-name">+ {{.Name}}</span>
+							<span class="series-meta">{{.Meta}}</span>
+						</label>
+					</div>
+					{{- end}}
+					<div class="series-option">
+						<input type="radio" id="deceased-new" name="deceased_id" value="new"{{if .NewDeceased}} checked{{end}}>
+						<label for="deceased-new">
+							<span class="series-radio" aria-hidden="true"></span>
+							<span class="series-name">Nowy zmarły</span>
+							<span class="series-meta">imię i nazwisko, data śmierci</span>
+						</label>
+					</div>
+				</div>
+				{{- with .Errors.deceased}}
+				<p class="field-error" id="deceased-error">{{.}}</p>
+				{{- end}}
+				<div class="deceased-new" id="deceased-new-fields"{{if not .NewDeceased}} hidden{{end}}>
+					<label class="label" for="deceased_name">Imię i nazwisko</label>
+					<input class="input{{if .Errors.deceased_name}} is-invalid{{end}}" type="text" id="deceased_name" name="deceased_name" value="{{.DeceasedName}}" maxlength="120">
+					{{- with .Errors.deceased_name}}
+					<p class="field-error">{{.}}</p>
+					{{- end}}
+					<label class="label" for="deceased_died">Data śmierci</label>
+					<input class="input input-date{{if .Errors.deceased_died}} is-invalid{{end}}" type="date" id="deceased_died" name="deceased_died" value="{{.DeceasedDied}}" max="{{.Today}}">
+					{{- with .Errors.deceased_died}}
+					<p class="field-error">{{.}}</p>
+					{{- end}}
+					<label class="label" for="deceased_note">Uwaga <span class="label-hint">(np. lat 84, z Bratucic)</span></label>
+					<input class="input{{if .Errors.deceased_note}} is-invalid{{end}}" type="text" id="deceased_note" name="deceased_note" value="{{.DeceasedNote}}" maxlength="200">
+					{{- with .Errors.deceased_note}}
+					<p class="field-error">{{.}}</p>
+					{{- end}}
+				</div>
+				<label class="label" for="ordered_by">Od kogo</label>
+				<input class="input{{if .Errors.ordered_by}} is-invalid{{end}}" type="text" id="ordered_by" name="ordered_by" value="{{.OrderedBy}}" maxlength="200" placeholder="np. od rodziny Bielów">
+				{{- with .Errors.ordered_by}}
+				<p class="field-error">{{.}}</p>
+				{{- end}}
+			</fieldset>
 			{{- if .OutsideForSeries}}
 			<p class="hint">„Poza parafią” dotyczy całej serii – zmiana obejmie wszystkie jej Msze.</p>
 			{{- end}}

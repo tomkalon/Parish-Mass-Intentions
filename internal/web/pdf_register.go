@@ -77,6 +77,7 @@ func newRegisterView(period string, list []intentions.Intention, steps map[int]i
 				IsDeceased:  intention.IsDeceased,
 				IsGregorian: intention.IsGregorian,
 				SeriesStep:  steps[intention.ID],
+				OrderedBy:   intention.OrderedBy,
 			}),
 			Outside: intention.IsOutsideParish,
 			Amount:  "—",

@@ -39,6 +39,7 @@ type weekView struct {
 	ShowUnpaid     bool
 
 	Gregorian     *gregorianView
+	Funeral       *funeralView
 	ActiveSeries  int
 	SeriesNotices []seriesNotice
 
@@ -146,7 +147,7 @@ func (v weekView) CalendarURL() string {
 }
 
 func (v weekView) HasDialog() bool {
-	return v.Delete != nil || v.Clear != nil || v.Feast != nil || v.Calendar != nil || v.PaymentsDialog != nil || v.Gregorian != nil
+	return v.Delete != nil || v.Clear != nil || v.Feast != nil || v.Calendar != nil || v.PaymentsDialog != nil || v.Gregorian != nil || v.Funeral != nil
 }
 
 func (v weekView) urlFor(start time.Time) string {

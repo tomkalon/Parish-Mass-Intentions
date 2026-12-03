@@ -34,10 +34,17 @@ type Draft struct {
 	Amount    string    `json:"amount,omitempty"`
 	SeriesID  int       `json:"series_id,omitempty"`
 	Accepted  string    `json:"accepted_on,omitempty"`
+
+	Funeral      bool   `json:"funeral,omitempty"`
+	DeceasedID   string `json:"deceased_id,omitempty"`
+	DeceasedName string `json:"deceased_name,omitempty"`
+	DeceasedDied string `json:"deceased_died,omitempty"`
+	DeceasedNote string `json:"deceased_note,omitempty"`
+	OrderedBy    string `json:"ordered_by,omitempty"`
 }
 
 func (d Draft) Empty() bool {
-	return strings.TrimSpace(d.Content) == "" && strings.TrimSpace(d.Amount) == ""
+	return strings.TrimSpace(d.Content) == "" && strings.TrimSpace(d.Amount) == "" && strings.TrimSpace(d.OrderedBy) == "" && strings.TrimSpace(d.DeceasedName) == ""
 }
 
 type Store struct {

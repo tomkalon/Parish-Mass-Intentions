@@ -1,6 +1,7 @@
 package intentions
 
 import (
+	"fmt"
 	"time"
 	_ "time/tzdata"
 )
@@ -33,4 +34,15 @@ func WeekStart(day time.Time) time.Time {
 
 func NextWeekStart(day time.Time) time.Time {
 	return WeekStart(day).AddDate(0, 0, 7)
+}
+
+func ParseStoredTime(value string) (time.Time, error) {
+	for _, layout := range []string{"2006-01-02 15:04:05.999999999-07:00", time.RFC3339Nano, "2006-01-02 15:04:05.999999999"} {
+		t, err := time.ParseInLocation(layout, value, TimeZone)
+		if err == nil {
+			return t, nil
+		}
+	}
+
+	return time.Time{}, fmt.Errorf("unknown time format %q", value)
 }

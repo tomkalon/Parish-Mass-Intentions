@@ -606,6 +606,9 @@ func printedContent(intention intentionView) string {
 	if intention.IsDeceased && !strings.HasPrefix(content, "+") {
 		content = "+ " + content
 	}
+	if intention.OrderedBy != "" {
+		content += " – " + intention.OrderedBy
+	}
 	if intention.IsGregorian && !strings.Contains(strings.ToLower(content), "(greg.") {
 		if intention.SeriesStep > 0 {
 			content += fmt.Sprintf(" (greg. %d/30)", intention.SeriesStep)

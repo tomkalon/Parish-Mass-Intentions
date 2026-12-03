@@ -38,7 +38,7 @@ func newReceiptLines(intention intentions.Intention, series *gregorian.Summary, 
 		lines = append(lines, receiptLine{Value: "Msza zostanie odprawiona poza parafią.", Italic: true})
 	}
 
-	lines = append(lines, receiptLine{Label: "Intencja:", Value: printedContent(intentionView{Content: content, IsDeceased: intention.IsDeceased})})
+	lines = append(lines, receiptLine{Label: "Intencja:", Value: printedContent(intentionView{Content: content, IsDeceased: intention.IsDeceased, OrderedBy: intention.OrderedBy})})
 
 	if showAmount && amount > 0 {
 		lines = append(lines, receiptLine{Label: "Ofiara:", Value: amount.String()})

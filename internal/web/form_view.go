@@ -33,6 +33,16 @@ type formView struct {
 	Errors          map[string]string
 	EditID          int
 
+	IsFuneral       bool
+	FuneralLocked   bool
+	DeceasedID      int
+	NewDeceased     bool
+	DeceasedName    string
+	DeceasedDied    string
+	DeceasedNote    string
+	DeceasedOptions []deceasedOption
+	OrderedBy       string
+
 	SeriesID      int
 	SeriesOptions []seriesOption
 	SeriesStep    int

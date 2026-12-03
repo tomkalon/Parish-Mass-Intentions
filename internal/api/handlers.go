@@ -127,6 +127,7 @@ func (h *intentionHandler) patch(w http.ResponseWriter, r *http.Request) {
 		IsHidden:        intention.IsHidden,
 		Amount:          intention.Amount,
 		AcceptedOn:      intention.AcceptedOn,
+		OrderedBy:       intention.OrderedBy,
 	}
 
 	err := json.NewDecoder(r.Body).Decode(&input)

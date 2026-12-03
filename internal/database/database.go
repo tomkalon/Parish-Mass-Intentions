@@ -13,6 +13,7 @@ import (
 	"gorm.io/gorm/logger"
 
 	"go-parafia/internal/calendar"
+	"go-parafia/internal/funeral"
 	"go-parafia/internal/gregorian"
 	"go-parafia/internal/intentions"
 	"go-parafia/internal/masses"
@@ -69,7 +70,7 @@ func Check(db *gorm.DB) error {
 }
 
 func Migrate(db *gorm.DB) error {
-	err := db.AutoMigrate(&intentions.Intention{}, &settings.Setting{}, &calendar.Day{}, &calendar.FeastImport{}, &gregorian.Series{}, &trash.Entry{})
+	err := db.AutoMigrate(&intentions.Intention{}, &settings.Setting{}, &calendar.Day{}, &calendar.FeastImport{}, &gregorian.Series{}, &trash.Entry{}, &funeral.Deceased{})
 	if err != nil {
 		return err
 	}

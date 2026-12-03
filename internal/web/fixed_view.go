@@ -63,6 +63,8 @@ type fixedItem struct {
 	IsDeceased      bool
 	IsGregorian     bool
 	IsHidden        bool
+	IsFuneral       bool
+	FuneralURL      string
 	Editing         bool
 	EditURL         string
 	DeleteURL       string

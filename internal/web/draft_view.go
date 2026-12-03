@@ -122,6 +122,11 @@ func (h *handler) restoredForm(w http.ResponseWriter, start time.Time) (*formVie
 	form.Amount = d.Amount
 	form.SeriesID = d.SeriesID
 	form.AcceptedOn = d.Accepted
+	form.IsFuneral = d.Funeral
+	form.NewDeceased = d.DeceasedID == "new"
+	form.DeceasedID = positiveInt(d.DeceasedID)
+	form.DeceasedName, form.DeceasedDied, form.DeceasedNote = d.DeceasedName, d.DeceasedDied, d.DeceasedNote
+	form.OrderedBy = d.OrderedBy
 	form.DraftToken = d.Token
 	form.Restored = "Przywrócono niezapisaną intencję z " + backupTime(d.SavedAt, h.now()) + ". Sprawdź ją i kliknij „Zapisz”."
 
@@ -191,6 +196,13 @@ func draftFromForm(form url.Values) (draft.Draft, bool) {
 		Amount:    form.Get("amount"),
 		SeriesID:  positiveInt(form.Get("series")),
 		Accepted:  form.Get("accepted"),
+
+		Funeral:      form.Get("funeral") == "on",
+		DeceasedID:   form.Get("deceased_id"),
+		DeceasedName: form.Get("deceased_name"),
+		DeceasedDied: form.Get("deceased_died"),
+		DeceasedNote: form.Get("deceased_note"),
+		OrderedBy:    form.Get("ordered_by"),
 	}, true
 }
 

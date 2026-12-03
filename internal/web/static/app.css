@@ -904,6 +904,21 @@ body:has(.toolbar-return) .intention {
 	color: var(--accent);
 }
 
+.badge-funeral {
+	border-color: #CFC6D9;
+	background: #EEEAF3;
+	color: #3F3550;
+	text-decoration: none;
+}
+
+a.badge-funeral:hover {
+	border-color: #3F3550;
+}
+
+.ordered-by {
+	color: var(--ink-2);
+}
+
 .badge-hidden {
 	border: 1px dashed var(--line-strong);
 	background: transparent;
@@ -3539,6 +3554,105 @@ a.series-day:hover {
 
 .series-pager .button-small {
 	margin-left: 0;
+}
+
+.funeral-tools {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 10px;
+	margin: 0 0 14px;
+}
+
+.funeral-tools > .button-small {
+	margin-left: auto;
+	background: var(--surface);
+}
+
+.funeral-search {
+	display: flex;
+	flex: 1;
+	gap: 8px;
+}
+
+.funeral-search .input {
+	flex: 1;
+	min-width: 0;
+}
+
+.funeral-hint {
+	margin: 0 0 12px;
+}
+
+.funeral-summary {
+	display: grid;
+	gap: 2px;
+	padding: 14px 16px 10px;
+	color: inherit;
+	text-decoration: none;
+}
+
+.funeral-counts {
+	color: var(--ink-2);
+	font-size: 14px;
+}
+
+.funeral-row .series-buttons form {
+	display: contents;
+}
+
+.funeral-row .series-buttons button.button-small {
+	background: var(--surface);
+	font-family: var(--font-ui);
+	cursor: pointer;
+}
+
+.funeral-masses {
+	margin: 0 16px 14px;
+	width: calc(100% - 32px);
+}
+
+.funeral-masses tbody th {
+	width: auto;
+}
+
+.funeral-masses tr.is-done th,
+.funeral-masses tr.is-done td {
+	color: var(--ink-2);
+}
+
+.funeral-fields {
+	display: grid;
+	gap: 6px;
+}
+
+.funeral-fields > .label:not(legend) {
+	margin-top: 8px;
+}
+
+.deceased-new {
+	display: grid;
+	gap: 6px;
+	margin-top: 4px;
+	padding: 4px 0 6px 12px;
+	border-left: 3px solid var(--line-strong);
+}
+
+.deceased-new .label {
+	margin-top: 4px;
+}
+
+.funeral-fields .input-date {
+	width: 200px;
+}
+
+.label-hint {
+	color: var(--muted);
+	font-weight: 400;
+}
+
+.deceased-form .input-date {
+	width: 200px;
 }
 
 .series-undo {

@@ -25,6 +25,7 @@ import (
 	"go-parafia/internal/backup"
 	"go-parafia/internal/calendar"
 	"go-parafia/internal/draft"
+	"go-parafia/internal/funeral"
 	"go-parafia/internal/gcatholic"
 	"go-parafia/internal/gregorian"
 	"go-parafia/internal/intentions"
@@ -47,7 +48,7 @@ func newTestHandler(t *testing.T, now time.Time) *handler {
 		t.Fatalf("opening test database: %v", err)
 	}
 
-	err = db.AutoMigrate(&intentions.Intention{}, &settings.Setting{}, &calendar.Day{}, &calendar.FeastImport{}, &gregorian.Series{}, &trash.Entry{})
+	err = db.AutoMigrate(&intentions.Intention{}, &settings.Setting{}, &calendar.Day{}, &calendar.FeastImport{}, &gregorian.Series{}, &trash.Entry{}, &funeral.Deceased{})
 	if err != nil {
 		t.Fatalf("migrating test database: %v", err)
 	}

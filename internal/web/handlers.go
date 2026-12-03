@@ -26,6 +26,7 @@ import (
 	"go-parafia/internal/backup"
 	"go-parafia/internal/calendar"
 	"go-parafia/internal/draft"
+	"go-parafia/internal/funeral"
 	"go-parafia/internal/gcatholic"
 	"go-parafia/internal/gregorian"
 	"go-parafia/internal/intentions"
@@ -122,6 +123,10 @@ func RegisterRoutes(router chi.Router, db *gorm.DB, opts Options) {
 		r.Post("/trash/{batch}/restore", h.restoreTrash)
 		r.Post("/series/{id}/stop", h.stopSeries)
 		r.Post("/series/{id}/delete", h.deleteSeries)
+		r.Post("/funerals", h.saveDeceased)
+		r.Post("/funerals/{id}", h.saveDeceased)
+		r.Post("/funerals/{id}/reopen", h.reopenDeceased)
+		r.Post("/funerals/{id}/delete", h.deleteDeceased)
 		r.Post("/days/{date}", h.saveFeast)
 		r.Post("/feasts/import", h.importFeasts)
 		r.Post("/settings", h.saveSettings)
@@ -159,6 +164,8 @@ func RegisterRoutes(router chi.Router, db *gorm.DB, opts Options) {
 	router.Get("/print/year", h.yearPrintPage)
 	router.Get("/pdf/year", h.yearPDF)
 	router.Post("/print/year/save", h.saveYearPDF)
+	router.Get("/funerals/{id}/print", h.funeralPrintPage)
+	router.Get("/funerals/{id}/list.pdf", h.funeralPDF)
 	router.Get("/register", h.registerPage)
 	router.Get("/register.pdf", h.registerPDF)
 	router.Get("/print", h.printPreview)
@@ -266,6 +273,9 @@ func (h *handler) week(w http.ResponseWriter, r *http.Request) {
 		f.Amount = intention.Amount.FormValue()
 		f.SeriesID = intention.SeriesID
 		f.AcceptedOn = intention.AcceptedOn
+		f.IsFuneral = intention.DeceasedID > 0
+		f.DeceasedID = intention.DeceasedID
+		f.OrderedBy = intention.OrderedBy
 		f.placeholder = intention.IsPlaceholder
 		if intention.IsPlaceholder {
 			f.AcceptedOn = h.today()
@@ -275,6 +285,11 @@ func (h *handler) week(w http.ResponseWriter, r *http.Request) {
 		f := newFormView(start, query.Get("day"), query.Get("time"))
 		if id, err := strconv.Atoi(query.Get("series")); err == nil && id > 0 {
 			f.SeriesID = id
+		}
+		if id, err := strconv.Atoi(query.Get("deceased_id")); err == nil && id > 0 {
+			f.IsFuneral = true
+			f.IsDeceased = true
+			f.DeceasedID = id
 		}
 		if query.Get("from") == fromSearch {
 			h.openedFromSearch(&f)
@@ -321,6 +336,14 @@ func (h *handler) week(w http.ResponseWriter, r *http.Request) {
 		}
 
 		state.gregorian = &g
+	case query.Get("funeral") != "":
+		f, err := parseFuneralQuery(query)
+		if err != nil {
+			http.Error(w, "nieprawidłowe parametry okna „Po pogrzebie”, oczekiwano funeral=open|done|archive[&deceased=ID][&q=…][&form=new|edit]", http.StatusBadRequest)
+			return
+		}
+
+		state.funeral = &f
 	}
 
 	state.saved, _ = strconv.Atoi(query.Get("saved"))
@@ -1231,6 +1254,18 @@ func (h *handler) save(w http.ResponseWriter, r *http.Request, intention intenti
 	amount, amountErr := intentions.ParseGrosze(amountText)
 	copying := r.PostForm.Get("copy") == "1"
 	acceptedOn := strings.TrimSpace(r.PostForm.Get("accepted"))
+	funeralOn := r.PostForm.Get("funeral") == "on"
+	deceasedChoice := r.PostForm.Get("deceased_id")
+	orderedBy := strings.TrimSpace(r.PostForm.Get("ordered_by"))
+	newDeceased := funeral.Deceased{
+		Name:   strings.TrimSpace(r.PostForm.Get("deceased_name")),
+		DiedOn: strings.TrimSpace(r.PostForm.Get("deceased_died")),
+		Note:   strings.TrimSpace(r.PostForm.Get("deceased_note")),
+	}
+	if funeralOn && copying {
+		orderedBy = ""
+		amount, amountErr, amountText = 0, nil, ""
+	}
 
 	seriesID := intention.SeriesID
 	if intention.ID == 0 {
@@ -1271,6 +1306,15 @@ func (h *handler) save(w http.ResponseWriter, r *http.Request, intention intenti
 		}
 		if step != 1 {
 			outside = summary.Series.IsOutsideParish
+			first, err := h.seriesFirstMass(summary)
+			if err != nil {
+				log.Printf("error loading the first Mass of gregorian series %d: %v", seriesID, err)
+				serverError(w)
+				return
+			}
+			funeralOn = first.DeceasedID > 0
+			deceasedChoice = strconv.Itoa(first.DeceasedID)
+			orderedBy = first.OrderedBy
 			content = summary.Series.Content
 			amount, amountErr = 0, nil
 			if len(summary.Masses) > 0 && summary.Masses[0].AcceptedOn != "" {
@@ -1297,6 +1341,38 @@ func (h *handler) save(w http.ResponseWriter, r *http.Request, intention intenti
 		acceptedOn = today
 	}
 
+	deceasedID := 0
+	funeralErrs := make(map[string]string)
+	if funeralOn {
+		deceased = true
+		switch deceasedChoice {
+		case "new":
+			for field, message := range funeral.Check(newDeceased.Name, newDeceased.DiedOn, newDeceased.Note, today) {
+				funeralErrs["deceased_"+field] = message
+			}
+		case "", "0":
+			funeralErrs["deceased"] = "Wybierz zmarłego z listy albo dodaj nowego."
+		default:
+			id, err := strconv.Atoi(deceasedChoice)
+			if err != nil || id <= 0 {
+				http.Error(w, "nieprawidłowy identyfikator zmarłego", http.StatusBadRequest)
+				return
+			}
+			_, err = funeral.Find(h.db, id)
+			switch {
+			case errors.Is(err, funeral.ErrNotFound):
+				funeralErrs["deceased"] = "Tego zmarłego nie ma już w programie – wybierz innego albo dodaj nowego."
+			case err != nil:
+				log.Printf("error loading deceased %d: %v", id, err)
+				serverError(w)
+				return
+			}
+			deceasedID = id
+		}
+	} else {
+		orderedBy = ""
+	}
+
 	input := intentions.Input{
 		MassAt:          day + " " + massTime,
 		Content:         strings.TrimSpace(content),
@@ -1306,6 +1382,7 @@ func (h *handler) save(w http.ResponseWriter, r *http.Request, intention intenti
 		IsHidden:        hidden,
 		Amount:          amount,
 		AcceptedOn:      acceptedOn,
+		OrderedBy:       orderedBy,
 	}
 
 	err = h.validate.Struct(input)
@@ -1322,6 +1399,12 @@ func (h *handler) save(w http.ResponseWriter, r *http.Request, intention intenti
 	}
 	if seriesErr != "" {
 		errs["series"] = seriesErr
+	}
+	if message, ok := messages["ordered_by"]; ok {
+		errs["ordered_by"] = message
+	}
+	for field, message := range funeralErrs {
+		errs[field] = message
 	}
 	if len(errs) > 0 {
 		start := intentions.NextWeekStart(h.now())
@@ -1341,6 +1424,11 @@ func (h *handler) save(w http.ResponseWriter, r *http.Request, intention intenti
 		form.EditID = intention.ID
 		form.placeholder = intention.IsPlaceholder
 		form.SeriesID = seriesID
+		form.IsFuneral = funeralOn
+		form.DeceasedID = deceasedID
+		form.NewDeceased = deceasedChoice == "new"
+		form.DeceasedName, form.DeceasedDied, form.DeceasedNote = newDeceased.Name, newDeceased.DiedOn, newDeceased.Note
+		form.OrderedBy = orderedBy
 		if token := r.PostForm.Get("draft_token"); len(token) <= maxDraftToken {
 			form.DraftToken = token
 		}
@@ -1356,6 +1444,7 @@ func (h *handler) save(w http.ResponseWriter, r *http.Request, intention intenti
 	rename := seriesID > 0 && step == 1 && input.Content != summary.Series.Content
 	syncAccepted := seriesID > 0 && step == 1 && input.AcceptedOn != "" && input.AcceptedOn != intention.AcceptedOn
 	moveSeries := seriesID > 0 && step == 1 && input.IsOutsideParish != summary.Series.IsOutsideParish
+	syncFuneral := seriesID > 0 && step == 1 && (deceasedChoice == "new" || deceasedID != intention.DeceasedID || orderedBy != intention.OrderedBy)
 
 	err = h.db.Transaction(func(tx *gorm.DB) error {
 		switch {
@@ -1387,7 +1476,22 @@ func (h *handler) save(w http.ResponseWriter, r *http.Request, intention intenti
 			}
 		}
 
+		if funeralOn && deceasedChoice == "new" {
+			err := funeral.Create(tx, &newDeceased, h.now())
+			if err != nil {
+				return err
+			}
+			deceasedID = newDeceased.ID
+		}
+		if syncFuneral {
+			err := tx.Model(&intentions.Intention{}).Where("series_id = ?", seriesID).Updates(map[string]any{"deceased_id": deceasedID, "ordered_by": orderedBy}).Error
+			if err != nil {
+				return err
+			}
+		}
+
 		intention.Apply(input)
+		intention.DeceasedID = deceasedID
 		err := intentions.Save(tx, &intention)
 		if err != nil {
 			return err
@@ -1463,6 +1567,7 @@ type weekState struct {
 	importError  string
 	undo         *undoView
 	fromSearch   bool
+	funeral      *funeralQuery
 }
 
 func (h *handler) renderWeek(w http.ResponseWriter, status int, start time.Time, state weekState) {
@@ -1539,6 +1644,12 @@ func (h *handler) renderWeek(w http.ResponseWriter, status int, start time.Time,
 			serverError(w)
 			return
 		}
+		err = h.prepareFuneralForm(state.form)
+		if err != nil {
+			log.Printf("error loading the deceased for the form: %v", err)
+			serverError(w)
+			return
+		}
 		state.form.QuickAmounts = quickAmountOptions(setting.QuickAmounts, state.form.Amount)
 		state.form.OtherDraft = h.otherDraft(state.form.DraftToken)
 		view.Form = state.form
@@ -1609,6 +1720,15 @@ func (h *handler) renderWeek(w http.ResponseWriter, status int, start time.Time,
 		}
 		view.Gregorian = &g
 	}
+	if state.funeral != nil {
+		f, err := h.funeralDialog(*state.funeral, start)
+		if err != nil {
+			log.Printf("error loading the deceased lists: %v", err)
+			serverError(w)
+			return
+		}
+		view.Funeral = &f
+	}
 	view.ImportError = state.importError
 	view.Undo = state.undo
 	markSaved(view.Days, state.saved)
@@ -1661,6 +1781,7 @@ func (h *handler) prepareSeriesForm(form *formView, active []gregorian.Summary) 
 		form.IsDeceased = true
 		if form.SeriesStep != 1 {
 			form.IsOutsideParish = summary.Series.IsOutsideParish
+			form.FuneralLocked = true
 		}
 
 		return nil

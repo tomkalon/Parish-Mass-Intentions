@@ -47,6 +47,10 @@
 				<span class="count-badge" aria-hidden="true">{{.}}</span>
 				{{- end}}
 			</a>
+			<a class="button toolbar-funeral{{if .Funeral}} is-open{{end}}" href="{{.FuneralURL}}" title="Po pogrzebie – Msze zamówione za zmarłych">
+				<svg width="18" height="20" viewBox="0 0 18 20" aria-hidden="true" focusable="false"><path d="M9 1.5v17M3.5 6.5h11" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+				<span class="toolbar-label">Po pogrzebie</span>
+			</a>
 		</div>
 		<a class="button toolbar-print" href="{{.PrintURL}}" title="Wydruk tego tygodnia">
 			<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 8.5v-5h10v5M7 17H5a2 2 0 0 1-2-2v-4.5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2V15a2 2 0 0 1-2 2h-2"/><rect x="7" y="13.5" width="10" height="7" rx="1"/></svg>
@@ -236,7 +240,7 @@
 								</span>
 								{{- else}}
 								<span class="number">{{.Number}}.</span>
-								<span>{{.Content}}{{template "badges" .}}</span>
+								<span>{{.Content}}{{with .OrderedBy}} <span class="ordered-by">– {{.}}</span>{{end}}{{template "badges" .}}</span>
 								{{template "amount" .}}
 								<span class="intention-actions">
 									<a class="action" href="{{.EditURL}}" aria-label="Edytuj intencję {{.Number}}. z godz. {{$time}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>Edytuj</a>
@@ -253,7 +257,7 @@
 							{{- range .Outside}}
 							<li class="intention{{if .IsGregorian}} is-gregorian{{else if .IsDeceased}} is-deceased{{end}}{{if .IsHidden}} is-hidden{{end}}{{if .IsUnpaid}} is-unpaid{{end}}{{if .IsSaved}} is-saved{{end}}{{if .IsEditing}} is-editing{{end}}"{{if .ID}} id="i-{{.ID}}"{{end}}>
 								<span class="number">{{.Number}}.</span>
-								<span>{{.Content}}{{template "badges" .}}</span>
+								<span>{{.Content}}{{with .OrderedBy}} <span class="ordered-by">– {{.}}</span>{{end}}{{template "badges" .}}</span>
 								{{template "amount" .}}
 								<span class="intention-actions">
 									<a class="action" href="{{.EditURL}}" aria-label="Edytuj intencję poza parafią {{.Number}}. z godz. {{$time}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>Edytuj</a>
@@ -659,6 +663,116 @@
 			{{- else}}
 			<p class="series-empty">Archiwum jest puste – trafiają tu serie zakończone ponad rok temu.</p>
 			{{- end}}
+			{{- end}}
+		</div>
+		{{- end}}
+	</div>
+	{{- end}}
+	{{- with .Funeral}}
+	<div class="dialog-backdrop">
+		{{- with .Form}}
+		<div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title">
+			<h2 class="dialog-title" id="dialog-title">{{.Title}}</h2>
+			<form class="deceased-form" method="post" action="{{.Action}}">
+				<input type="hidden" name="week" value="{{$.Week}}">
+				<div class="field">
+					<label class="label" for="d-name">Imię i nazwisko zmarłego</label>
+					<input class="input{{if .Errors.name}} is-invalid{{end}}" type="text" id="d-name" name="name" value="{{.Name}}" maxlength="120" required autofocus{{if .Errors.name}} aria-invalid="true" aria-describedby="d-name-error"{{end}}>
+					{{- with .Errors.name}}
+					<p class="field-error" id="d-name-error">{{.}}</p>
+					{{- end}}
+				</div>
+				<div class="field">
+					<label class="label" for="d-died">Data śmierci</label>
+					<input class="input input-date{{if .Errors.died}} is-invalid{{end}}" type="date" id="d-died" name="died" value="{{.Died}}" max="{{.Today}}" required{{if .Errors.died}} aria-invalid="true" aria-describedby="d-died-error"{{end}}>
+					{{- with .Errors.died}}
+					<p class="field-error" id="d-died-error">{{.}}</p>
+					{{- end}}
+				</div>
+				<div class="field">
+					<label class="label" for="d-note">Uwaga</label>
+					<input class="input{{if .Errors.note}} is-invalid{{end}}" type="text" id="d-note" name="note" value="{{.Note}}" maxlength="200" aria-describedby="d-note-hint{{if .Errors.note}} d-note-error{{end}}">
+					<p class="hint" id="d-note-hint">Nieobowiązkowa, np. „lat 84” albo „z Bratucic” – pomaga odróżnić osoby o tym samym nazwisku.</p>
+					{{- with .Errors.note}}
+					<p class="field-error" id="d-note-error">{{.}}</p>
+					{{- end}}
+				</div>
+				<div class="dialog-actions">
+					<button class="button button-primary" type="submit">Zapisz</button>
+					<a class="button" href="{{.CloseURL}}" data-close>Anuluj</a>
+				</div>
+			</form>
+		</div>
+		{{- else}}
+		<div class="dialog dialog-series dialog-funeral" role="dialog" aria-modal="true" aria-labelledby="funeral-title">
+			<div class="payments-header">
+				<h2 class="dialog-title" id="funeral-title">Po pogrzebie</h2>
+				<nav class="segmented" aria-label="Listy">
+					<a class="segmented-item" href="{{.OpenURL}}"{{if eq .Tab "open"}} aria-current="page" autofocus{{end}}>Otwarte · {{.OpenCount}}</a>
+					<a class="segmented-item" href="{{.ClosedURL}}"{{if eq .Tab "done"}} aria-current="page" autofocus{{end}}>Zakończone · {{.ClosedCount}}</a>
+					<a class="segmented-item" href="{{.ArchiveURL}}"{{if eq .Tab "archive"}} aria-current="page" autofocus{{end}}>Archiwum · {{.ArchiveCount}}</a>
+				</nav>
+				<a class="panel-close" href="{{.CloseURL}}" aria-label="Zamknij okno „Po pogrzebie”" data-close>×</a>
+			</div>
+			<div class="funeral-tools">
+				{{- if eq .Tab "archive"}}
+				<form class="funeral-search" method="get" action="/" role="search">
+					<input type="hidden" name="week" value="{{.Week}}">
+					<input type="hidden" name="funeral" value="archive">
+					<input class="input" type="search" name="q" value="{{.Search}}" placeholder="Nazwisko zmarłego" aria-label="Szukaj w archiwum po nazwisku">
+					<button class="button" type="submit">Szukaj</button>
+				</form>
+				{{- end}}
+				<a class="button-small" href="{{.NewURL}}">+ Nowy zmarły</a>
+			</div>
+			{{- with .SearchHint}}
+			<p class="hint funeral-hint">{{.}}</p>
+			{{- end}}
+			{{- if .Rows}}
+			<ul class="series-list funeral-list">
+				{{- range .Rows}}
+				<li class="series-row funeral-row{{if .IsOpen}} is-open{{end}}" id="z-{{.ID}}">
+					<a class="funeral-summary" href="{{.ToggleURL}}" aria-expanded="{{if .IsOpen}}true{{else}}false{{end}}">
+						<span class="series-title">{{.Name}}{{with .Status}}<span class="series-status">{{.}}</span>{{end}}</span>
+						<span class="series-sub">{{.Sub}}</span>
+						<span class="funeral-counts">{{.Counts}}{{with .Amount}} · ofiary {{.}}{{end}}</span>
+					</a>
+					<div class="series-foot">
+						<span class="series-buttons">
+							<a class="button-small" href="{{.AddURL}}">+ Dodaj Mszę</a>
+							<a class="button-small" href="{{.PrintURL}}">Drukuj listę</a>
+							<a class="button-small" href="{{.EditURL}}">Zmień dane</a>
+							{{- with .ReopenAction}}
+							<form method="post" action="{{.}}"><input type="hidden" name="week" value="{{$.Week}}"><button class="button-small" type="submit">Otwórz ponownie</button></form>
+							{{- end}}
+							{{- with .DeleteAction}}
+							<form method="post" action="{{.}}"><input type="hidden" name="week" value="{{$.Week}}"><button class="button-small is-danger" type="submit">Usuń</button></form>
+							{{- end}}
+						</span>
+					</div>
+					{{- if .IsOpen}}
+					{{- if .Masses}}
+					<table class="payments-table funeral-masses">
+						<thead><tr><th scope="col">Termin</th><th scope="col">Od kogo</th><th scope="col" class="num">Ofiara</th><th scope="col" class="num"><span class="visually-hidden">Akcje</span></th></tr></thead>
+						<tbody>
+							{{- range .Masses}}
+							<tr{{if .Done}} class="is-done"{{end}}><th scope="row">{{.When}}{{if .Outside}} <span class="badge badge-outside">poza parafią</span>{{end}}</th><td>{{.OrderedBy}}</td><td class="num">{{with .Amount}}{{.}}{{else}}—{{end}}</td><td class="num"><a class="link-action" href="{{.URL}}">Edytuj</a></td></tr>
+							{{- end}}
+						</tbody>
+					</table>
+					{{- else}}
+					<p class="series-empty">Nie ma jeszcze żadnej Mszy. Dodaj pierwszą przyciskiem „+ Dodaj Mszę”.</p>
+					{{- end}}
+					{{- end}}
+				</li>
+				{{- end}}
+			</ul>
+			{{- else if eq .Tab "open"}}
+			<p class="series-empty">Nie ma otwartych list. Dodaj zmarłego przyciskiem „+ Nowy zmarły” albo zaznacz „Zamówiona po pogrzebie” przy intencji.</p>
+			{{- else if eq .Tab "done"}}
+			<p class="series-empty">Nie ma zakończonych list. Lista kończy się sama po ostatniej Mszy.</p>
+			{{- else if not .SearchHint}}
+			<p class="series-empty">Archiwum jest puste – trafiają tu listy zakończone ponad 5 miesięcy temu.</p>
 			{{- end}}
 		</div>
 		{{- end}}

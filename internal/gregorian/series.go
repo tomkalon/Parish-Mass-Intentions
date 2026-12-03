@@ -286,7 +286,7 @@ func Closings(db *gorm.DB, now time.Time) ([]Closing, error) {
 		if !known {
 			continue
 		}
-		last, err := parseStoredTime(t.LastAt)
+		last, err := intentions.ParseStoredTime(t.LastAt)
 		if err != nil {
 			return nil, fmt.Errorf("reading the last Mass of gregorian series %d: %w", t.SeriesID, err)
 		}
@@ -312,17 +312,6 @@ func Closings(db *gorm.DB, now time.Time) ([]Closing, error) {
 	})
 
 	return list, nil
-}
-
-func parseStoredTime(value string) (time.Time, error) {
-	for _, layout := range []string{"2006-01-02 15:04:05.999999999-07:00", time.RFC3339Nano, "2006-01-02 15:04:05.999999999"} {
-		t, err := time.ParseInLocation(layout, value, intentions.TimeZone)
-		if err == nil {
-			return t, nil
-		}
-	}
-
-	return time.Time{}, fmt.Errorf("unknown time format %q", value)
 }
 
 func ArchiveStats(list []Closing) []YearStats {

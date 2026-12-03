@@ -98,21 +98,17 @@ func TestLayoutReceipt(t *testing.T) {
 		t.Errorf("long intention printed in %d lines, want it wrapped", contentLines)
 	}
 
-	var cut *pdfRule
-	for i, rule := range page.Rules {
+	for _, rule := range page.Rules {
 		if rule.Dashed {
-			cut = &page.Rules[i]
+			t.Error("the A5 receipt still has a cut line")
 		}
 	}
-	if cut == nil {
-		t.Fatal("receipt has no dashed cut line")
-	}
-	if cut.Y < receiptHeight {
-		t.Errorf("cut line at %.1f, want at least the middle of the page (%.1f)", cut.Y, receiptHeight)
+	if receiptPageSize.W <= receiptPageSize.H || receiptPageSize.W < pageWidth {
+		t.Errorf("page = %.0f × %.0f pt, want A5 landscape as wide as the layout (%.0f pt)", receiptPageSize.W, receiptPageSize.H, pageWidth)
 	}
 	for _, run := range page.Runs {
-		if run.Baseline > cut.Y {
-			t.Errorf("%q printed below the cut line", run.Text)
+		if run.Baseline > receiptPageSize.H-8*mm {
+			t.Errorf("%q printed at %.1f, below the bottom margin of the A5 page (%.1f)", run.Text, run.Baseline, receiptPageSize.H)
 		}
 	}
 }

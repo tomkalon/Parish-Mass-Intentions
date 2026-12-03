@@ -156,6 +156,22 @@
 				{{- with .Errors.deceased}}
 				<p class="field-error" id="deceased-error">{{.}}</p>
 				{{- end}}
+				{{- range .DeceasedOptions}}
+				{{- if .Pool}}
+				<div class="pool-choice" data-pool-for="{{.ID}}"{{if not .Checked}} hidden{{end}}>
+					<label class="label" for="order-{{.ID}}">Z puli zamówień</label>
+					<select class="select pool-select" id="order-{{.ID}}" name="order"{{if not .Checked}} disabled{{end}}>
+						<option value="">— nowe zamówienie (wpisz „od kogo” poniżej) —</option>
+						{{- range .Pool}}
+						<option value="{{.ID}}" data-ordered-by="{{.OrderedBy}}" data-amount="{{.Amount}}" data-accepted="{{.Accepted}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>
+						{{- end}}
+					</select>
+				</div>
+				{{- end}}
+				{{- end}}
+				{{- with .Errors.order}}
+				<p class="field-error">{{.}}</p>
+				{{- end}}
 				<div class="deceased-new" id="deceased-new-fields"{{if not .NewDeceased}} hidden{{end}}>
 					<label class="label" for="deceased_name">Imię i nazwisko</label>
 					<input class="input{{if .Errors.deceased_name}} is-invalid{{end}}" type="text" id="deceased_name" name="deceased_name" value="{{.DeceasedName}}" maxlength="120">

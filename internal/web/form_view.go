@@ -42,6 +42,8 @@ type formView struct {
 	DeceasedNote    string
 	DeceasedOptions []deceasedOption
 	OrderedBy       string
+	OrderID         int
+	prefillOrder    bool
 
 	SeriesID      int
 	SeriesOptions []seriesOption
@@ -83,6 +85,10 @@ func (f formView) StartsSeries() bool {
 }
 
 func (f formView) OffersEmptyMass() bool {
+	return f.EditID == 0 && !f.SeriesLocked
+}
+
+func (f formView) OffersPool() bool {
 	return f.EditID == 0 && !f.SeriesLocked
 }
 

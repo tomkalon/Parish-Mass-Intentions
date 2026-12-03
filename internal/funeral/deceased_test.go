@@ -19,7 +19,7 @@ func newTestDB(t *testing.T) *gorm.DB {
 	if err != nil {
 		t.Fatalf("opening test database: %v", err)
 	}
-	err = db.AutoMigrate(&intentions.Intention{}, &Deceased{})
+	err = db.AutoMigrate(&intentions.Intention{}, &Deceased{}, &Order{})
 	if err != nil {
 		t.Fatalf("migrating test database: %v", err)
 	}

@@ -65,6 +65,11 @@ type Summary struct {
 	Last     time.Time
 	Status   Status
 	ClosedAt time.Time
+
+	Pool         int
+	PoolAmount   intentions.Grosze
+	Handed       int
+	HandedAmount intentions.Grosze
 }
 
 func (s Summary) Planned() int {
@@ -72,7 +77,7 @@ func (s Summary) Planned() int {
 }
 
 func (s Summary) Empty() bool {
-	return s.Masses == 0
+	return s.Masses == 0 && s.Pool == 0 && s.Handed == 0
 }
 
 func Check(name, diedOn, note, today string) map[string]string {
@@ -149,12 +154,16 @@ func Reopen(db *gorm.DB, id int, now time.Time) error {
 
 func Delete(db *gorm.DB, id int) error {
 	return db.Transaction(func(tx *gorm.DB) error {
-		var linked int64
+		var linked, orders int64
 		err := tx.Model(&intentions.Intention{}).Where("deceased_id = ?", id).Count(&linked).Error
 		if err != nil {
 			return err
 		}
-		if linked > 0 {
+		err = tx.Model(&Order{}).Where("deceased_id = ?", id).Count(&orders).Error
+		if err != nil {
+			return err
+		}
+		if linked > 0 || orders > 0 {
 			return ErrNotEmpty
 		}
 
@@ -175,6 +184,14 @@ func Masses(db *gorm.DB, id int) ([]intentions.Intention, error) {
 	err := db.Where("deceased_id = ? AND is_placeholder = ?", id, false).Order("mass_at, id").Find(&list).Error
 
 	return list, err
+}
+
+type poolTotals struct {
+	DeceasedID   int
+	Pool         int
+	PoolAmount   int64
+	Handed       int
+	HandedAmount int64
 }
 
 type totals struct {
@@ -233,6 +250,20 @@ func summarize(db *gorm.DB, people []Deceased, now time.Time) ([]Summary, error)
 		byID[row.DeceasedID] = row
 	}
 
+	var pools []poolTotals
+	err = db.Model(&Order{}).
+		Select("deceased_id, SUM(CASE WHEN handed_to = '' THEN 1 ELSE 0 END) AS pool, SUM(CASE WHEN handed_to = '' THEN amount ELSE 0 END) AS pool_amount, SUM(CASE WHEN handed_to <> '' THEN 1 ELSE 0 END) AS handed, SUM(CASE WHEN handed_to <> '' THEN amount ELSE 0 END) AS handed_amount").
+		Where("deceased_id IN ?", ids).
+		Group("deceased_id").
+		Scan(&pools).Error
+	if err != nil {
+		return nil, err
+	}
+	poolByID := make(map[int]poolTotals, len(pools))
+	for _, row := range pools {
+		poolByID[row.DeceasedID] = row
+	}
+
 	list := make([]Summary, 0, len(people))
 	for _, d := range people {
 		s := Summary{Deceased: d}
@@ -244,7 +275,14 @@ func summarize(db *gorm.DB, people []Deceased, now time.Time) ([]Summary, error)
 			}
 			s.Last = s.Last.In(intentions.TimeZone)
 		}
+		if row, ok := poolByID[d.ID]; ok {
+			s.Pool, s.PoolAmount = row.Pool, intentions.Grosze(row.PoolAmount)
+			s.Handed, s.HandedAmount = row.Handed, intentions.Grosze(row.HandedAmount)
+		}
 		s.Status, s.ClosedAt = status(d, s.Last, now)
+		if s.Pool > 0 {
+			s.Status, s.ClosedAt = StatusOpen, time.Time{}
+		}
 		list = append(list, s)
 	}
 

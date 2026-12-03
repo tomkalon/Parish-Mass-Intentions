@@ -3646,9 +3646,165 @@ a.series-day:hover {
 	width: 200px;
 }
 
+.pool-choice {
+	display: grid;
+	gap: 6px;
+	margin-top: 6px;
+}
+
+.pool-select {
+	width: 100%;
+}
+
 .label-hint {
 	color: var(--muted);
 	font-weight: 400;
+}
+
+.funeral-pool {
+	display: grid;
+	gap: 10px;
+	margin: 0 16px 14px;
+	padding-top: 12px;
+	border-top: 1px solid var(--line);
+}
+
+.funeral-pool-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px 12px;
+}
+
+.funeral-pool-head .button-small {
+	background: var(--surface);
+}
+
+.funeral-pool-title {
+	margin: 0;
+	font: 700 13px/1.4 var(--font-ui);
+	letter-spacing: .06em;
+	text-transform: uppercase;
+	color: var(--ink-2);
+}
+
+.funeral-pool-title span {
+	font-weight: 600;
+	letter-spacing: 0;
+	text-transform: none;
+}
+
+.pool-table tbody th {
+	width: auto;
+	font-weight: 500;
+}
+
+.pool-table .pool-check {
+	width: 1%;
+}
+
+.pool-table .pool-check input {
+	width: 18px;
+	height: 18px;
+	accent-color: var(--accent);
+}
+
+.pool-table .link-action {
+	padding: 2px 6px;
+}
+
+.pool-table form {
+	display: inline;
+}
+
+.pool-actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px 12px;
+	margin-top: 8px;
+}
+
+.pool-selection {
+	color: var(--ink-2);
+	font-size: 14px;
+}
+
+.pool-selection strong {
+	color: var(--ink);
+}
+
+.pool-actions .button-small {
+	background: var(--surface);
+	font-family: var(--font-ui);
+	cursor: pointer;
+}
+
+.pool-remove,
+.hand-form,
+.orders-form {
+	display: grid;
+	gap: 6px;
+	padding: 12px 14px;
+	border-radius: var(--radius);
+	background: var(--bg);
+}
+
+.pool-remove {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px 12px;
+}
+
+.pool-remove .button-small {
+	background: var(--surface);
+	font-family: var(--font-ui);
+	cursor: pointer;
+}
+
+.pool-remove .button-small:first-of-type {
+	margin-left: auto;
+}
+
+.hand-title {
+	margin: 0;
+	font-weight: 700;
+}
+
+.orders-accepted {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px 10px;
+}
+
+.orders-table {
+	width: 100%;
+	border-collapse: collapse;
+}
+
+.orders-table th {
+	padding: 4px 4px 2px;
+	color: var(--muted);
+	font-size: 11px;
+	font-weight: 700;
+	letter-spacing: .1em;
+	text-align: left;
+	text-transform: uppercase;
+}
+
+.orders-table td {
+	padding: 3px 4px;
+	vertical-align: top;
+}
+
+.orders-table td:last-child {
+	width: 140px;
+}
+
+.orders-table .input {
+	width: 100%;
 }
 
 .deceased-form .input-date {

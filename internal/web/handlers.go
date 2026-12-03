@@ -127,6 +127,10 @@ func RegisterRoutes(router chi.Router, db *gorm.DB, opts Options) {
 		r.Post("/funerals/{id}", h.saveDeceased)
 		r.Post("/funerals/{id}/reopen", h.reopenDeceased)
 		r.Post("/funerals/{id}/delete", h.deleteDeceased)
+		r.Post("/funerals/{id}/orders", h.addOrders)
+		r.Post("/funerals/{id}/orders/handover", h.handOverOrders)
+		r.Post("/funerals/{id}/orders/{order}/return", h.returnOrder)
+		r.Post("/funerals/{id}/orders/{order}/delete", h.deleteOrder)
 		r.Post("/days/{date}", h.saveFeast)
 		r.Post("/feasts/import", h.importFeasts)
 		r.Post("/settings", h.saveSettings)
@@ -290,6 +294,10 @@ func (h *handler) week(w http.ResponseWriter, r *http.Request) {
 			f.IsFuneral = true
 			f.IsDeceased = true
 			f.DeceasedID = id
+			if order, err := strconv.Atoi(query.Get("order")); err == nil && order > 0 {
+				f.OrderID = order
+				f.prefillOrder = true
+			}
 		}
 		if query.Get("from") == fromSearch {
 			h.openedFromSearch(&f)
@@ -1373,6 +1381,24 @@ func (h *handler) save(w http.ResponseWriter, r *http.Request, intention intenti
 		orderedBy = ""
 	}
 
+	orderID := 0
+	if param := r.PostForm.Get("order"); param != "" && funeralOn && deceasedID > 0 && intention.ID == 0 && seriesID == 0 && !copying {
+		orderID, err = strconv.Atoi(param)
+		if err != nil || orderID <= 0 {
+			http.Error(w, "nieprawidłowy identyfikator zamówienia", http.StatusBadRequest)
+			return
+		}
+		order, err := funeral.FindOrder(h.db, deceasedID, orderID)
+		switch {
+		case errors.Is(err, funeral.ErrOrderTaken) || err == nil && !order.InPool():
+			funeralErrs["order"] = "Tego zamówienia nie ma już w puli – wybierz inne albo wpisz nowe."
+		case err != nil:
+			log.Printf("error loading order %d: %v", orderID, err)
+			serverError(w)
+			return
+		}
+	}
+
 	input := intentions.Input{
 		MassAt:          day + " " + massTime,
 		Content:         strings.TrimSpace(content),
@@ -1429,6 +1455,7 @@ func (h *handler) save(w http.ResponseWriter, r *http.Request, intention intenti
 		form.NewDeceased = deceasedChoice == "new"
 		form.DeceasedName, form.DeceasedDied, form.DeceasedNote = newDeceased.Name, newDeceased.DiedOn, newDeceased.Note
 		form.OrderedBy = orderedBy
+		form.OrderID = orderID
 		if token := r.PostForm.Get("draft_token"); len(token) <= maxDraftToken {
 			form.DraftToken = token
 		}
@@ -1489,6 +1516,12 @@ func (h *handler) save(w http.ResponseWriter, r *http.Request, intention intenti
 				return err
 			}
 		}
+		if orderID > 0 {
+			_, err := funeral.TakeOrders(tx, deceasedID, []int{orderID})
+			if err != nil {
+				return err
+			}
+		}
 
 		intention.Apply(input)
 		intention.DeceasedID = deceasedID
@@ -1502,6 +1535,10 @@ func (h *handler) save(w http.ResponseWriter, r *http.Request, intention intenti
 
 		return nil
 	})
+	if errors.Is(err, funeral.ErrOrderTaken) {
+		http.Error(w, "tego zamówienia nie ma już w puli", http.StatusConflict)
+		return
+	}
 	if err != nil {
 		log.Printf("error saving intention %d: %v", intention.ID, err)
 		serverError(w)
@@ -1727,6 +1764,7 @@ func (h *handler) renderWeek(w http.ResponseWriter, status int, start time.Time,
 			serverError(w)
 			return
 		}
+		f.QuickAmounts = quickAmountOptions(setting.QuickAmounts, "")
 		view.Funeral = &f
 	}
 	view.ImportError = state.importError

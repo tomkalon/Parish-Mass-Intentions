@@ -140,6 +140,7 @@ func RegisterRoutes(router chi.Router, db *gorm.DB, opts Options) {
 	router.Post("/draft", h.saveDraft)
 	router.Post("/draft/discard", h.discardDraft)
 	router.Get("/", h.home)
+	router.Get("/start", h.start)
 	router.Get("/search", h.search)
 	router.Get("/settings", h.settingsPage)
 	router.Get("/settings/schedules/new", h.scheduleForm)
@@ -303,6 +304,7 @@ func (h *handler) week(w http.ResponseWriter, r *http.Request) {
 	}
 
 	state.saved, _ = strconv.Atoi(query.Get("saved"))
+	state.fromSearch = query.Get("from") == fromSearch
 	state.undo = h.undoNotice(query.Get("deleted"))
 	state.unpaid = query.Get("unpaid") == "1"
 
@@ -1347,6 +1349,7 @@ type weekState struct {
 	unpaid       bool
 	importError  string
 	undo         *undoView
+	fromSearch   bool
 }
 
 func (h *handler) renderWeek(w http.ResponseWriter, status int, start time.Time, state weekState) {
@@ -1430,6 +1433,10 @@ func (h *handler) renderWeek(w http.ResponseWriter, status int, start time.Time,
 		markEditing(view.Days, state.form.EditID)
 		state.form.SharedWarning = sharedWarning(view.Days, state.form)
 	}
+	if state.fromSearch {
+		h.searches.openWeek(view.Week())
+	}
+	view.Return = h.returnToSearch(view.Week(), state.form)
 	view.Delete = state.delete
 	if state.clear && len(list) > 0 {
 		c := newClearView(list)

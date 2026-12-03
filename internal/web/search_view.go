@@ -616,7 +616,7 @@ func newSearchDay(day time.Time, all, matched []masses.Mass, feast, scheduleName
 		Label:    weekdayShortNames[day.Weekday()] + " " + day.Format("2.1"),
 		Weekday:  weekdayNames[day.Weekday()],
 		Feast:    feast,
-		URL:      "/?week=" + week + "#d-" + date,
+		URL:      "/?week=" + week + "&from=" + fromSearch + "#d-" + date,
 		Stats:    dayStats{Masses: len(all)},
 		IsSunday: day.Weekday() == time.Sunday,
 	}
@@ -844,7 +844,7 @@ func newSearchPreview(q searchQuery, byDay map[string][]masses.Mass, matchedDays
 	preview := &searchPreview{
 		Label:   weekdayNames[day.Weekday()] + " " + day.Format("2.1.2006"),
 		Feast:   feasts[date],
-		WeekURL: "/?week=" + week + "#d-" + date,
+		WeekURL: "/?week=" + week + "&from=" + fromSearch + "#d-" + date,
 		Stats:   massStats(all),
 	}
 

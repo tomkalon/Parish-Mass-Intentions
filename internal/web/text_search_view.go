@@ -129,7 +129,7 @@ func newTextHit(intention intentions.Intention, query string) textHit {
 	hit := textHit{
 		Date:        weekdayShortNames[at.Weekday()] + " " + at.Format("2.01.2006"),
 		Time:        clockLabel(at),
-		URL:         editURL(week, intention.ID),
+		URL:         editURL(week, intention.ID) + "&from=" + fromSearch,
 		IsOutside:   intention.IsOutsideParish,
 		IsGregorian: intention.IsGregorian,
 		IsDeceased:  intention.IsDeceased,

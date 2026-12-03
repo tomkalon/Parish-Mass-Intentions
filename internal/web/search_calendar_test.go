@@ -72,7 +72,7 @@ func TestSearchCalendarSelectedDay(t *testing.T) {
 
 	checkBody(t, body,
 		`<h2>Poniedziałek 23.11.2026</h2>`,
-		`<a class="button-small search-preview-week" href="/?week=2026-11-23#d-2026-11-23">`,
+		`<a class="button-small search-preview-week" href="/?week=2026-11-23&amp;from=search#d-2026-11-23">`,
 		`Otwórz tydzień<svg`,
 		`<li class="search-preview-row">
 						<b>6:30</b>

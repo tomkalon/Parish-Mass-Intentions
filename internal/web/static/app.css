@@ -549,8 +549,17 @@ h1 {
 	scroll-margin-top: 88px;
 }
 
-.has-panel .day {
+.has-panel .day,
+body:has(.toolbar-return) .day {
 	scroll-margin-top: 140px;
+}
+
+.has-panel:has(.toolbar-return) .day {
+	scroll-margin-top: 192px;
+}
+
+body:has(.toolbar-return) .intention {
+	scroll-margin-top: 212px;
 }
 
 .day + .day {
@@ -1755,7 +1764,7 @@ h1 {
 
 .settings-nav {
 	position: sticky;
-	top: 16px;
+	top: 85px;
 }
 
 .settings-nav h1 {
@@ -1804,7 +1813,7 @@ h1 {
 .settings-page .settings-section {
 	gap: 16px;
 	padding: 20px 24px;
-	scroll-margin-top: 16px;
+	scroll-margin-top: 85px;
 }
 
 .settings-section-head {
@@ -2040,7 +2049,7 @@ h1 {
 	align-items: start;
 	gap: 12px;
 	padding: 4px 0;
-	scroll-margin-top: 16px;
+	scroll-margin-top: 85px;
 }
 
 .fixed-mass:target {
@@ -2091,7 +2100,7 @@ h1 {
 }
 
 #formularz {
-	scroll-margin-top: 16px;
+	scroll-margin-top: 85px;
 }
 
 .form-confirm {
@@ -3539,7 +3548,6 @@ a.series-day:hover {
 /* Mass search */
 
 .search-toolbar {
-	position: static;
 	padding-inline: max(var(--gutter), (100% - 1280px) / 2 + var(--gutter));
 	gap: 12px 16px;
 }
@@ -4153,7 +4161,7 @@ a.series-day:hover {
 	border: 1px solid var(--line);
 	border-radius: var(--radius-card);
 	background: var(--surface);
-	scroll-margin-top: 16px;
+	scroll-margin-top: 85px;
 }
 
 .search-preview-head {

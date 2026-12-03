@@ -3,6 +3,7 @@ package web
 import (
 	"io"
 	"strconv"
+	"strings"
 
 	"github.com/signintech/gopdf"
 
@@ -32,6 +33,9 @@ type funeralListView struct {
 	ShowAmount bool
 	Total      intentions.Grosze
 	Outside    int
+	Dated      int
+	Pool       int
+	Handed     int
 }
 
 type funeralListRow struct {
@@ -70,8 +74,27 @@ func (v funeralListView) Summary() string {
 	}
 
 	text := "Razem: " + countOf(len(v.Rows), "Msza", "Msze", "Mszy")
+	outside := ""
 	if v.Outside > 0 {
-		text += " (w tym " + strconv.Itoa(v.Outside) + " poza parafią)"
+		outside = "w tym " + strconv.Itoa(v.Outside) + " poza parafią"
+	}
+	if v.Pool == 0 && v.Handed == 0 {
+		if outside != "" {
+			text += " (" + outside + ")"
+		}
+	} else {
+		dated := strconv.Itoa(v.Dated) + " z terminem"
+		if outside != "" {
+			dated += ", " + outside
+		}
+		parts := []string{dated}
+		if v.Pool > 0 {
+			parts = append(parts, strconv.Itoa(v.Pool)+" bez terminu")
+		}
+		if v.Handed > 0 {
+			parts = append(parts, countOf(v.Handed, "przekazana", "przekazane", "przekazanych")+" innym księżom")
+		}
+		text += " (" + strings.Join(parts, "; ") + ")"
 	}
 	if v.ShowAmount && v.Total > 0 {
 		text += " · ofiary: " + v.Total.String()
@@ -222,7 +245,10 @@ func layoutFuneralRow(number int, row funeralListRow, columns []funeralColumn, x
 	}
 
 	lines := cell(0, []string{strconv.Itoa(number) + "."}, fontRegular)
-	when := cell(1, wrap(1, row.When, fontRegular), fontRegular)
+	when := 0
+	if row.When != "" {
+		when = cell(1, wrap(1, row.When, fontRegular), fontRegular)
+	}
 	if row.Note != "" {
 		notes := wrap(1, row.Note, fontItalic)
 		for j, text := range notes {

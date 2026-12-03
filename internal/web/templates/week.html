@@ -728,9 +728,15 @@
 			{{- with .SearchHint}}
 			<p class="hint funeral-hint">{{.}}</p>
 			{{- end}}
+			<datalist id="quick-amounts">
+				{{- range .QuickAmounts}}
+				<option value="{{.Value}}">{{.Label}}</option>
+				{{- end}}
+			</datalist>
 			{{- if .Rows}}
 			<ul class="series-list funeral-list">
 				{{- range .Rows}}
+				{{- $row := .}}
 				<li class="series-row funeral-row{{if .IsOpen}} is-open{{end}}" id="z-{{.ID}}">
 					<a class="funeral-summary" href="{{.ToggleURL}}" aria-expanded="{{if .IsOpen}}true{{else}}false{{end}}">
 						<span class="series-title">{{.Name}}{{with .Status}}<span class="series-status">{{.}}</span>{{end}}</span>
@@ -761,8 +767,111 @@
 						</tbody>
 					</table>
 					{{- else}}
-					<p class="series-empty">Nie ma jeszcze żadnej Mszy. Dodaj pierwszą przyciskiem „+ Dodaj Mszę”.</p>
+					<p class="series-empty">Nie ma jeszcze żadnej Mszy z terminem. Dodaj ją przyciskiem „+ Dodaj Mszę” albo „Zaplanuj” przy zamówieniu z puli.</p>
 					{{- end}}
+					<section class="funeral-pool" aria-label="Zamówienia bez terminu">
+						<div class="funeral-pool-head">
+							<h3 class="funeral-pool-title">Zamówienia bez terminu{{with .PoolTotal}} <span>· {{.}}</span>{{end}}</h3>
+							{{- if not .OrdersForm}}
+							<a class="button-small" href="{{.AddOrders}}">+ Dodaj zamówienia</a>
+							{{- end}}
+						</div>
+						{{- with .OrdersForm}}
+						<form class="orders-form" method="post" action="{{.Action}}" data-orders>
+							<input type="hidden" name="week" value="{{$.Week}}">
+							<div class="orders-accepted">
+								<label class="label" for="orders-accepted-{{$row.ID}}">Przyjęto</label>
+								<input class="input input-date{{if .Errors.accepted}} is-invalid{{end}}" type="date" id="orders-accepted-{{$row.ID}}" name="accepted" value="{{.Accepted}}" max="{{.Today}}">
+								{{- with .Errors.accepted}}
+								<p class="field-error">{{.}}</p>
+								{{- end}}
+							</div>
+							<table class="orders-table">
+								<thead><tr><th scope="col">Od kogo</th><th scope="col">Ofiara (zł)</th></tr></thead>
+								<tbody data-orders-rows>
+									{{- range $i, $r := .Rows}}
+									<tr>
+										<td><input class="input{{if .Error}} is-invalid{{end}}" type="text" name="ordered_by" value="{{.OrderedBy}}" maxlength="200" placeholder="np. od rodziny Bielów" aria-label="Od kogo, wiersz {{$i}}"{{if eq $i 0}} autofocus{{end}}>{{with .Error}}<p class="field-error">{{.}}</p>{{end}}</td>
+										<td><input class="input" type="text" name="amount" value="{{.Amount}}" inputmode="decimal" list="quick-amounts" aria-label="Ofiara, wiersz {{$i}}"></td>
+									</tr>
+									{{- end}}
+								</tbody>
+							</table>
+							{{- with .Errors.rows}}
+							<p class="field-error">{{.}}</p>
+							{{- end}}
+							<p class="hint">Enter przechodzi do następnego wiersza, a w ostatnim dodaje nowy. Puste wiersze są pomijane.</p>
+							<div class="dialog-actions">
+								<button class="button button-primary" type="submit">Zapisz zamówienia</button>
+								<button class="button" type="button" data-orders-add>+ Wiersz</button>
+								<a class="button" href="{{.CloseURL}}">Anuluj</a>
+							</div>
+						</form>
+						{{- end}}
+						{{- with .Remove}}
+						<form class="pool-remove" method="post" action="/funerals/{{$row.ID}}/orders/{{.ID}}/delete" role="alert">
+							<input type="hidden" name="week" value="{{$.Week}}">
+							<span>Usunąć z puli zamówienie „{{.OrderedBy}}” ({{.Amount}})?</span>
+							<button class="button-small is-danger" type="submit" autofocus>Usuń</button>
+							<a class="button-small" href="{{$row.Back}}">Anuluj</a>
+						</form>
+						{{- end}}
+						{{- if .Pool}}
+						<form class="pool-form" method="get" action="/" data-pool>
+							<input type="hidden" name="week" value="{{$.Week}}">
+							<input type="hidden" name="funeral" value="{{.Tab}}">
+							<input type="hidden" name="deceased" value="{{.ID}}">
+							<table class="payments-table pool-table">
+								<thead><tr><th scope="col"><span class="visually-hidden">Zaznacz</span></th><th scope="col">Od kogo</th><th scope="col" class="num">Ofiara</th><th scope="col">Przyjęto</th><th scope="col" class="num"><span class="visually-hidden">Akcje</span></th></tr></thead>
+								<tbody>
+									{{- range .Pool}}
+									<tr><td class="pool-check"><input type="checkbox" name="order" value="{{.ID}}" data-amount="{{.AmountValue}}"{{if .Checked}} checked{{end}} aria-label="Zaznacz: {{.OrderedBy}}"></td><th scope="row">{{.OrderedBy}}</th><td class="num">{{.Amount}}</td><td>{{.Accepted}}</td><td class="num"><a class="link-action" href="{{.PlanURL}}">Zaplanuj</a> <a class="link-action is-danger" href="{{.RemoveURL}}">Usuń</a></td></tr>
+									{{- end}}
+								</tbody>
+							</table>
+							<div class="pool-actions">
+								<span class="pool-selection" data-pool-sum aria-live="polite">Zaznacz zamówienia, aby je przekazać poza parafię.</span>
+								<button class="button-small" type="submit" name="hand" value="1">Przekaż poza parafię…</button>
+							</div>
+						</form>
+						{{- else if not .OrdersForm}}
+						<p class="hint">Pula jest pusta. Zamówienia przyjęte bez terminu wpiszesz przyciskiem „+ Dodaj zamówienia”.</p>
+						{{- end}}
+						{{- with .HandForm}}
+						<form class="hand-form" method="post" action="{{.Action}}">
+							<input type="hidden" name="week" value="{{$.Week}}">
+							{{- range .IDs}}
+							<input type="hidden" name="order" value="{{.}}">
+							{{- end}}
+							<p class="hand-title">Przekazać poza parafię: {{.Count}}</p>
+							<label class="label" for="hand-to-{{$row.ID}}">Komu</label>
+							<input class="input{{if .Errors.to}} is-invalid{{end}}" type="text" id="hand-to-{{$row.ID}}" name="to" value="{{.To}}" maxlength="200" placeholder="np. o. Paweł, franciszkanie w Krakowie" autofocus>
+							{{- with .Errors.to}}
+							<p class="field-error">{{.}}</p>
+							{{- end}}
+							<label class="label" for="hand-on-{{$row.ID}}">Dnia</label>
+							<input class="input input-date{{if .Errors.on}} is-invalid{{end}}" type="date" id="hand-on-{{$row.ID}}" name="on" value="{{.On}}" max="{{.Today}}">
+							{{- with .Errors.on}}
+							<p class="field-error">{{.}}</p>
+							{{- end}}
+							<div class="dialog-actions">
+								<button class="button button-primary" type="submit">Przekaż</button>
+								<a class="button" href="{{.CloseURL}}">Anuluj</a>
+							</div>
+						</form>
+						{{- end}}
+						{{- if .Handed}}
+						<h3 class="funeral-pool-title">Przekazane poza parafię</h3>
+						<table class="payments-table pool-table">
+							<thead><tr><th scope="col">Od kogo</th><th scope="col" class="num">Ofiara</th><th scope="col">Komu</th><th scope="col">Dnia</th><th scope="col" class="num"><span class="visually-hidden">Akcje</span></th></tr></thead>
+							<tbody>
+								{{- range .Handed}}
+								<tr><th scope="row">{{.OrderedBy}}</th><td class="num">{{.Amount}}</td><td>{{.To}}</td><td>{{.On}}</td><td class="num"><form method="post" action="{{.ReturnAction}}"><input type="hidden" name="week" value="{{$.Week}}"><button class="link-action" type="submit">Cofnij do puli</button></form></td></tr>
+								{{- end}}
+							</tbody>
+						</table>
+						{{- end}}
+					</section>
 					{{- end}}
 				</li>
 				{{- end}}

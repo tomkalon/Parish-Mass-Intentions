@@ -688,14 +688,41 @@ if (funeralBox) {
 			content.dispatchEvent(new Event("input", { bubbles: true }));
 		}
 	};
+	const pools = [...fields.querySelectorAll("[data-pool-for]")];
 	const sync = () => {
 		fields.hidden = !funeralBox.checked;
 		const radio = chosen();
 		newFields.hidden = !(radio && radio.value === "new");
+		for (const pool of pools) {
+			const active = Boolean(radio) && pool.dataset.poolFor === radio.value;
+			pool.hidden = !active;
+			pool.querySelector("select").disabled = !active;
+		}
 		if (funeralBox.checked && deceasedBox && !deceasedBox.disabled) {
 			deceasedBox.checked = true;
 		}
 	};
+	for (const select of fields.querySelectorAll(".pool-select")) {
+		select.addEventListener("change", () => {
+			const option = select.selectedOptions[0];
+			if (!option || !option.value) {
+				return;
+			}
+			const set = (selector, value) => {
+				const input = panel.querySelector(selector);
+				if (input && value !== undefined) {
+					input.value = value;
+					input.dispatchEvent(new Event("input", { bubbles: true }));
+					input.dispatchEvent(new Event("change", { bubbles: true }));
+				}
+			};
+			set("#ordered_by", option.dataset.orderedBy);
+			set("#amount", option.dataset.amount);
+			if (option.dataset.accepted) {
+				set("#accepted", option.dataset.accepted);
+			}
+		});
+	}
 
 	funeralBox.addEventListener("change", () => {
 		sync();
@@ -712,4 +739,70 @@ if (funeralBox) {
 	}
 	newName.addEventListener("input", prefill);
 	sync();
+}
+
+const formatGrosze = (grosze) => {
+	const zl = Math.floor(grosze / 100);
+	const rest = grosze % 100;
+	const whole = String(zl).replace(/\B(?=(\d{3})+(?!\d))/g, "\u00a0");
+	return (rest ? whole + "," + String(rest).padStart(2, "0") : whole) + "\u00a0zł";
+};
+
+for (const pool of document.querySelectorAll("[data-pool]")) {
+	const boxes = [...pool.querySelectorAll('input[name="order"]')];
+	const summary = pool.querySelector("[data-pool-sum]");
+	const empty = summary.textContent;
+	const update = () => {
+		const chosen = boxes.filter((box) => box.checked);
+		if (chosen.length === 0) {
+			summary.textContent = empty;
+			return;
+		}
+		const total = chosen.reduce((sum, box) => sum + Number(box.dataset.amount || 0), 0);
+		summary.innerHTML = "";
+		const count = document.createElement("strong");
+		count.textContent = "Zaznaczono " + chosen.length;
+		summary.append(count, " · razem ");
+		const sum = document.createElement("strong");
+		sum.textContent = formatGrosze(total);
+		summary.append(sum);
+	};
+	for (const box of boxes) {
+		box.addEventListener("change", update);
+	}
+	update();
+}
+
+for (const form of document.querySelectorAll("[data-orders]")) {
+	const rows = form.querySelector("[data-orders-rows]");
+	const addRow = () => {
+		const last = rows.lastElementChild;
+		const row = last.cloneNode(true);
+		for (const input of row.querySelectorAll("input")) {
+			input.value = "";
+			input.classList.remove("is-invalid");
+			input.removeAttribute("autofocus");
+		}
+		for (const error of row.querySelectorAll(".field-error")) {
+			error.remove();
+		}
+		rows.append(row);
+		return row;
+	};
+	form.querySelector("[data-orders-add]").addEventListener("click", () => {
+		addRow().querySelector('input[name="ordered_by"]').focus();
+	});
+	form.addEventListener("keydown", (event) => {
+		if (event.key !== "Enter" || !(event.target instanceof HTMLInputElement) || !rows.contains(event.target)) {
+			return;
+		}
+		event.preventDefault();
+		const row = event.target.closest("tr");
+		if (event.target.name === "ordered_by") {
+			row.querySelector('input[name="amount"]').focus();
+			return;
+		}
+		const next = row.nextElementSibling || addRow();
+		next.querySelector('input[name="ordered_by"]').focus();
+	});
 }

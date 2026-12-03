@@ -273,7 +273,7 @@ func TestFuneralListPrint(t *testing.T) {
 	h.db.Model(&outside).Update("is_outside_parish", true)
 
 	preview := serveRouter(t, h.db, http.MethodGet, "/funerals/"+strconv.Itoa(jan.ID)+"/print?week=2026-12-07&set=1&amount=1", nil)
-	checkBody(t, preview.Body.String(), `src="/funerals/`+strconv.Itoa(jan.ID)+`/list.pdf?amount=1&amp;set=1"`, `Pokaż ofiary`)
+	checkBody(t, preview.Body.String(), `src="/funerals/`+strconv.Itoa(jan.ID)+`/list.pdf?amount=1&amp;set=1"`, `Ofiary`)
 
 	pdf := serveRouter(t, h.db, http.MethodGet, "/funerals/"+strconv.Itoa(jan.ID)+"/list.pdf?amount=1", nil)
 	if pdf.Code != http.StatusOK || !strings.HasPrefix(pdf.Body.String(), "%PDF-") {
@@ -284,7 +284,7 @@ func TestFuneralListPrint(t *testing.T) {
 	}
 
 	masses, _ := funeral.Masses(h.db, jan.ID)
-	view := newFuneralListView(jan, masses, true)
+	view := newFuneralListView(jan, masses, nil, listOptions{amount: true})
 	if got, want := view.Summary(), "Razem: 2 Msze (w tym 1 poza parafią) · ofiary: 150"+nbsp+"zł."; got != want {
 		t.Errorf("Summary = %q, want %q", got, want)
 	}

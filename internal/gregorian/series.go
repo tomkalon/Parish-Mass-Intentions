@@ -2,6 +2,7 @@ package gregorian
 
 import (
 	"errors"
+	"fmt"
 	"slices"
 	"time"
 
@@ -215,49 +216,6 @@ func Active(db *gorm.DB, now time.Time) ([]Summary, error) {
 	return summaries, nil
 }
 
-func closedQuery(db *gorm.DB, now time.Time) *gorm.DB {
-	closed := db.Model(&intentions.Intention{}).
-		Select("series_id").
-		Where("series_id > 0").
-		Group("series_id").
-		Having("COUNT(*) >= ? AND MAX(mass_at) < ?", Length, now.In(intentions.TimeZone))
-
-	return db.Model(&Series{}).Where("stopped_at IS NOT NULL OR id IN (?)", closed)
-}
-
-func CountClosed(db *gorm.DB, now time.Time) (int64, error) {
-	var total int64
-	err := closedQuery(db, now).Count(&total).Error
-
-	return total, err
-}
-
-func Closed(db *gorm.DB, now time.Time, limit int) ([]Summary, int64, error) {
-	query := closedQuery(db, now)
-
-	var total int64
-	err := query.Session(&gorm.Session{}).Count(&total).Error
-	if err != nil {
-		return nil, 0, err
-	}
-
-	var series []Series
-	err = query.Session(&gorm.Session{}).Order("id DESC").Limit(limit).Find(&series).Error
-	if err != nil {
-		return nil, 0, err
-	}
-
-	summaries, err := summarize(db, series, now)
-	if err != nil {
-		return nil, 0, err
-	}
-	slices.SortFunc(summaries, func(a, b Summary) int {
-		return b.Last().Compare(a.Last())
-	})
-
-	return summaries, total, nil
-}
-
 func Steps(db *gorm.DB, ids []int) (map[int]int, error) {
 	masses, err := loadMasses(db, ids)
 	if err != nil {
@@ -272,6 +230,199 @@ func Steps(db *gorm.DB, ids []int) (map[int]int, error) {
 	}
 
 	return steps, nil
+}
+
+type Closing struct {
+	ID       int
+	ClosedAt time.Time
+	Stopped  bool
+	Masses   int
+	Amount   intentions.Grosze
+}
+
+type YearStats struct {
+	Year     int
+	Series   int
+	Finished int
+	Stopped  int
+	Masses   int
+	Amount   intentions.Grosze
+}
+
+type seriesTotals struct {
+	SeriesID int
+	Masses   int
+	Amount   int64
+	LastAt   string
+}
+
+func Closings(db *gorm.DB, now time.Time) ([]Closing, error) {
+	var totals []seriesTotals
+	err := db.Model(&intentions.Intention{}).
+		Select("series_id, COUNT(*) AS masses, COALESCE(SUM(amount), 0) AS amount, MAX(mass_at) AS last_at").
+		Where("series_id > 0").
+		Group("series_id").
+		Scan(&totals).Error
+	if err != nil {
+		return nil, err
+	}
+	if len(totals) == 0 {
+		return nil, nil
+	}
+
+	var series []Series
+	err = db.Find(&series).Error
+	if err != nil {
+		return nil, err
+	}
+	stopped := make(map[int]*time.Time, len(series))
+	for _, s := range series {
+		stopped[s.ID] = s.StoppedAt
+	}
+
+	var list []Closing
+	for _, t := range totals {
+		stoppedAt, known := stopped[t.SeriesID]
+		if !known {
+			continue
+		}
+		last, err := parseStoredTime(t.LastAt)
+		if err != nil {
+			return nil, fmt.Errorf("reading the last Mass of gregorian series %d: %w", t.SeriesID, err)
+		}
+
+		c := Closing{ID: t.SeriesID, Masses: t.Masses, Amount: intentions.Grosze(t.Amount)}
+		switch {
+		case stoppedAt != nil:
+			c.Stopped = true
+			c.ClosedAt = stoppedAt.In(intentions.TimeZone)
+		case t.Masses >= Length && last.Before(now):
+			c.ClosedAt = last.In(intentions.TimeZone)
+		default:
+			continue
+		}
+		list = append(list, c)
+	}
+
+	slices.SortFunc(list, func(a, b Closing) int {
+		if order := b.ClosedAt.Compare(a.ClosedAt); order != 0 {
+			return order
+		}
+		return b.ID - a.ID
+	})
+
+	return list, nil
+}
+
+func parseStoredTime(value string) (time.Time, error) {
+	for _, layout := range []string{"2006-01-02 15:04:05.999999999-07:00", time.RFC3339Nano, "2006-01-02 15:04:05.999999999"} {
+		t, err := time.ParseInLocation(layout, value, intentions.TimeZone)
+		if err == nil {
+			return t, nil
+		}
+	}
+
+	return time.Time{}, fmt.Errorf("unknown time format %q", value)
+}
+
+func ArchiveStats(list []Closing) []YearStats {
+	var stats []YearStats
+	for _, c := range list {
+		year := c.ClosedAt.In(intentions.TimeZone).Year()
+		i := slices.IndexFunc(stats, func(s YearStats) bool { return s.Year == year })
+		if i < 0 {
+			stats = append(stats, YearStats{Year: year})
+			i = len(stats) - 1
+		}
+		stats[i].Series++
+		if c.Stopped {
+			stats[i].Stopped++
+		} else {
+			stats[i].Finished++
+		}
+		stats[i].Masses += c.Masses
+		stats[i].Amount += c.Amount
+	}
+	slices.SortFunc(stats, func(a, b YearStats) int {
+		return b.Year - a.Year
+	})
+
+	return stats
+}
+
+func LoadMany(db *gorm.DB, ids []int, now time.Time) ([]Summary, error) {
+	if len(ids) == 0 {
+		return nil, nil
+	}
+
+	var series []Series
+	err := db.Where("id IN ?", ids).Find(&series).Error
+	if err != nil {
+		return nil, err
+	}
+
+	summaries, err := summarize(db, series, now)
+	if err != nil {
+		return nil, err
+	}
+	slices.SortStableFunc(summaries, func(a, b Summary) int {
+		return slices.Index(ids, a.Series.ID) - slices.Index(ids, b.Series.ID)
+	})
+
+	return summaries, nil
+}
+
+func Intentions(db *gorm.DB, id int, from time.Time) ([]intentions.Intention, error) {
+	query := db.Where("series_id = ?", id)
+	if !from.IsZero() {
+		query = query.Where("mass_at >= ?", from.In(intentions.TimeZone))
+	}
+
+	var list []intentions.Intention
+	err := query.Order("mass_at, id").Find(&list).Error
+
+	return list, err
+}
+
+func SetOutside(db *gorm.DB, id int, outside bool) error {
+	return db.Transaction(func(tx *gorm.DB) error {
+		err := tx.Model(&Series{}).Where("id = ?", id).Update("is_outside_parish", outside).Error
+		if err != nil {
+			return err
+		}
+
+		list, err := Intentions(tx, id, time.Time{})
+		if err != nil {
+			return err
+		}
+		for i := range list {
+			if list[i].IsOutsideParish == outside {
+				continue
+			}
+			list[i].IsOutsideParish = outside
+			err = intentions.Save(tx, &list[i])
+			if err != nil {
+				return err
+			}
+		}
+
+		return nil
+	})
+}
+
+func Resume(db *gorm.DB, id int) error {
+	return db.Model(&Series{}).Where("id = ?", id).Update("stopped_at", nil).Error
+}
+
+func (s Summary) Without(id int, now time.Time) Summary {
+	masses := make([]Mass, 0, len(s.Masses))
+	for _, m := range s.Masses {
+		if m.ID != id {
+			masses = append(masses, m)
+		}
+	}
+
+	return newSummary(s.Series, masses, now)
 }
 
 func Stop(db *gorm.DB, id int, now time.Time) error {

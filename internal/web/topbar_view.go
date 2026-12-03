@@ -11,6 +11,7 @@ import (
 type topbarView struct {
 	ParishName string
 	Address    string
+	HomeURL    string
 
 	BackupLabel   string
 	BackupPending bool
@@ -22,6 +23,7 @@ func newTopbarView(setting settings.Setting, state backup.State, now time.Time) 
 	return topbarView{
 		ParishName: setting.ParishName,
 		Address:    setting.Address,
+		HomeURL:    weekURL(intentions.WeekStart(now)),
 
 		BackupLabel:   backupLabel(state, now),
 		BackupPending: state.Pending(),

@@ -45,6 +45,10 @@ func restartProgram() func(string) error {
 
 func waitForPreviousVersion() {}
 
+func fullScreenWindow() func() {
+	return nil
+}
+
 func logFile(string) string {
 	return ""
 }

@@ -131,6 +131,8 @@ func RegisterRoutes(router chi.Router, db *gorm.DB, opts Options) {
 		r.Post("/funerals/{id}/orders/handover", h.handOverOrders)
 		r.Post("/funerals/{id}/orders/{order}/return", h.returnOrder)
 		r.Post("/funerals/{id}/orders/{order}/delete", h.deleteOrder)
+		r.Post("/funerals/{id}/orders/{order}/restore", h.restoreOrder)
+		r.Post("/funerals/{id}/orders/return", h.returnOrders)
 		r.Post("/days/{date}", h.saveFeast)
 		r.Post("/feasts/import", h.importFeasts)
 		r.Post("/settings", h.saveSettings)
@@ -298,6 +300,11 @@ func (h *handler) week(w http.ResponseWriter, r *http.Request) {
 				f.OrderID = order
 				f.prefillOrder = true
 			}
+			if orders, ok := positiveInts(query["orders"]); ok && len(orders) > 0 {
+				f.ComposeOrders = orders
+				f.IsGregorian = true
+				f.prefillOrder = true
+			}
 		}
 		if query.Get("from") == fromSearch {
 			h.openedFromSearch(&f)
@@ -351,6 +358,10 @@ func (h *handler) week(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
+		if f.compose {
+			http.Redirect(w, r, composeURL(intentions.NextWeekStart(h.now()).Format(intentions.DateLayout), f.open, f.selected), http.StatusSeeOther)
+			return
+		}
 		state.funeral = &f
 	}
 
@@ -1381,8 +1392,33 @@ func (h *handler) save(w http.ResponseWriter, r *http.Request, intention intenti
 		orderedBy = ""
 	}
 
+	composeIDs, ok := positiveInts(r.PostForm["orders"])
+	if !ok {
+		http.Error(w, "nieprawidłowy identyfikator zamówienia", http.StatusBadRequest)
+		return
+	}
+	if !funeralOn || deceasedID == 0 || intention.ID != 0 || seriesID != 0 || copying {
+		composeIDs = nil
+	}
+	if len(composeIDs) > 0 {
+		if !isGregorian {
+			funeralErrs["compose"] = "Zamówienia z puli łączysz w gregoriankę – zostaw zaznaczone „Msza gregoriańska”."
+		}
+		for _, id := range composeIDs {
+			order, err := funeral.FindOrder(h.db, deceasedID, id)
+			switch {
+			case errors.Is(err, funeral.ErrOrderTaken) || err == nil && !order.InPool():
+				funeralErrs["compose"] = "Część zamówień nie jest już w puli – wróć do listy i zaznacz je jeszcze raz."
+			case err != nil:
+				log.Printf("error loading order %d: %v", id, err)
+				serverError(w)
+				return
+			}
+		}
+	}
+
 	orderID := 0
-	if param := r.PostForm.Get("order"); param != "" && funeralOn && deceasedID > 0 && intention.ID == 0 && seriesID == 0 && !copying {
+	if param := r.PostForm.Get("order"); param != "" && len(composeIDs) == 0 && funeralOn && deceasedID > 0 && intention.ID == 0 && seriesID == 0 && !copying {
 		orderID, err = strconv.Atoi(param)
 		if err != nil || orderID <= 0 {
 			http.Error(w, "nieprawidłowy identyfikator zamówienia", http.StatusBadRequest)
@@ -1456,6 +1492,7 @@ func (h *handler) save(w http.ResponseWriter, r *http.Request, intention intenti
 		form.DeceasedName, form.DeceasedDied, form.DeceasedNote = newDeceased.Name, newDeceased.DiedOn, newDeceased.Note
 		form.OrderedBy = orderedBy
 		form.OrderID = orderID
+		form.ComposeOrders = composeIDs
 		if token := r.PostForm.Get("draft_token"); len(token) <= maxDraftToken {
 			form.DraftToken = token
 		}
@@ -1518,6 +1555,12 @@ func (h *handler) save(w http.ResponseWriter, r *http.Request, intention intenti
 		}
 		if orderID > 0 {
 			_, err := funeral.TakeOrders(tx, deceasedID, []int{orderID})
+			if err != nil {
+				return err
+			}
+		}
+		if len(composeIDs) > 0 {
+			_, err := funeral.TakeOrders(tx, deceasedID, composeIDs)
 			if err != nil {
 				return err
 			}

@@ -2,6 +2,7 @@ package web
 
 import (
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"strconv"
 	"strings"
@@ -82,46 +83,75 @@ func TestHandOverAndReturnOrders(t *testing.T) {
 		funeral.Order{OrderedBy: "od sąsiadów", Amount: 5000, AcceptedOn: "2026-12-01"},
 	)
 	first, second := strconv.Itoa(list[0].ID), strconv.Itoa(list[1].ID)
+	post := func(pattern, target string, fn http.HandlerFunc, form url.Values) *httptest.ResponseRecorder {
+		t.Helper()
+		form.Set("week", "2026-12-07")
+		return postRoute(t, pattern, target, fn, form)
+	}
 
 	form := getWeek(t, h, "/?week=2026-12-07&funeral=open&deceased="+id+"&order="+first+"&order="+second+"&hand=1").Body.String()
 	checkBody(t, form, `<p class="hand-title">Przekazać poza parafię: 2 zamówienia</p>`, `<input type="hidden" name="order" value="`+second+`">`, `name="order" value="`+first+`" data-amount="10000" checked`)
 
-	bad := postRoute(t, "/funerals/{id}/orders/handover", "/funerals/"+id+"/orders/handover", h.handOverOrders, url.Values{"week": {"2026-12-07"}, "order": {first, second}, "to": {""}, "on": {"2026-12-03"}})
+	bad := post("/funerals/{id}/orders/handover", "/funerals/"+id+"/orders/handover", h.handOverOrders, url.Values{"order": {first, second}, "to": {""}, "on": {"2026-12-03"}})
 	if bad.Code != http.StatusUnprocessableEntity {
 		t.Fatalf("no recipient: %d", bad.Code)
 	}
 	checkBody(t, bad.Body.String(), "Wpisz, komu przekazano Msze.")
 
-	rec := postRoute(t, "/funerals/{id}/orders/handover", "/funerals/"+id+"/orders/handover", h.handOverOrders, url.Values{"week": {"2026-12-07"}, "order": {second}, "to": {"o. Paweł, Kraków"}, "on": {"2026-12-03"}})
+	rec := post("/funerals/{id}/orders/handover", "/funerals/"+id+"/orders/handover", h.handOverOrders, url.Values{"order": {second}, "to": {"o. Paweł, Kraków"}, "on": {"2026-12-03"}})
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("hand over: %d", rec.Code)
 	}
-	window := getWeek(t, h, "/?week=2026-12-07&funeral=open&deceased="+id).Body.String()
-	checkBody(t, window,
+	handed := getWeek(t, h, strings.Split(rec.Header().Get("Location"), "#")[0]).Body.String()
+	checkBody(t, handed,
+		`<form class="series-undo" method="post" action="/funerals/`+id+`/orders/return" role="status">`,
+		`<span>Przekazano poza parafię: 1 zamówienie (o. Paweł, Kraków).</span>`,
 		`1 bez terminu · 1 przekazana poza parafię`,
 		`<tr><th scope="row">od sąsiadów</th><td class="num">50`+nbsp+`zł</td><td>o. Paweł, Kraków</td><td>3.12.2026</td>`,
-		`action="/funerals/`+id+`/orders/`+second+`/return"`,
 	)
-
-	if rec := postRoute(t, "/funerals/{id}/orders/handover", "/funerals/"+id+"/orders/handover", h.handOverOrders, url.Values{"week": {"2026-12-07"}, "order": {second}, "to": {"ktoś"}, "on": {"2026-12-03"}}); rec.Code != http.StatusConflict {
+	if rec := post("/funerals/{id}/orders/handover", "/funerals/"+id+"/orders/handover", h.handOverOrders, url.Values{"order": {second}, "to": {"ktoś"}, "on": {"2026-12-03"}}); rec.Code != http.StatusConflict {
 		t.Errorf("handing over twice: %d, want %d", rec.Code, http.StatusConflict)
 	}
 
-	if rec := postRoute(t, "/funerals/{id}/orders/{order}/return", "/funerals/"+id+"/orders/"+second+"/return", h.returnOrder, url.Values{"week": {"2026-12-07"}}); rec.Code != http.StatusSeeOther {
-		t.Fatalf("return: %d", rec.Code)
+	if rec := post("/funerals/{id}/orders/return", "/funerals/"+id+"/orders/return", h.returnOrders, url.Values{"order": {second}}); rec.Code != http.StatusSeeOther {
+		t.Fatalf("undo hand over: %d", rec.Code)
 	}
 	if s, _ := funeral.Load(h.db, jan.ID, funeralNow); s.Pool != 2 || s.Handed != 0 {
-		t.Errorf("after return: pool %d, handed %d", s.Pool, s.Handed)
+		t.Fatalf("after undo: pool %d, handed %d", s.Pool, s.Handed)
 	}
 
-	confirm := getWeek(t, h, "/?week=2026-12-07&funeral=open&deceased="+id+"&remove="+first).Body.String()
-	checkBody(t, confirm, `<form class="pool-remove" method="post" action="/funerals/`+id+`/orders/`+first+`/delete" role="alert">`, `Usunąć z puli zamówienie „od rodziny Bielów” (100`+nbsp+`zł)?`)
-	if rec := postRoute(t, "/funerals/{id}/orders/{order}/delete", "/funerals/"+id+"/orders/"+first+"/delete", h.deleteOrder, url.Values{"week": {"2026-12-07"}}); rec.Code != http.StatusSeeOther {
+	if err := funeral.HandOver(h.db, jan.ID, []int{list[1].ID}, "o. Paweł, Kraków", "2026-12-02"); err != nil {
+		t.Fatal(err)
+	}
+	rec = post("/funerals/{id}/orders/{order}/return", "/funerals/"+id+"/orders/"+second+"/return", h.returnOrder, url.Values{})
+	if rec.Code != http.StatusSeeOther {
+		t.Fatalf("return: %d", rec.Code)
+	}
+	returned := getWeek(t, h, strings.Split(rec.Header().Get("Location"), "#")[0]).Body.String()
+	checkBody(t, returned,
+		`<span>Zamówienie „od sąsiadów” wróciło do puli.</span>`,
+		`<input type="hidden" name="to" value="o. Paweł, Kraków">`,
+		`<input type="hidden" name="on" value="2026-12-02">`,
+	)
+
+	rec = post("/funerals/{id}/orders/{order}/delete", "/funerals/"+id+"/orders/"+first+"/delete", h.deleteOrder, url.Values{})
+	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("delete: %d", rec.Code)
 	}
 	if list, _ := funeral.Orders(h.db, jan.ID); len(list) != 1 {
 		t.Errorf("orders after delete = %d, want 1", len(list))
 	}
+	deleted := getWeek(t, h, strings.Split(rec.Header().Get("Location"), "#")[0]).Body.String()
+	checkBody(t, deleted, `action="/funerals/`+id+`/orders/`+first+`/restore"`, `<span>Usunięto z puli zamówienie „od rodziny Bielów”.</span>`)
+	if rec := post("/funerals/{id}/orders/{order}/restore", "/funerals/"+id+"/orders/"+first+"/restore", h.restoreOrder, url.Values{}); rec.Code != http.StatusSeeOther {
+		t.Fatalf("restore: %d", rec.Code)
+	}
+	if list, _ := funeral.Orders(h.db, jan.ID); len(list) != 2 {
+		t.Errorf("orders after restore = %d, want 2", len(list))
+	}
+
+	window := getWeek(t, h, "/?week=2026-12-07&funeral=open&deceased="+id).Body.String()
+	checkBody(t, window, `<button class="link-action is-danger" type="submit" formaction="/funerals/`+id+`/orders/`+first+`/delete" formmethod="post"`)
 }
 
 func TestPlanOrderFromPool(t *testing.T) {
@@ -202,5 +232,81 @@ func TestPrintListWithPoolAndHanded(t *testing.T) {
 	pdf := serveRouter(t, h.db, http.MethodGet, "/funerals/"+strconv.Itoa(jan.ID)+"/list.pdf?set=1&pool=1&handed=1&amount=1", nil)
 	if pdf.Code != http.StatusOK || !strings.HasPrefix(pdf.Body.String(), "%PDF-") {
 		t.Errorf("pdf: %d", pdf.Code)
+	}
+}
+
+func TestComposeGregorianFromPool(t *testing.T) {
+	h := newTestHandler(t, funeralNow)
+	jan := seedDeceased(t, h, "Jan Kowalski", "2026-11-28", "", funeralNow)
+	id := strconv.Itoa(jan.ID)
+	list := seedPool(t, h, jan,
+		funeral.Order{OrderedBy: "od rodziny Bielów", Amount: 100000, AcceptedOn: "2026-12-01"},
+		funeral.Order{OrderedBy: "od sąsiadów", Amount: 50000, AcceptedOn: "2026-11-30"},
+		funeral.Order{OrderedBy: "od kolegów z pracy", Amount: 60000, AcceptedOn: "2026-12-02"},
+		funeral.Order{OrderedBy: "od wnuków", Amount: 30000, AcceptedOn: "2026-12-02"},
+	)
+	a, b, c := strconv.Itoa(list[0].ID), strconv.Itoa(list[1].ID), strconv.Itoa(list[2].ID)
+
+	window := getWeek(t, h, "/?week=2026-12-07&funeral=open&deceased="+id).Body.String()
+	checkBody(t, window, `<button class="button-small button-compose" type="submit" name="compose" value="1">Złóż gregoriankę z zaznaczonych</button>`)
+
+	jump := getWeek(t, h, "/?week=2026-12-07&funeral=open&deceased="+id+"&order="+a+"&order="+b+"&order="+c+"&compose=1")
+	want := "/?new=1&week=2026-12-07&deceased_id=" + id + "&gregorian=1&orders=" + a + "&orders=" + b + "&orders=" + c
+	if jump.Code != http.StatusSeeOther || jump.Header().Get("Location") != want {
+		t.Fatalf("compose: %d %q, want %q", jump.Code, jump.Header().Get("Location"), want)
+	}
+
+	panel := getWeek(t, h, want).Body.String()
+	checkBody(t, panel,
+		`<p class="compose-title">Gregorianka z 3 zamówień z puli · razem <strong>2`+nbsp+`100`+nbsp+`zł</strong></p>`,
+		`<li>od sąsiadów · 500`+nbsp+`zł</li>`,
+		`<input type="hidden" name="orders" value="`+b+`">`,
+		`<input type="checkbox" name="gregorian" checked>`,
+		`id="ordered_by" name="ordered_by" value="od rodziny Bielów, od sąsiadów, od kolegów z pracy"`,
+		`value="2100"`,
+		`value="2026-11-30"`,
+		`>&#43; Jan Kowalski</textarea>`,
+	)
+	if strings.Contains(panel, `class="pool-choice"`) {
+		t.Error("the single-order pool choice is offered while composing a gregorian")
+	}
+
+	form := funeralForm(map[string]string{"deceased_id": id, "ordered_by": "od rodzin Bielów, sąsiadów i kolegów", "amount": "2100", "accepted": "2026-11-30"})
+	form["orders"] = []string{a, b, c}
+
+	notGregorian := postIntention(t, h, form)
+	if notGregorian.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("without „Msza gregoriańska”: %d", notGregorian.Code)
+	}
+	checkBody(t, notGregorian.Body.String(), "Zamówienia z puli łączysz w gregoriankę")
+
+	form.Set("gregorian", "on")
+	if rec := postIntention(t, h, form); rec.Code != http.StatusSeeOther {
+		t.Fatalf("save: %d: %s", rec.Code, rec.Body.String())
+	}
+	first := loadIntentionByID(t, h.db, 1)
+	if first.SeriesID == 0 || first.Amount != 210000 || first.DeceasedID != jan.ID || first.OrderedBy != "od rodzin Bielów, sąsiadów i kolegów" {
+		t.Errorf("1/30 = %+v, want a new series with 2 100 zł", first)
+	}
+	if left, _ := funeral.Orders(h.db, jan.ID); len(left) != 1 || left[0].OrderedBy != "od wnuków" {
+		t.Errorf("pool after composing = %+v, want only „od wnuków”", left)
+	}
+
+	next := url.Values{"week": {"2026-12-07"}, "day": {"2026-12-09"}, "time": {"18:00"}, "series": {strconv.Itoa(first.SeriesID)}}
+	if rec := postIntention(t, h, next); rec.Code != http.StatusSeeOther {
+		t.Fatalf("2/30: %d", rec.Code)
+	}
+
+	listView := getWeek(t, h, "/?week=2026-12-07&funeral=open&deceased="+id).Body.String()
+	checkBody(t, listView, `<th scope="row">Msze gregoriańskie (2/30) · 8.12 – 9.12.2026</th><td>od rodzin Bielów, sąsiadów i kolegów</td><td class="num">2`+nbsp+`100`+nbsp+`zł</td>`, `>Pokaż serię</a>`)
+
+	masses, _ := funeral.Masses(h.db, jan.ID)
+	orders, _ := funeral.Orders(h.db, jan.ID)
+	printed := newFuneralListView(jan, masses, orders, listOptions{pool: true, amount: true})
+	if len(printed.Rows) != 2 || printed.Rows[0].When != "Msze gregoriańskie" || printed.Rows[0].Note != "8.12 – 9.12.2026 · 2 z 30" {
+		t.Errorf("printed rows = %+v", printed.Rows)
+	}
+	if got, want := printed.Summary(), "Razem: 3 Msze (2 z terminem; 1 bez terminu) · ofiary: 2"+nbsp+"400"+nbsp+"zł."; got != want {
+		t.Errorf("Summary = %q, want %q", got, want)
 	}
 }

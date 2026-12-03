@@ -21,6 +21,7 @@ type Order struct {
 	HandedTo   string            `json:"handed_to" gorm:"not null;default:''"`
 	HandedOn   string            `json:"handed_on" gorm:"not null;default:''"`
 	CreatedAt  time.Time         `json:"created_at"`
+	DeletedAt  gorm.DeletedAt    `json:"-" gorm:"index"`
 }
 
 func (Order) TableName() string {
@@ -88,9 +89,24 @@ func HandOver(db *gorm.DB, deceasedID int, ids []int, to, on string) error {
 	})
 }
 
-func ReturnToPool(db *gorm.DB, deceasedID, id int) error {
-	result := db.Model(&Order{}).Where("id = ? AND deceased_id = ? AND handed_to <> ''", id, deceasedID).
-		Updates(map[string]any{"handed_to": "", "handed_on": ""})
+func ReturnToPool(db *gorm.DB, deceasedID int, ids ...int) error {
+	ids = uniqueIDs(ids)
+	return db.Transaction(func(tx *gorm.DB) error {
+		result := tx.Model(&Order{}).Where("id IN ? AND deceased_id = ? AND handed_to <> ''", ids, deceasedID).
+			Updates(map[string]any{"handed_to": "", "handed_on": ""})
+		if result.Error != nil {
+			return result.Error
+		}
+		if result.RowsAffected == 0 || int(result.RowsAffected) != len(ids) {
+			return ErrOrderTaken
+		}
+
+		return nil
+	})
+}
+
+func RestoreOrder(db *gorm.DB, deceasedID, id int) error {
+	result := db.Unscoped().Model(&Order{}).Where("id = ? AND deceased_id = ? AND deleted_at IS NOT NULL", id, deceasedID).Update("deleted_at", nil)
 	if result.Error != nil {
 		return result.Error
 	}
@@ -99,6 +115,19 @@ func ReturnToPool(db *gorm.DB, deceasedID, id int) error {
 	}
 
 	return nil
+}
+
+func FindDeletedOrder(db *gorm.DB, deceasedID, id int) (Order, error) {
+	var list []Order
+	err := db.Unscoped().Where("id = ? AND deceased_id = ? AND deleted_at IS NOT NULL", id, deceasedID).Limit(1).Find(&list).Error
+	if err != nil {
+		return Order{}, err
+	}
+	if len(list) == 0 {
+		return Order{}, ErrOrderTaken
+	}
+
+	return list[0], nil
 }
 
 func DeleteOrder(db *gorm.DB, deceasedID, id int) error {

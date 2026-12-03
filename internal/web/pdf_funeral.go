@@ -43,6 +43,16 @@ type funeralListRow struct {
 	Note      string
 	OrderedBy string
 	Amount    string
+	Count     int
+}
+
+func (v funeralListView) masses() int {
+	total := 0
+	for _, row := range v.Rows {
+		total += max(row.Count, 1)
+	}
+
+	return total
 }
 
 func (v funeralListView) columns() []funeralColumn {
@@ -73,7 +83,7 @@ func (v funeralListView) Summary() string {
 		return "Nie zapisano jeszcze żadnej Mszy."
 	}
 
-	text := "Razem: " + countOf(len(v.Rows), "Msza", "Msze", "Mszy")
+	text := "Razem: " + countOf(v.masses(), "Msza", "Msze", "Mszy")
 	outside := ""
 	if v.Outside > 0 {
 		outside = "w tym " + strconv.Itoa(v.Outside) + " poza parafią"

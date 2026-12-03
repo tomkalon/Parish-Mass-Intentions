@@ -1457,7 +1457,8 @@ a.badge-funeral:hover {
 	position: absolute;
 	top: -8px;
 	right: 1px;
-	z-index: 1;
+	z-index: 3;
+	pointer-events: none;
 	min-width: 20px;
 	height: 20px;
 	padding: 0 5px;

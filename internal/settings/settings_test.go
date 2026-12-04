@@ -268,3 +268,24 @@ func TestSavePrintHiddenKeepsOtherSettings(t *testing.T) {
 		t.Errorf("setting = %+v, want PrintHidden only, the parish name and schedule 3 kept", got)
 	}
 }
+
+func TestSaveCalendarMarksKeepsOtherSettings(t *testing.T) {
+	db := newTestDB(t)
+
+	err := SavePrintHidden(db, "only")
+	if err != nil {
+		t.Fatalf("SavePrintHidden: %v", err)
+	}
+	err = SaveCalendarMarks(db, "dots")
+	if err != nil {
+		t.Fatalf("SaveCalendarMarks: %v", err)
+	}
+
+	got, err := Load(db)
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if got.CalendarMarks != "dots" || got.PrintHidden != "only" {
+		t.Errorf("CalendarMarks, PrintHidden = %q, %q, want dots, only", got.CalendarMarks, got.PrintHidden)
+	}
+}

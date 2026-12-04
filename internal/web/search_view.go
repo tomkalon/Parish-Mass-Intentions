@@ -1,6 +1,8 @@
 package web
 
 import (
+	"fmt"
+	"html/template"
 	"log"
 	"net/http"
 	"net/url"
@@ -309,6 +311,9 @@ type searchView struct {
 	More     string
 	Empty    bool
 
+	Marks       string
+	RingsURL    string
+	DotsURL     string
 	IsCalendar  bool
 	ListURL     string
 	CalendarURL string
@@ -348,6 +353,7 @@ type searchCalCell struct {
 	Label string
 	Tip   *dayTip
 	Bars  []searchBar
+	Ring  template.CSS
 
 	IsOut     bool
 	HasMasses bool
@@ -686,6 +692,9 @@ func (h *handler) search(w http.ResponseWriter, r *http.Request) {
 		view.Topbar.Draft = h.draftNotice()
 		view.Topbar.Nav = h.railNav(q.Week, railSearch)
 		view.Saved = h.searchSaved(r.URL.Query().Get("saved"))
+		view.Marks = h.calendarMarks(r.URL.Query().Get("marks"), setting.CalendarMarks)
+		view.RingsURL = withMarks(view.CalendarURL, marksRings)
+		view.DotsURL = withMarks(view.CalendarURL, marksDots)
 		if q.values().Encode() != defaults.values().Encode() {
 			view.DefaultsURL = "/search?week=" + q.Week
 		}
@@ -817,6 +826,7 @@ func newSearchCalendar(q searchQuery, from, to, now time.Time, byDay, matchedByD
 				}
 				cell.Bars = append(cell.Bars, searchBar{Kind: kind})
 			}
+			cell.Ring = ringStyle(cell.Bars)
 			month.Cells = append(month.Cells, cell)
 		}
 
@@ -861,4 +871,69 @@ func newSearchPreview(q searchQuery, byDay map[string][]masses.Mass, matchedDays
 	}
 
 	return preview
+}
+
+const (
+	marksRings = "rings"
+	marksDots  = "dots"
+)
+
+// calendarMarks returns how days in the search calendar show their Masses.
+// A choice made with ?marks= is remembered for the next searches.
+func (h *handler) calendarMarks(param, saved string) string {
+	if param != marksRings && param != marksDots {
+		if saved == marksDots {
+			return marksDots
+		}
+		return marksRings
+	}
+	if param != saved {
+		if err := settings.SaveCalendarMarks(h.db, param); err != nil {
+			log.Printf("error saving the calendar marks: %v", err)
+		}
+	}
+
+	return param
+}
+
+func withMarks(target, marks string) string {
+	if strings.Contains(target, "?") {
+		return target + "&marks=" + marks
+	}
+
+	return target + "?marks=" + marks
+}
+
+func (v searchView) RingMarks() bool {
+	return v.Marks != marksDots
+}
+
+var markColors = map[string]string{
+	"free":    "#F08A00",
+	"one":     "#1E3A66",
+	"two":     "#1E3A66",
+	"many":    "#0B2447",
+	"planned": "#C9D6E8",
+}
+
+// ringStyle draws one arc per Mass around the day number, with small gaps between them.
+func ringStyle(bars []searchBar) template.CSS {
+	if len(bars) == 0 {
+		return ""
+	}
+	step := 360.0 / float64(len(bars))
+	gap := 0.0
+	if len(bars) > 1 {
+		gap = 10
+	}
+	stops := make([]string, 0, 2*len(bars))
+	for i, bar := range bars {
+		from := float64(i) * step
+		stops = append(stops,
+			fmt.Sprintf("%s %.1fdeg %.1fdeg", markColors[bar.Kind], from, from+step-gap),
+			fmt.Sprintf("transparent %.1fdeg %.1fdeg", from+step-gap, from+step),
+		)
+	}
+
+	return template.CSS("background: conic-gradient(" + strings.Join(stops, ", ") + ")")
 }

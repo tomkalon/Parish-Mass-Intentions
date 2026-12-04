@@ -25,6 +25,7 @@ type Setting struct {
 	FeastImport        FeastImport         `json:"feast_import" gorm:"embedded;embeddedPrefix:feast_import_"`
 	QuickAmounts       []intentions.Grosze `json:"quick_amounts" gorm:"serializer:json"`
 	PrintHidden        string              `json:"print_hidden" gorm:"not null;default:''"`
+	CalendarMarks      string              `json:"calendar_marks" gorm:"not null;default:''"`
 }
 
 type FeastImport struct {
@@ -54,6 +55,10 @@ func SaveSchedule(db *gorm.DB, id int) error {
 
 func SavePrintHidden(db *gorm.DB, value string) error {
 	return upsert(db, Setting{PrintHidden: value}, "print_hidden")
+}
+
+func SaveCalendarMarks(db *gorm.DB, value string) error {
+	return upsert(db, Setting{CalendarMarks: value}, "calendar_marks")
 }
 
 func SaveParish(db *gorm.DB, setting Setting) error {

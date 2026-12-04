@@ -1764,6 +1764,7 @@ func (h *handler) renderWeek(w http.ResponseWriter, status int, start time.Time,
 	view.SelectedScheduleID = setting.SelectedScheduleID
 	view.Theme = setting.Theme
 	view.Topbar = newTopbarView(setting, h.backups.State(), h.now())
+	view.Topbar.Week = view.Week()
 	if state.form == nil {
 		view.Topbar.Draft = h.draftNotice()
 	}

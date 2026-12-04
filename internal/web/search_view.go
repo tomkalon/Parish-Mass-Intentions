@@ -909,11 +909,11 @@ func (v searchView) RingMarks() bool {
 }
 
 var markColors = map[string]string{
-	"free":    "#F08A00",
-	"one":     "#1E3A66",
-	"two":     "#1E3A66",
-	"many":    "#0B2447",
-	"planned": "#C9D6E8",
+	"free":    "var(--amber)",
+	"one":     "var(--scal-dot)",
+	"two":     "var(--scal-dot)",
+	"many":    "var(--scal-many)",
+	"planned": "var(--line-strong)",
 }
 
 // ringStyle draws one arc per Mass around the day number, with small gaps between them.

@@ -1,0 +1,58 @@
+/* Klasyczny: kremowe tło, bordo i szeryfowe nagłówki jak w wersji 1.x. */
+:root {
+	--bg: #F6F1E9;
+	--surface: #FFFDF9;
+	--surface-2: #FBF7F0;
+	--ink: #221C18;
+	--ink-2: #574C44;
+	--muted: #6E625A;
+	--line: #E2D8CA;
+	--line-soft: #EAE2D6;
+	--line-strong: #CBBFAE;
+	--hover: #F1E9DD;
+	--row-hover: #F4EDE2;
+	--navy: #4A141C;
+	--navy-deep: #350E14;
+	--sky: #E0B77A;
+	--sky-ink: #F6E9DC;
+	--sky-muted: #D9BBA6;
+	--primary: #7A1F2B;
+	--primary-hover: #611823;
+	--accent: #7A1F2B;
+	--accent-hover: #611823;
+	--accent-strong: #7A1F2B;
+	--accent-soft: #F5E8E6;
+	--accent-soft-2: #EBCBC7;
+	--danger: #A8231B;
+	--danger-hover: #8A1C16;
+	--danger-bg: #FBEDEA;
+	--danger-line: #E5B7B1;
+	--danger-field: #FFF7F6;
+	--selected-day: #FFF8EE;
+	--selected-mass: #F8EFE2;
+	--saved: #FCEFC2;
+	--heat-1: #F5E8E6;
+	--heat-2: #EBCBC7;
+	--heat-3: #D3928F;
+	--heat-4: #A8434D;
+	--heat-5: #7A1F2B;
+	--scal-match: #F4EDE4;
+	--scal-match-hover: #ECE2D5;
+	--scal-planned: #ABA49D;
+	--scal-dot: #7A1F2B;
+	--scal-many: #4A141C;
+	--control-line: #CBBFAE;
+	--dot-done: #CBBFAE;
+	--deceased-bg: #F1EEEA;
+	--deceased-line: #E2D8CA;
+	--deceased-ink: #574C44;
+	--print-backdrop: #574C44;
+	--shadow: #3B2A20;
+
+	--font-serif: Georgia, "Times New Roman", serif;
+}
+
+.topbar-brand img,
+.start-logo {
+	content: url("/static/themes/logo-classic.svg");
+}

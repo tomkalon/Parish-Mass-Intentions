@@ -157,6 +157,8 @@ func RegisterRoutes(router chi.Router, db *gorm.DB, opts Options) {
 	router.Post("/draft/discard", h.discardDraft)
 	router.Get("/", h.home)
 	router.Get("/start", h.start)
+	router.Get("/theme.css", h.themeCSS)
+	router.Post("/theme", h.saveTheme)
 	router.Get("/open", h.openIntentions)
 	router.Get("/search", h.search)
 	router.Get("/settings", h.settingsPage)
@@ -1729,6 +1731,7 @@ func (h *handler) renderWeek(w http.ResponseWriter, status int, start time.Time,
 		log.Printf("error loading settings: %v", err)
 	}
 	view.SelectedScheduleID = setting.SelectedScheduleID
+	view.Theme = setting.Theme
 	view.Topbar = newTopbarView(setting, h.backups.State(), h.now())
 	if state.form == nil {
 		view.Topbar.Draft = h.draftNotice()

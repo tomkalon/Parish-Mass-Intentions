@@ -840,3 +840,30 @@ for (const form of document.querySelectorAll("[data-orders]")) {
 		next.querySelector('input[name="ordered_by"]').focus();
 	});
 }
+
+// Switch the colours in place: no reload, so a half-written intention stays in the panel.
+const themeSwitch = document.querySelector(".theme-switch");
+if (themeSwitch) {
+	themeSwitch.addEventListener("submit", (event) => {
+		const button = event.submitter;
+		if (!button) {
+			return;
+		}
+		event.preventDefault();
+		const data = new URLSearchParams(new FormData(themeSwitch, button));
+		fetch(themeSwitch.action, { method: "POST", body: data, redirect: "manual" }).then(() => {
+			const old = document.getElementById("theme-css");
+			const link = old.cloneNode();
+			link.removeAttribute("id");
+			link.href = "/theme.css?" + Date.now();
+			link.addEventListener("load", () => {
+				old.remove();
+				link.id = "theme-css";
+			});
+			old.after(link);
+			themeSwitch.querySelectorAll(".theme-swatch").forEach((swatch) => {
+				swatch.setAttribute("aria-pressed", String(swatch === button));
+			});
+		}).catch(() => {});
+	});
+}

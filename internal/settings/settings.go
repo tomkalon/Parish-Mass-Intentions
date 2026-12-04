@@ -31,6 +31,7 @@ type Setting struct {
 	QuickAmounts       []intentions.Grosze `json:"quick_amounts" gorm:"serializer:json"`
 	PrintHidden        string              `json:"print_hidden" gorm:"not null;default:''"`
 	CalendarMarks      string              `json:"calendar_marks" gorm:"not null;default:''"`
+	Theme              string              `json:"theme" gorm:"not null;default:''"`
 
 	GregorianNoticeOff  bool `json:"gregorian_notice_off" gorm:"not null;default:false"`
 	GregorianNoticeDays int  `json:"gregorian_notice_days" gorm:"not null;default:0"`
@@ -91,6 +92,10 @@ func SaveNotices(db *gorm.DB, setting Setting) error {
 
 func SaveCalendarMarks(db *gorm.DB, value string) error {
 	return upsert(db, Setting{CalendarMarks: value}, "calendar_marks")
+}
+
+func SaveTheme(db *gorm.DB, value string) error {
+	return upsert(db, Setting{Theme: value}, "theme")
 }
 
 func SaveParish(db *gorm.DB, setting Setting) error {

@@ -43,7 +43,7 @@ func TestSearchCalendarView(t *testing.T) {
 		`<span class="search-preview-status is-planned">planowana</span>`,
 		`<span class="search-preview-note">pasuje do filtrów</span>`,
 		`<a class="scal-cell has-tip is-match" href="/search?day=2026-11-23&amp;n=0&amp;period=m1&amp;planned=1&amp;schedule=1&amp;skipgreg=1&amp;view=calendar&amp;week=2026-11-23#podglad" aria-label="Poniedziałek 23.11: 2 Msze, pasuje 1">`,
-		`<span class="scal-ring" style="background: conic-gradient(#F08A00 0.0deg 170.0deg, transparent 170.0deg 180.0deg, #1E3A66 180.0deg 350.0deg, transparent 350.0deg 360.0deg)" aria-hidden="true"></span>`,
+		`<span class="scal-ring" style="background: conic-gradient(var(--amber) 0.0deg 170.0deg, transparent 170.0deg 180.0deg, var(--scal-dot) 180.0deg 350.0deg, transparent 350.0deg 360.0deg)" aria-hidden="true"></span>`,
 		`<span class="day-tip-title">Poniedziałek 23.11.</span>`,
 		`<span class="day-tip-summary">2 Msze · 1 intencja · 1 wolna <i>(&#43;1 poza parafią)</i></span>`,
 		`<span class="scal-cell is-none"><span class="scal-num">18</span></span>`,
@@ -134,7 +134,7 @@ func TestRingStyle(t *testing.T) {
 	if got := ringStyle(nil); got != "" {
 		t.Errorf("ringStyle(nil) = %q, want empty", got)
 	}
-	if got, want := ringStyle([]searchBar{{Kind: "one"}}), "background: conic-gradient(#1E3A66 0.0deg 360.0deg, transparent 360.0deg 360.0deg)"; string(got) != want {
+	if got, want := ringStyle([]searchBar{{Kind: "one"}}), "background: conic-gradient(var(--scal-dot) 0.0deg 360.0deg, transparent 360.0deg 360.0deg)"; string(got) != want {
 		t.Errorf("one Mass: %q, want %q", got, want)
 	}
 	six := ringStyle([]searchBar{{Kind: "one"}, {Kind: "one"}, {Kind: "two"}, {Kind: "free"}, {Kind: "free"}, {Kind: "planned"}})

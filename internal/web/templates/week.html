@@ -5,6 +5,7 @@
 	<title>Intencje {{.Range}} – Go Parafia</title>
 	<link rel="icon" href="/static/logo.svg" type="image/svg+xml">
 	<link rel="stylesheet" href="/static/app.css">
+	<link rel="stylesheet" href="/theme.css" id="theme-css">
 	<script src="/static/app.js" defer></script>
 </head>
 <body{{if .Form}} class="has-panel"{{end}}>
@@ -38,6 +39,12 @@
 				{{- end}}
 			</div>
 			<div class="toolbar-actions">
+				<form class="theme-switch" method="post" action="/theme" aria-label="Kolory programu">
+					<input type="hidden" name="week" value="{{.Week}}">
+					{{- range .Themes}}
+					<button class="theme-swatch theme-{{or .Value "blue"}}" type="submit" name="theme" value="{{.Value}}" title="Kolory: {{.Name}}" aria-label="{{.Name}}" aria-pressed="{{.Current}}"></button>
+					{{- end}}
+				</form>
 				<details class="week-menu">
 					<summary class="button week-menu-button{{if .WeekMenuAlert}} is-alert{{end}}"{{with .WeekMenuTitle}} title="{{.}}"{{end}}>Tydzień
 						<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6"/></svg>

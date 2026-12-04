@@ -238,11 +238,13 @@ func TestWeekShowsIntentions(t *testing.T) {
 	for _, want := range []string{
 		`<h3 class="mass-time">6:30</h3>`,
 		// html/template escapes "+" as "&#43;"; the browser still shows "+".
-		`<span>&#43;&#43; Jan i Rozalia Leżanka</span>`,
+		`<span class="intention-text">&#43;&#43; Jan i Rozalia Leżanka</span>`,
 		`<a class="action" href="/?edit=1&amp;week=2026-11-02" aria-label="Edytuj intencję 1. z godz. 6:30"><svg`,
 		`<a class="action action-delete" href="/?delete=1&amp;week=2026-11-02" aria-label="Usuń intencję 1. z godz. 6:30"><svg`,
-		`<p class="outside-label">Poza Parafią:</p>`,
-		`<span>&#43; Anna Kutyba (greg.)</span>`,
+		`<span class="outside-title">Poza parafią</span> <span class="outside-note">odprawiane gdzie indziej · nie zajmują tej Mszy · na wydruku w nawiasie</span>`,
+		`<span class="intention-text">(&#43; Anna Kutyba (greg.))</span>`,
+		`<span class="print-state" title="Na wydruku w nawiasie, pod Mszą o tej godzinie">w nawiasie</span>`,
+		`<div class="mass-columns" aria-hidden="true"><span>Godz.</span>`,
 		`<a class="action" href="/?edit=2&amp;week=2026-11-02" aria-label="Edytuj intencję poza parafią 1. z godz. 6:30"><svg`,
 		`<h3 class="mass-time">18:00</h3>`,
 		"&lt;script&gt;alert(1)&lt;/script&gt;",
@@ -591,7 +593,7 @@ func TestWeekWithEditPanel(t *testing.T) {
 		`>&#43; Anna Kutyba (greg.)</textarea>`,
 		`name="outside" checked`,
 		`<a class="delete-link" href="/?delete=1&amp;week=2026-11-02" aria-label="Usuń intencję">Usuń</a>`,
-		`<li class="intention is-editing" id="i-1">`,
+		`<li class="intention is-editing" id="i-1" data-kinds="outside">`,
 		`href="/?day=2026-10-27&amp;edit=1&amp;time=18%3A00&amp;week=2026-10-26"`,
 	} {
 		if !strings.Contains(body, want) {
@@ -2430,17 +2432,21 @@ func TestWeekShowsIntentionBadges(t *testing.T) {
 	body := getWeek(t, h, "/").Body.String()
 
 	for _, want := range []string{
-		`<span>&#43; Anna Kutyba <span class="badge badge-gregorian" title="Msza gregoriańska">`,
-		`</svg>gregoriańska</span></span>`,
-		`<span>&#43; Jan Kowalski <span class="badge badge-deceased" title="Intencja za zmarłych">`,
-		`<span>W int. Parafian</span>`,
+		`<li class="intention is-gregorian is-deceased" id="i-1" data-kinds="gregorian deceased outside">`,
+		`<span class="kinds"><span class="kind kind-gregorian" title="Msza gregoriańska">`,
+		`</svg>Gregoriańska</span></span>`,
+		`<span class="intention-text">(&#43; Anna Kutyba)</span>`,
+		`<li class="intention is-deceased" id="i-3" data-kinds="deceased">`,
+		`<span class="kinds"><span class="kind kind-deceased">`,
+		`</svg>Za zmarłych</span></span>`,
+		`<span class="intention-text">W int. Parafian</span>`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("body does not contain %q", want)
 		}
 	}
-	if got := strings.Count(body, `class="badge `); got != 2 {
-		t.Errorf("badges = %d, want 2 (gregorian alone, without a repeated ZA ZMARŁYCH, and one for Jan)", got)
+	if got := strings.Count(body, `class="kind kind-`); got != 2 {
+		t.Errorf("kind labels = %d, want 2 (gregorian alone, without a repeated „Za zmarłych”, and one for Jan)", got)
 	}
 }
 
@@ -2866,17 +2872,20 @@ func TestWeekShowsHiddenIntention(t *testing.T) {
 	body := getWeek(t, h, "/").Body.String()
 
 	for _, want := range []string{
-		fmt.Sprintf(`<li class="intention is-hidden" id="i-%d">`, hidden.ID),
-		`<span>&#43; Jan Kowalski <span class="badge badge-hidden" title="Ta intencja nie pojawi się na wydruku">`,
-		`</svg>ukryta na wydruku</span></span>`,
-		`<span>W int. Parafian</span>`,
+		fmt.Sprintf(`<li class="intention is-hidden" id="i-%d" data-kinds="hidden">`, hidden.ID),
+		`<span class="kinds"><span class="kind kind-hidden">`,
+		`</svg>Nie drukuje się</span></span>`,
+		`<span class="intention-text">&#43; Jan Kowalski</span>`,
+		`<span class="print-state is-hidden" title="Ta intencja nie pojawi się na wydruku">`,
+		`</svg>ukryta</span>`,
+		`<span class="intention-text">W int. Parafian</span>`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("body does not contain %q", want)
 		}
 	}
-	if got := strings.Count(body, "badge-hidden"); got != 1 {
-		t.Errorf("hidden badges = %d, want 1", got)
+	if got := strings.Count(body, "print-state is-hidden"); got != 1 {
+		t.Errorf("hidden rows = %d, want 1", got)
 	}
 
 	edit := getWeek(t, h, fmt.Sprintf("/?week=2026-11-02&edit=%d", hidden.ID)).Body.String()

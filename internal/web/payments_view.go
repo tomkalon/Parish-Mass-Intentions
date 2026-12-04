@@ -365,12 +365,12 @@ func (v weekView) WeekPayments() *weekPayments {
 		ShowUnpaid: v.ShowUnpaid,
 	}
 	forEachIntention(v.Days, func(intention *intentionView) {
-		if intention.IsPlaceholder {
+		if !intention.countsForPayments() {
 			return
 		}
 		p.Count++
 		p.Total += intention.Amount
-		if intention.Amount == 0 && intention.SeriesStep <= 1 {
+		if intention.owesOffering() {
 			p.Unpaid++
 			if p.firstUnpaid == 0 {
 				p.firstUnpaid = intention.ID
@@ -404,6 +404,6 @@ func unpaidURL(week string, firstID int) string {
 
 func markUnpaid(days []dayView) {
 	forEachIntention(days, func(intention *intentionView) {
-		intention.IsUnpaid = !intention.IsPlaceholder && intention.Amount == 0 && intention.SeriesStep <= 1
+		intention.IsUnpaid = intention.owesOffering()
 	})
 }

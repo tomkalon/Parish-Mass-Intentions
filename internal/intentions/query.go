@@ -46,7 +46,7 @@ type DayCount struct {
 func CountByDay(db *gorm.DB, from, to time.Time) (map[string]DayCount, error) {
 	var list []Intention
 	err := inRange(db, from, to).
-		Select("id", "mass_at", "is_placeholder", "is_outside_parish", "is_gregorian", "amount", "series_id").
+		Select("id", "mass_at", "is_placeholder", "is_outside_parish", "is_gregorian", "amount", "series_id", "fixed_id").
 		Find(&list).Error
 	if err != nil {
 		return nil, err
@@ -80,7 +80,7 @@ func CountByDay(db *gorm.DB, from, to time.Time) (map[string]DayCount, error) {
 				count.GregorianPaid++
 				count.GregorianAmount += intention.Amount
 			}
-		case paidInSeries[intention.ID]:
+		case paidInSeries[intention.ID], intention.FixedID > 0:
 			count.Filled++
 		default:
 			count.Filled++

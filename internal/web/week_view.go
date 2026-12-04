@@ -3,6 +3,7 @@ package web
 import (
 	"fmt"
 	"math"
+	"net/url"
 	"strconv"
 	"time"
 
@@ -373,4 +374,19 @@ func emptyMassesText(n int) string {
 	default:
 		return fmt.Sprintf("%d mszy nie ma uzupełnionej intencji.", n)
 	}
+}
+
+func setFixedLinks(days []dayView, schedules []masses.Schedule, week string) {
+	owners := make(map[int]int)
+	for _, s := range schedules {
+		for _, f := range s.Fixed {
+			owners[f.ID] = s.ID
+		}
+	}
+
+	forEachIntention(days, func(intention *intentionView) {
+		if scheduleID, ok := owners[intention.FixedID]; ok && intention.FixedID > 0 {
+			intention.FixedURL = "/settings/schedules/" + strconv.Itoa(scheduleID) + "/fixed?week=" + url.QueryEscape(week)
+		}
+	})
 }

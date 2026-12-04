@@ -7,3 +7,37 @@
 {{define "funeral-icon" -}}
 <svg class="badge-icon" width="10" height="13" viewBox="0 0 10 13" aria-hidden="true" focusable="false"><path d="M5 .5v12M1.5 4h7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
 {{- end}}
+
+{{define "row-kind" -}}
+{{if .IsGregorian}} is-gregorian{{end}}{{if .IsFuneral}} is-funeral{{end}}{{if .IsDeceased}} is-deceased{{end}}{{if .FixedID}} is-fixed{{end}}{{if .IsHidden}} is-hidden{{end}}{{if .IsUnpaid}} is-unpaid{{end}}{{if .IsSaved}} is-saved{{end}}{{if .IsEditing}} is-editing{{end}}
+{{- end}}
+
+{{define "kinds" -}}
+{{if .IsGregorian}}{{if .SeriesStep}}<a class="kind kind-gregorian" href="{{.SeriesURL}}" title="Msza gregoriańska {{.SeriesStep}} z 30 – pokaż serię">{{template "candle-icon"}}Gregoriańska {{.SeriesStep}}/30</a>{{else}}<span class="kind kind-gregorian" title="Msza gregoriańska">{{template "candle-icon"}}Gregoriańska</span>{{end}}{{end -}}
+{{if .IsFuneral}}{{if .FuneralURL}}<a class="kind kind-funeral" href="{{.FuneralURL}}" title="Zamówiona po pogrzebie – pokaż listę Mszy za tego zmarłego">{{template "flower-icon"}}Po pogrzebie</a>{{else}}<span class="kind kind-funeral" title="Zamówiona po pogrzebie">{{template "flower-icon"}}Po pogrzebie</span>{{end}}{{end -}}
+{{if .DeceasedOnly}}<span class="kind kind-deceased"><svg width="9" height="13" viewBox="0 0 11 15" aria-hidden="true" focusable="false"><path d="M4.6 0h1.8v3.6H10v1.7H6.4V15H4.6V5.3H1V3.6h3.6z" fill="currentColor"/></svg>Za zmarłych</span>{{end -}}
+{{if .FixedID}}{{if .FixedURL}}<a class="kind kind-fixed" href="{{.FixedURL}}" title="Stała intencja z porządku Mszy – pokaż stałe intencje">{{template "repeat-icon"}}Stała</a>{{else}}<span class="kind kind-fixed" title="Stała intencja z porządku Mszy">{{template "repeat-icon"}}Stała</span>{{end}}{{end -}}
+{{if .IsHidden}}<span class="kind kind-hidden">{{template "hidden-icon"}}Nie drukuje się</span>{{end -}}
+{{- end}}
+
+{{define "print-state" -}}
+{{if .IsOutside}}<span class="print-state" title="Na wydruku w nawiasie, pod Mszą o tej godzinie">w nawiasie</span>
+{{- else if .IsHidden}}<span class="print-state is-hidden" title="Ta intencja nie pojawi się na wydruku">{{template "hidden-icon"}}ukryta</span>
+{{- else}}<span class="print-state" title="Intencja pojawi się na wydruku"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 8.5v-5h10v5M7 17H5a2 2 0 0 1-2-2v-4.5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2V15a2 2 0 0 1-2 2h-2"/><rect x="7" y="13.5" width="10" height="7" rx="1"/></svg>tak</span>{{end}}
+{{- end}}
+
+{{define "candle-icon" -}}
+<svg class="kind-icon" width="10" height="14" viewBox="0 0 12 16" aria-hidden="true" focusable="false"><path class="kind-flame" d="M6 .5C7.9 2.6 8.3 4.3 6 6.1 3.7 4.3 4.1 2.6 6 .5z"/><rect x="3.3" y="7.2" width="5.4" height="8.3" rx="1" fill="currentColor"/></svg>
+{{- end}}
+
+{{define "flower-icon" -}}
+<svg class="kind-icon" width="12" height="12" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><g fill="currentColor"><circle cx="8" cy="4.3" r="2.7"/><circle cx="11.6" cy="7" r="2.7"/><circle cx="10.2" cy="11.2" r="2.7"/><circle cx="5.8" cy="11.2" r="2.7"/><circle cx="4.4" cy="7" r="2.7"/></g><circle class="kind-flower-center" cx="8" cy="8.2" r="1.7"/></svg>
+{{- end}}
+
+{{define "repeat-icon" -}}
+<svg class="kind-icon" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2.8 7.2A5.2 5.2 0 0 1 12 4.4"/><path d="M12.6 1.8v3h-3"/><path d="M13.2 8.8A5.2 5.2 0 0 1 4 11.6"/><path d="M3.4 14.2v-3h3"/></svg>
+{{- end}}
+
+{{define "hidden-icon" -}}
+<svg class="kind-icon" width="15" height="12" viewBox="0 0 15 12" aria-hidden="true" focusable="false"><path d="M1.2 6S3.6 1.8 7.5 1.8 13.8 6 13.8 6 11.4 10.2 7.5 10.2 1.2 6 1.2 6z" fill="none" stroke="currentColor" stroke-width="1.3"/><circle cx="7.5" cy="6" r="1.9" fill="currentColor"/><path d="M2.5 11.2 12.5.8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+{{- end}}

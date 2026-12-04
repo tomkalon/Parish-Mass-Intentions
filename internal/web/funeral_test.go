@@ -95,7 +95,7 @@ func TestSaveWithNewDeceased(t *testing.T) {
 	body := getWeek(t, h, "/?week=2026-12-07").Body.String()
 	checkBody(t, body,
 		`&#43; Jan Kowalski <span class="ordered-by">– od rodziny Bielów</span>`,
-		`<a class="badge badge-funeral" href="/?week=2026-12-07&amp;funeral=open&amp;deceased=`+strconv.Itoa(d.ID)+`#z-`+strconv.Itoa(d.ID)+`"`,
+		`<a class="kind kind-funeral" href="/?week=2026-12-07&amp;funeral=open&amp;deceased=`+strconv.Itoa(d.ID)+`#z-`+strconv.Itoa(d.ID)+`"`,
 	)
 	if strings.Contains(body, "badge-deceased") {
 		t.Error("a Mass ordered after a funeral still shows the „za zmarłych” badge")

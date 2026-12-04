@@ -1780,6 +1780,7 @@ func (h *handler) renderWeek(w http.ResponseWriter, status int, start time.Time,
 		return
 	}
 	setSeriesSteps(view.Days, steps)
+	setFixedLinks(view.Days, schedules, view.Week())
 	view.ActiveSeries = len(active)
 	markSeriesDue(view.Days, active, view.Week())
 	view.SeriesNotices = seriesNotices(active, start)

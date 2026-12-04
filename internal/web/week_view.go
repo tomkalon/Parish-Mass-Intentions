@@ -46,6 +46,28 @@ type weekView struct {
 	SeriesNotices []seriesNotice
 
 	ImportError string
+
+	HoursMissing  bool
+	FeastsMissing bool
+}
+
+// WeekMenuAlert lights up the „Tydzień” menu while this or a later week still
+// waits for its Mass hours or its feasts.
+func (v weekView) WeekMenuAlert() bool {
+	return v.HoursMissing || v.FeastsMissing
+}
+
+func (v weekView) WeekMenuTitle() string {
+	switch {
+	case v.HoursMissing && v.FeastsMissing:
+		return "Do zrobienia: wczytaj godziny Mszy i pobierz święta"
+	case v.HoursMissing:
+		return "Do zrobienia: wczytaj godziny Mszy"
+	case v.FeastsMissing:
+		return "Do zrobienia: pobierz święta"
+	}
+
+	return ""
 }
 
 func newWeekView(start time.Time, intentionsList []intentions.Intention) weekView {

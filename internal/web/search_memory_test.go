@@ -83,7 +83,7 @@ func TestSearchMassOpensPanelThatReturnsToSearch(t *testing.T) {
 	)
 	toolbar := strings.Index(panel, `<nav class="toolbar"`)
 	toolbarEnd := toolbar + strings.Index(panel[toolbar:], "</nav>")
-	if i := strings.Index(panel, "toolbar-return"); i < strings.Index(panel, "toolbar-add") || i > toolbarEnd {
+	if i := strings.Index(panel, "toolbar-return"); i < strings.Index(panel, "toolbar-print") || i > toolbarEnd {
 		t.Error("the way back to search is not on its own line at the end of the toolbar")
 	}
 

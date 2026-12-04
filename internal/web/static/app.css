@@ -566,6 +566,30 @@ h1 {
 	transform: rotate(180deg);
 }
 
+/* Something still waits in this week: hours not loaded or feasts not downloaded. */
+.week-menu-button.is-alert,
+.week-menu[open] .week-menu-button.is-alert {
+	border-color: var(--amber);
+	background: var(--amber);
+	color: var(--navy);
+	font-weight: 800;
+}
+
+.week-menu-button.is-alert:hover {
+	border-color: #D97C00;
+	background: #D97C00;
+}
+
+.bar-action.is-todo .bar-action-icon {
+	background: var(--amber);
+	color: var(--navy);
+}
+
+.bar-action.is-todo .bar-action-note {
+	color: var(--amber-ink);
+	font-weight: 700;
+}
+
 .week-actions {
 	position: absolute;
 	top: calc(100% + 8px);

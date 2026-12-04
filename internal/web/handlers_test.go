@@ -246,7 +246,6 @@ func TestWeekShowsIntentions(t *testing.T) {
 		`<a class="action" href="/?edit=2&amp;week=2026-11-02" aria-label="Edytuj intencję poza parafią 1. z godz. 6:30"><svg`,
 		`<h3 class="mass-time">18:00</h3>`,
 		"&lt;script&gt;alert(1)&lt;/script&gt;",
-		`<a class="button button-primary toolbar-add" href="/?new=1&amp;week=2026-11-02" title="Dodaj intencję">+ Intencja</a>`,
 		`<a class="button-small" href="/?day=2026-11-02&amp;new=1&amp;week=2026-11-02" aria-label="Dodaj intencję – Poniedziałek 2.11.">+ Dodaj</a>`,
 		`<a class="add-mass" href="/?day=2026-11-02&amp;new=1&amp;time=06%3A30&amp;week=2026-11-02" aria-label="Dodaj intencję na godz. 6:30">+</a>`,
 	} {
@@ -1878,10 +1877,10 @@ func TestWeekShowsImportButton(t *testing.T) {
 	checkBody(t, body,
 		`<form method="post" action="/feasts/import" data-busy="Pobieram święta…">
 							<input type="hidden" name="week" value="2026-11-02">
-							<button class="bar-action" type="submit" title="Pobierz wspomnienia i święta z GCatholic.org (wymaga internetu)">`,
-		`<span class="bar-action-text">Pobierz święta i wspomnienia</span>`,
-		`<button class="bar-action" type="submit" title="Wczytaj godziny Mszy i stałe intencje z wybranego porządku na ten tydzień">`,
-		`<span class="bar-action-text">Wczytaj godziny Mszy</span>`,
+							<button class="bar-action is-todo" type="submit" title="Pobierz wspomnienia i święta z GCatholic.org (wymaga internetu)">`,
+		`<span class="bar-action-text">Pobierz święta i wspomnienia <span class="bar-action-note">jeszcze nie pobrano w tym tygodniu</span></span>`,
+		`<button class="bar-action is-todo" type="submit" title="Wczytaj godziny Mszy i stałe intencje z wybranego porządku na ten tydzień">`,
+		`<span class="bar-action-text">Wczytaj godziny Mszy <span class="bar-action-note">jeszcze nie wczytano w tym tygodniu</span></span>`,
 	)
 	if strings.Contains(body, "week-alert") {
 		t.Error("week view shows the import error without an import")

@@ -1,11 +1,13 @@
 package web
 
 import (
+	"net/url"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"go-parafia/internal/calendar"
 	"go-parafia/internal/intentions"
 )
 
@@ -341,4 +343,42 @@ func TestWeekTitleOpensCalendar(t *testing.T) {
 	body := getWeek(t, h, "/?week=2026-11-09").Body.String()
 
 	checkBody(t, body, `<h1 class="week-title"><a class="week-title-link" href="/?week=2026-11-09&amp;calendar=2026" title="Otwórz kalendarz">`)
+}
+
+func TestWeekHeaderHasNoAddButton(t *testing.T) {
+	h := newTestHandler(t, time.Date(2026, 10, 29, 10, 0, 0, 0, intentions.TimeZone))
+
+	body := getWeek(t, h, "/?week=2026-11-02").Body.String()
+
+	if strings.Contains(body, "toolbar-add") || strings.Contains(body, "+ Intencja") {
+		t.Error("the week header still has the „+ Intencja” button")
+	}
+	checkBody(t, body, `aria-label="Dodaj intencję – Poniedziałek 2.11."`)
+}
+
+func TestWeekMenuLightsUpUntilHoursAndFeastsAreThere(t *testing.T) {
+	h := newTestHandler(t, time.Date(2026, 10, 29, 10, 0, 0, 0, intentions.TimeZone))
+
+	checkBody(t, getWeek(t, h, "/?week=2026-11-02").Body.String(),
+		`<summary class="button week-menu-button is-alert" title="Do zrobienia: wczytaj godziny Mszy i pobierz święta">Tydzień`)
+
+	postSlots(t, h, url.Values{"week": {"2026-11-02"}, "schedule": {"1"}})
+	checkBody(t, getWeek(t, h, "/?week=2026-11-02").Body.String(),
+		`<summary class="button week-menu-button is-alert" title="Do zrobienia: pobierz święta">Tydzień`)
+
+	err := calendar.MarkImported(h.db, time.Date(2026, 11, 2, 0, 0, 0, 0, intentions.TimeZone), 0, h.now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	body := getWeek(t, h, "/?week=2026-11-02").Body.String()
+	checkBody(t, body, `<summary class="button week-menu-button">Tydzień`)
+	if strings.Contains(body, "is-todo") {
+		t.Error("menu items stay marked after loading hours and feasts")
+	}
+}
+
+func TestPastWeekMenuDoesNotLightUp(t *testing.T) {
+	h := newTestHandler(t, time.Date(2026, 10, 29, 10, 0, 0, 0, intentions.TimeZone))
+
+	checkBody(t, getWeek(t, h, "/?week=2026-10-19").Body.String(), `<summary class="button week-menu-button">Tydzień`)
 }

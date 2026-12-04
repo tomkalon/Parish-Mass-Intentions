@@ -1862,6 +1862,16 @@ func (h *handler) renderWeek(w http.ResponseWriter, status int, start time.Time,
 	}
 	view.Topbar.Nav = view.railNav(h.now())
 	view.Topbar.Nav.setNotices(notices)
+	if !start.Before(intentions.WeekStart(h.now())) {
+		view.FeastsMissing = view.FeastImport == nil
+		if len(schedules) > 0 {
+			loaded, err := masses.LoadedSchedule(h.db, start)
+			if err != nil {
+				log.Printf("error checking loaded Mass hours of week %s: %v", view.Week(), err)
+			}
+			view.HoursMissing = err == nil && loaded == 0
+		}
+	}
 
 	render(w, status, weekTemplate, view)
 }

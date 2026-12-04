@@ -47,12 +47,17 @@ type weekView struct {
 
 	ImportError string
 
+	Theme         string
 	HoursMissing  bool
 	FeastsMissing bool
 }
 
 // WeekMenuAlert lights up the „Tydzień” menu while this or a later week still
 // waits for its Mass hours or its feasts.
+func (v weekView) Themes() []themeOption {
+	return themeOptions(v.Theme)
+}
+
 func (v weekView) WeekMenuAlert() bool {
 	return v.HoursMissing || v.FeastsMissing
 }

@@ -289,3 +289,22 @@ func TestSaveCalendarMarksKeepsOtherSettings(t *testing.T) {
 		t.Errorf("CalendarMarks, PrintHidden = %q, %q, want dots, only", got.CalendarMarks, got.PrintHidden)
 	}
 }
+
+func TestSaveThemeKeepsSchedule(t *testing.T) {
+	db := newTestDB(t)
+	if err := SaveSchedule(db, 2); err != nil {
+		t.Fatalf("SaveSchedule: %v", err)
+	}
+
+	if err := SaveTheme(db, "night"); err != nil {
+		t.Fatalf("SaveTheme: %v", err)
+	}
+
+	setting, err := Load(db)
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if setting.Theme != "night" || setting.SelectedScheduleID != 2 {
+		t.Errorf("Theme = %q, SelectedScheduleID = %d; want night, 2", setting.Theme, setting.SelectedScheduleID)
+	}
+}

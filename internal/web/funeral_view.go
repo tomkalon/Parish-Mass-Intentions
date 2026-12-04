@@ -956,12 +956,12 @@ func (h *handler) prepareFuneralForm(form *formView) error {
 		option := deceasedOption{
 			Status:      status,
 			StatusTitle: statusTitle,
-			ID:      s.Deceased.ID,
-			Name:    s.Deceased.Name,
-			Meta:    meta,
-			Checked: !form.NewDeceased && s.Deceased.ID == form.DeceasedID,
-			Search:  s.Deceased.Name + " " + s.Deceased.Note + " " + s.Deceased.Died().Format("2.1.2006"),
-			Closed:  s.Status != funeral.StatusOpen,
+			ID:          s.Deceased.ID,
+			Name:        s.Deceased.Name,
+			Meta:        meta,
+			Checked:     !form.NewDeceased && s.Deceased.ID == form.DeceasedID,
+			Search:      s.Deceased.Name + " " + s.Deceased.Note + " " + s.Deceased.Died().Format("2.1.2006"),
+			Closed:      s.Status != funeral.StatusOpen,
 		}
 		if recent < recentDeceased {
 			option.Recent = true

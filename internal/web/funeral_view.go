@@ -47,6 +47,10 @@ type funeralQuery struct {
 	compose  bool
 	add      bool
 
+	editOrder      int
+	deleteOrder    int
+	deleteDeceased bool
+
 	undo    string
 	undoIDs []int
 	undoTo  string
@@ -89,7 +93,17 @@ func parseFuneralQuery(query url.Values) (funeralQuery, error) {
 	q.hand = query.Get("hand") == "1" && len(q.selected) > 0
 	q.compose = query.Get("compose") == "1" && len(q.selected) > 0
 	q.add = query.Get("add") == "1"
-	if (q.hand || q.compose || q.undo != "" || q.add) && q.open == 0 {
+	q.deleteDeceased = query.Get("deldeceased") == "1"
+	for param, target := range map[string]*int{"editorder": &q.editOrder, "delorder": &q.deleteOrder} {
+		if value := query.Get(param); value != "" {
+			id, err := strconv.Atoi(value)
+			if err != nil || id <= 0 {
+				return funeralQuery{}, errInvalidFuneral
+			}
+			*target = id
+		}
+	}
+	if (q.hand || q.compose || q.undo != "" || q.add || q.deleteDeceased || q.editOrder > 0 || q.deleteOrder > 0) && q.open == 0 {
 		return funeralQuery{}, errInvalidFuneral
 	}
 
@@ -166,8 +180,13 @@ type deceasedRow struct {
 	AddURL       string
 	ReopenAction string
 	DeleteAction string
+	DeleteURL    string
 	Masses       []deceasedMass
 	Amount       string
+
+	DeleteConfirm *confirmBox
+	OrderEdit     *orderEditForm
+	OrderDelete   *confirmBox
 
 	Tab        string
 	Pool       []poolOrder
@@ -180,6 +199,7 @@ type deceasedRow struct {
 }
 
 type poolOrder struct {
+	Number      int
 	ID          int
 	OrderedBy   string
 	Amount      string
@@ -187,18 +207,46 @@ type poolOrder struct {
 	Accepted    string
 	Checked     bool
 	PlanURL     string
+	EditURL     string
 	DeleteURL   string
 }
 
 type handedOrder struct {
+	Number       int
 	OrderedBy    string
 	Amount       string
 	To           string
 	On           string
 	ReturnAction string
+	EditURL      string
+}
+
+type confirmBox struct {
+	Week     string
+	Action   string
+	Title    string
+	Note     string
+	Confirm  string
+	CloseURL string
+}
+
+type orderEditForm struct {
+	Week      string
+	RowID     int
+	Action    string
+	OrderedBy string
+	Amount    string
+	Accepted  string
+	Handed    bool
+	To        string
+	On        string
+	Today     string
+	Errors    map[string]string
+	CloseURL  string
 }
 
 type ordersForm struct {
+	Filled   string
 	Action   string
 	Accepted string
 	Today    string
@@ -208,6 +256,7 @@ type ordersForm struct {
 }
 
 type ordersFormRow struct {
+	Number    int
 	OrderedBy string
 	Amount    string
 	Error     string
@@ -225,6 +274,7 @@ type handForm struct {
 }
 
 type deceasedMass struct {
+	Number    int
 	When      string
 	OrderedBy string
 	Amount    string
@@ -457,10 +507,21 @@ func (h *handler) newDeceasedRow(s funeral.Summary, q funeralQuery, week string,
 	}
 	if s.Empty() {
 		row.DeleteAction = "/funerals/" + strconv.Itoa(id) + "/delete"
+		row.DeleteURL = funeralURL(week, q.tab, id) + "&deldeceased=1#z-" + strconv.Itoa(id)
 	}
 
 	if !row.IsOpen {
 		return row, nil
+	}
+	if q.deleteDeceased && row.DeleteAction != "" {
+		row.DeleteConfirm = &confirmBox{
+			Week:     week,
+			Action:   row.DeleteAction,
+			Title:    "Usunąć zmarłego „" + s.Deceased.Name + "” z listy?",
+			Note:     "Lista jest pusta – nie ma na niej Mszy ani zamówień. Imię, data śmierci i uwaga zostaną usunięte na stałe, tego nie da się cofnąć.",
+			Confirm:  "Tak, usuń zmarłego",
+			CloseURL: funeralURL(week, q.tab, id) + "#z-" + strconv.Itoa(id),
+		}
 	}
 
 	masses, err := funeral.Masses(h.db, id)
@@ -470,6 +531,7 @@ func (h *handler) newDeceasedRow(s funeral.Summary, q funeralQuery, week string,
 	for _, e := range groupMasses(masses) {
 		at := e.First.MassAt.In(intentions.TimeZone)
 		mass := deceasedMass{
+			Number:    len(row.Masses) + 1,
 			When:      weekdayShortNames[at.Weekday()] + " " + at.Format("2.1.2006") + ", " + clockLabel(at),
 			OrderedBy: e.First.OrderedBy,
 			Outside:   e.First.IsOutsideParish,
@@ -508,19 +570,41 @@ func (h *handler) addPool(row *deceasedRow, s funeral.Summary, q funeralQuery, w
 		if o.Amount > 0 {
 			amount = o.Amount.String()
 		}
+		orderPath := "/funerals/" + strconv.Itoa(id) + "/orders/" + strconv.Itoa(o.ID)
+		anchor := "#z-" + strconv.Itoa(id)
+		if q.editOrder == o.ID {
+			row.OrderEdit = newOrderEditForm(o, orderPath, base+anchor, today, week, q)
+		}
 		if !o.InPool() {
 			row.Handed = append(row.Handed, handedOrder{
+				Number:       len(row.Handed) + 1,
 				OrderedBy:    o.OrderedBy,
 				Amount:       amount,
 				To:           o.HandedTo,
 				On:           shortDay(o.HandedOn),
-				ReturnAction: "/funerals/" + strconv.Itoa(id) + "/orders/" + strconv.Itoa(o.ID) + "/return",
+				ReturnAction: orderPath + "/return",
+				EditURL:      base + "&editorder=" + strconv.Itoa(o.ID) + anchor,
 			})
 			continue
+		}
+		if q.deleteOrder == o.ID {
+			title := "Usunąć z puli zamówienie „" + o.OrderedBy + "”"
+			if o.Amount > 0 {
+				title += " (" + o.Amount.String() + ")"
+			}
+			row.OrderDelete = &confirmBox{
+				Week:     week,
+				Action:   orderPath + "/delete",
+				Title:    title + "?",
+				Note:     "Zniknie z puli, z sumy i z listy do druku. Zaraz po usunięciu możesz je jeszcze przywrócić przyciskiem „Cofnij”.",
+				Confirm:  "Tak, usuń zamówienie",
+				CloseURL: base + anchor,
+			}
 		}
 
 		poolTotal += o.Amount
 		order := poolOrder{
+			Number:      len(row.Pool) + 1,
 			ID:          o.ID,
 			OrderedBy:   o.OrderedBy,
 			Amount:      amount,
@@ -528,7 +612,8 @@ func (h *handler) addPool(row *deceasedRow, s funeral.Summary, q funeralQuery, w
 			Accepted:    shortDay(o.AcceptedOn),
 			Checked:     slices.Contains(q.selected, o.ID),
 			PlanURL:     newIntentionURL(upcoming, "", "") + "&deceased_id=" + strconv.Itoa(id) + "&order=" + strconv.Itoa(o.ID),
-			DeleteURL:   "/funerals/" + strconv.Itoa(id) + "/orders/" + strconv.Itoa(o.ID) + "/delete",
+			EditURL:     base + "&editorder=" + strconv.Itoa(o.ID) + anchor,
+			DeleteURL:   base + "&delorder=" + strconv.Itoa(o.ID) + anchor,
 		}
 		row.Pool = append(row.Pool, order)
 	}
@@ -567,6 +652,14 @@ func (h *handler) addPool(row *deceasedRow, s funeral.Summary, q funeralQuery, w
 		for len(form.Rows) < 5 {
 			form.Rows = append(form.Rows, ordersFormRow{})
 		}
+		filled := 0
+		for i := range form.Rows {
+			form.Rows[i].Number = i + 1
+			if strings.TrimSpace(form.Rows[i].OrderedBy) != "" {
+				filled++
+			}
+		}
+		form.Filled = filledLabel(filled)
 		row.OrdersForm = form
 	}
 
@@ -595,6 +688,39 @@ func (h *handler) addPool(row *deceasedRow, s funeral.Summary, q funeralQuery, w
 	}
 
 	return nil
+}
+
+func newOrderEditForm(o funeral.Order, orderPath, closeURL, today, week string, q funeralQuery) *orderEditForm {
+	form := &orderEditForm{
+		Week:      week,
+		RowID:     o.DeceasedID,
+		Action:    orderPath,
+		OrderedBy: o.OrderedBy,
+		Amount:    o.Amount.FormValue(),
+		Accepted:  o.AcceptedOn,
+		Handed:    o.HandedTo != "",
+		To:        o.HandedTo,
+		On:        o.HandedOn,
+		Today:     today,
+		Errors:    q.postedErrs,
+		CloseURL:  closeURL,
+	}
+	if q.posted != nil {
+		form.OrderedBy, form.Amount, form.Accepted = q.posted.Get("ordered_by"), q.posted.Get("amount"), q.posted.Get("accepted")
+		if form.Handed {
+			form.To, form.On = q.posted.Get("to"), q.posted.Get("on")
+		}
+	}
+
+	return form
+}
+
+func filledLabel(n int) string {
+	if n == 0 {
+		return "Nie wpisano jeszcze żadnego zamówienia."
+	}
+
+	return "Wpisano " + countOf(n, "zamówienie", "zamówienia", "zamówień") + "."
 }
 
 func shortDay(value string) string {
@@ -1210,6 +1336,65 @@ func (h *handler) handOverOrders(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.funeralDone(w, r, start, id, err)
+}
+
+func (h *handler) saveOrder(w http.ResponseWriter, r *http.Request) {
+	id, start, ok := h.funeralForm(w, r)
+	if !ok {
+		return
+	}
+	orderID, ok := h.orderID(w, r)
+	if !ok {
+		return
+	}
+
+	current, err := funeral.FindOrder(h.db, id, orderID)
+	if err == nil && current.Planned() {
+		err = funeral.ErrOrderTaken
+	}
+	if err != nil {
+		h.funeralDone(w, r, start, id, err)
+		return
+	}
+
+	errs := make(map[string]string)
+	o := funeral.Order{ID: orderID, OrderedBy: strings.TrimSpace(r.PostForm.Get("ordered_by")), AcceptedOn: strings.TrimSpace(r.PostForm.Get("accepted"))}
+	switch {
+	case o.OrderedBy == "":
+		errs["ordered_by"] = "Wpisz, od kogo jest zamówienie."
+	case utf8.RuneCountInString(o.OrderedBy) > orderedByMax:
+		errs["ordered_by"] = fmt.Sprintf("Maksymalnie %d znaków.", orderedByMax)
+	}
+	o.Amount, err = intentions.ParseGrosze(strings.TrimSpace(r.PostForm.Get("amount")))
+	if err != nil {
+		errs["amount"] = intentions.AmountMessage(err)
+	}
+	if day, err := time.ParseInLocation(intentions.DateLayout, o.AcceptedOn, intentions.TimeZone); err != nil {
+		errs["accepted"] = "Podaj datę przyjęcia (RRRR-MM-DD)."
+	} else if day.Format(intentions.DateLayout) > h.today() {
+		errs["accepted"] = "Data przyjęcia nie może być późniejsza niż dzisiaj."
+	}
+	if current.HandedTo != "" {
+		o.HandedTo, o.HandedOn = strings.TrimSpace(r.PostForm.Get("to")), strings.TrimSpace(r.PostForm.Get("on"))
+		switch {
+		case o.HandedTo == "":
+			errs["to"] = "Wpisz, komu przekazano Msze."
+		case utf8.RuneCountInString(o.HandedTo) > orderedByMax:
+			errs["to"] = fmt.Sprintf("Maksymalnie %d znaków.", orderedByMax)
+		}
+		if day, err := time.ParseInLocation(intentions.DateLayout, o.HandedOn, intentions.TimeZone); err != nil {
+			errs["on"] = "Podaj datę przekazania (RRRR-MM-DD)."
+		} else if day.Format(intentions.DateLayout) > h.today() {
+			errs["on"] = "Data przekazania nie może być późniejsza niż dzisiaj."
+		}
+	}
+	if len(errs) > 0 {
+		q := funeralQuery{tab: funeralOpen, open: id, editOrder: orderID, posted: r.PostForm, postedErrs: errs}
+		h.renderWeek(w, http.StatusUnprocessableEntity, start, weekState{funeral: &q})
+		return
+	}
+
+	h.funeralDone(w, r, start, id, funeral.UpdateOrder(h.db, id, o))
 }
 
 func (h *handler) orderID(w http.ResponseWriter, r *http.Request) (int, bool) {

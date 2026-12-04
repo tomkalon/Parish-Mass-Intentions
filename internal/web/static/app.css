@@ -45,8 +45,8 @@
 	--amber-line: #F5C27A;
 	--amber-ink: #7A4A00;
 	--amber-hover: #D97C00;
-	--gold: #FFC83D;
-	--gold-soft: #FFE7A3;
+	--alert-ring: #4FAEFF;
+	--alert-ring-soft: #CDE8FF;
 	--warn-bg: #FFF4E5;
 	--warn-line: #F5D3A3;
 	--warn-ink: #5C3700;
@@ -680,18 +680,18 @@ h1 {
 /* Something still waits in this week: hours not loaded or feasts not downloaded. */
 .week-menu-button.is-alert,
 .week-menu[open] .week-menu-button.is-alert {
-	border-color: var(--gold);
+	border-color: var(--alert-ring);
 	background: var(--amber);
-	box-shadow: 0 0 0 2px var(--gold);
-	animation: gold-ring 2.6s ease-in-out infinite alternate;
+	box-shadow: 0 0 0 2px var(--alert-ring);
+	animation: alert-ring 1.8s ease-in-out infinite alternate;
 	color: var(--navy);
 	font-weight: 800;
 }
 
-@keyframes gold-ring {
+@keyframes alert-ring {
 	to {
-		border-color: var(--gold-soft);
-		box-shadow: 0 0 0 2px var(--gold-soft);
+		border-color: var(--alert-ring-soft);
+		box-shadow: 0 0 0 2px var(--alert-ring-soft);
 	}
 }
 
@@ -6468,4 +6468,63 @@ a.scal-cell.is-selected:hover {
 	color: var(--navy);
 	font-size: 14px;
 	font-weight: 800;
+}
+
+/* Confirmations and order corrections in the "Po pogrzebie" window */
+
+.confirm-box {
+	margin: 10px 0;
+	padding: 12px 14px;
+	border: 1px solid var(--danger-line);
+	border-radius: var(--radius);
+	background: var(--danger-bg);
+}
+
+.confirm-title {
+	margin: 0 0 4px;
+	color: var(--danger-hover);
+	font-weight: 800;
+}
+
+.confirm-box .hint {
+	margin: 0 0 10px;
+}
+
+.order-edit {
+	margin: 10px 0;
+	padding: 12px 14px;
+	border: 1px solid var(--line);
+	border-radius: var(--radius);
+	background: var(--surface-2);
+}
+
+.order-edit-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+	gap: 8px 12px;
+	margin-bottom: 4px;
+}
+
+.inline-form {
+	display: inline;
+}
+
+.list-nr,
+.orders-nr {
+	width: 34px;
+	color: var(--muted);
+	font-variant-numeric: tabular-nums;
+	font-weight: 800;
+	white-space: nowrap;
+}
+
+.orders-table td.orders-nr {
+	padding-top: 12px;
+	text-align: right;
+}
+
+.orders-count {
+	margin: 6px 0 0;
+	color: var(--ink);
+	font-weight: 700;
 }

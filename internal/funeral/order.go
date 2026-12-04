@@ -98,6 +98,27 @@ func HandOver(db *gorm.DB, deceasedID int, ids []int, to, on string) error {
 	})
 }
 
+func UpdateOrder(db *gorm.DB, deceasedID int, o Order) error {
+	fields := map[string]any{"ordered_by": o.OrderedBy, "amount": o.Amount, "accepted_on": o.AcceptedOn}
+	query := db.Model(&Order{}).Where("id = ? AND deceased_id = ? AND "+unplanned, o.ID, deceasedID)
+	if o.HandedTo == "" {
+		query = query.Where("handed_to = ''")
+	} else {
+		query = query.Where("handed_to <> ''")
+		fields["handed_to"], fields["handed_on"] = o.HandedTo, o.HandedOn
+	}
+
+	result := query.Updates(fields)
+	if result.Error != nil {
+		return result.Error
+	}
+	if result.RowsAffected == 0 {
+		return ErrOrderTaken
+	}
+
+	return nil
+}
+
 func ReturnToPool(db *gorm.DB, deceasedID int, ids ...int) error {
 	ids = uniqueIDs(ids)
 	return db.Transaction(func(tx *gorm.DB) error {
@@ -228,12 +249,22 @@ func Release(tx *gorm.DB, deleted []intentions.Intention) (map[int][]int, error)
 		return nil, nil
 	}
 
+	byID := make(map[int]intentions.Intention, len(deleted))
+	for _, intention := range deleted {
+		byID[intention.ID] = intention
+	}
+
 	released := make(map[int][]int)
 	freed := make([]int, 0, len(orders))
 	for _, o := range orders {
 		owner := o.IntentionID
 		if o.SeriesID > 0 {
 			owner = firstOf[o.SeriesID].ID
+		} else if mass, ok := byID[o.IntentionID]; ok {
+			err := tx.Model(&Order{}).Where("id = ?", o.ID).Updates(map[string]any{"ordered_by": mass.OrderedBy, "amount": mass.Amount, "accepted_on": mass.AcceptedOn}).Error
+			if err != nil {
+				return nil, err
+			}
 		}
 		released[owner] = append(released[owner], o.ID)
 		freed = append(freed, o.ID)

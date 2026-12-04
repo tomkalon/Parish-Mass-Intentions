@@ -195,12 +195,12 @@ func TestFuneralDialog(t *testing.T) {
 		`<span class="series-sub">zm. 28.11.2026 · lat 84</span>`,
 		`<span class="series-sub">zm. 28.11.2026 · z Bratucic</span>`,
 		`<span class="funeral-counts">2 Msze · 1 odprawiona · 1 zaplanowana · ofiary 150`,
-		`<tr class="is-done"><th scope="row">Wt 1.12.2026, 18:00</th><td>od rodziny Bielów</td>`,
+		`<tr class="is-done"><td class="num list-nr">1.</td><th scope="row">Wt 1.12.2026, 18:00</th><td>od rodziny Bielów</td>`,
 		`<a class="button-small" href="/funerals/`+strconv.Itoa(jan.ID)+`/print?week=2026-12-07">Drukuj listę</a>`,
-		`<form method="post" action="/funerals/`+strconv.Itoa(twin.ID)+`/delete">`,
+		`<a class="button-small is-danger" href="/?week=2026-12-07&amp;funeral=open&amp;deceased=`+strconv.Itoa(twin.ID)+`&amp;deldeceased=1#z-`+strconv.Itoa(twin.ID)+`">Usuń…</a>`,
 	)
-	if strings.Contains(open, `action="/funerals/`+strconv.Itoa(jan.ID)+`/delete"`) {
-		t.Error("a deceased with masses can be deleted")
+	if strings.Contains(open, `deceased=`+strconv.Itoa(jan.ID)+`&amp;deldeceased=1`) || strings.Contains(open, `action="/funerals/`+strconv.Itoa(twin.ID)+`/delete"`) {
+		t.Error("a deceased with masses can be deleted, or an empty one goes with one click")
 	}
 
 	closed := getWeek(t, h, "/?week=2026-12-07&funeral=done").Body.String()

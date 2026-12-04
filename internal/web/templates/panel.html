@@ -1,6 +1,6 @@
 {{define "panel" -}}
 <aside class="panel" role="complementary" aria-labelledby="panel-title">
-	<form class="panel-form" method="post" action="{{.Action}}"{{if not .EditID}} data-new{{end}}{{if .EditID}} data-edit="{{.EditID}}"{{end}}{{with .DraftToken}} data-draft-token="{{.}}"{{end}}>
+	<form class="panel-form" method="post" action="{{.Action}}"{{if not .EditID}} data-new{{end}}{{if .EditID}} data-edit="{{.EditID}}"{{end}}{{with .DraftToken}} data-draft-token="{{.}}"{{end}}{{if .Restored}} data-restored{{end}}>
 		<header class="panel-header">
 			<div class="panel-title-row">
 				<h2 class="panel-title" id="panel-title">{{.Title}}</h2>
@@ -281,5 +281,15 @@
 			{{- end}}
 		</footer>
 	</form>
+	<div class="dialog-backdrop" data-discard-confirm hidden>
+		<div class="dialog" role="alertdialog" aria-modal="true" aria-labelledby="discard-title" aria-describedby="discard-text">
+			<h2 class="dialog-title" id="discard-title">Odrzucić zmiany?</h2>
+			<p class="hint" id="discard-text">W formularzu są niezapisane zmiany. Jeśli go teraz zamkniesz, przepadną.</p>
+			<div class="dialog-actions">
+				<button class="button button-primary" type="button" data-discard-keep>Wróć do edycji</button>
+				<button class="button button-danger" type="button" data-discard-go>Odrzuć zmiany</button>
+			</div>
+		</div>
+	</div>
 </aside>
 {{- end}}

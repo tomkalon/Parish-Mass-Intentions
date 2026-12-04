@@ -110,12 +110,6 @@ func massForm(d funeral.Deceased, massAt string, values map[string]string) url.V
 	return form
 }
 
-func (w *poolWorld) save(form url.Values) *http.Response {
-	w.t.Helper()
-
-	return postIntention(w.t, w.h, form).Result()
-}
-
 func (w *poolWorld) plan(d funeral.Deceased, o funeral.Order, massAt string, gregorian bool) intentions.Intention {
 	w.t.Helper()
 

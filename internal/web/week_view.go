@@ -42,6 +42,7 @@ type weekView struct {
 
 	Gregorian     *gregorianView
 	Funeral       *funeralView
+	Placing       *placingView
 	Notices       *noticesView
 	ActiveSeries  int
 	SeriesNotices []seriesNotice
@@ -154,10 +155,24 @@ func newWeekRelation(start, now time.Time) weekRelation {
 	case weeks == -1:
 		return weekRelation{Text: "poprzedni", Kind: "past"}
 	case weeks > 1:
-		return weekRelation{Text: "za " + weeksCount(weeks), Kind: "future"}
+		return weekRelation{Text: "za " + distance(weeks), Kind: "future"}
 	default:
-		return weekRelation{Text: weeksCount(-weeks) + " temu", Kind: "past"}
+		return weekRelation{Text: distance(-weeks) + " temu", Kind: "past"}
 	}
+}
+
+// Past a year weeks stop meaning much and the label would push the toolbar onto a second line.
+func distance(weeks int) string {
+	if weeks <= 52 {
+		return weeksCount(weeks)
+	}
+
+	years := weeks / 52
+	if years == 1 {
+		return "rok"
+	}
+
+	return strconv.Itoa(years) + " " + pluralForm(years, "rok", "lata", "lat")
 }
 
 func weeksCount(n int) string {
@@ -236,6 +251,9 @@ func (v weekView) HasDialog() bool {
 
 func (v weekView) urlFor(start time.Time) string {
 	week := start.Format(intentions.DateLayout)
+	if v.Placing != nil && v.Form == nil {
+		return placingURL(week, v.Placing.IDs)
+	}
 	if v.Form == nil {
 		return "/?week=" + week
 	}

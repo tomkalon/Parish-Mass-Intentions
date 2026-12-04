@@ -74,6 +74,10 @@
 						</label>
 					</div>
 					{{- end}}
+					<div class="series-more" data-series-more hidden>
+						<button class="link-action" type="button" data-series-more-toggle>Pokaż pozostałe (<span data-series-more-count>0</span>)</button>
+						<input class="input series-search" type="search" placeholder="Szukaj serii po nazwisku…" aria-label="Szukaj serii gregoriańskiej" autocomplete="off" data-series-search>
+					</div>
 					<div class="series-option">
 						<input type="radio" id="series-none" name="series" value=""{{if not .SeriesID}} checked{{end}}>
 						<label for="series-none">
@@ -152,17 +156,25 @@
 				{{- else if .PoolLocked}}
 				<p class="hint">Ta Msza powstała z zamówienia z puli, więc zmarłego nie zmienisz. Gdy ją usuniesz, zamówienie wróci do puli bez terminu.</p>
 				{{- end}}
+				{{- if and .DeceasedSearch (not .PoolLocked)}}
+				<div class="search-field">
+					<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg>
+					<input class="input deceased-search" type="search" placeholder="Szukaj zmarłego po nazwisku…" aria-label="Szukaj zmarłego" autocomplete="off" data-deceased-search>
+				</div>
+				{{- end}}
 				<div class="series-options deceased-options">
 					{{- range .DeceasedOptions}}
-					<div class="series-option">
+					<div class="series-option" data-search="{{.Search}}"{{if not .Recent}} data-more{{end}}>
 						<input type="radio" id="deceased-{{.ID}}" name="deceased_id" value="{{.ID}}"{{if .Checked}} checked{{end}}{{if $.PoolLocked}} disabled{{end}} data-name="{{.Name}}">
 						<label for="deceased-{{.ID}}">
 							<span class="series-radio" aria-hidden="true"></span>
 							<span class="series-name">+ {{.Name}}</span>
+							<span class="series-step-big">{{if .Status}}<span class="deceased-status" title="{{.StatusTitle}}">{{.Status}}</span>{{end}}</span>
 							<span class="series-meta">{{.Meta}}</span>
 						</label>
 					</div>
 					{{- end}}
+					<p class="hint deceased-none" data-deceased-none hidden>Nikogo takiego nie ma – sprawdź pisownię albo dodaj nowego zmarłego.</p>
 					<div class="series-option">
 						<input type="radio" id="deceased-new" name="deceased_id" value="new"{{if .NewDeceased}} checked{{end}}{{if $.PoolLocked}} disabled{{end}}>
 						<label for="deceased-new">
@@ -177,15 +189,32 @@
 				{{- end}}
 				{{- range .DeceasedOptions}}
 				{{- if .Pool}}
-				<div class="pool-choice" data-pool-for="{{.ID}}"{{if not .Checked}} hidden{{end}}>
-					<label class="label" for="order-{{.ID}}">Z puli zamówień</label>
-					<select class="select pool-select" id="order-{{.ID}}" name="order"{{if not .Checked}} disabled{{end}}>
-						<option value="">— nowe zamówienie (wpisz „od kogo” poniżej) —</option>
+				{{- $deceased := .ID}}
+				<fieldset class="pool-choice" data-pool-for="{{.ID}}"{{if not .Checked}} hidden disabled{{end}}>
+					<legend class="label">Z puli zamówień</legend>
+					<div class="series-options pool-options">
+						<div class="series-option">
+							<input type="radio" id="order-{{$deceased}}-new" name="order" value=""{{if not .PoolChosen}} checked{{end}}>
+							<label for="order-{{$deceased}}-new">
+								<span class="series-radio" aria-hidden="true"></span>
+								<span class="series-name">Nowe zamówienie</span>
+								<span class="series-step-big"></span>
+								<span class="series-meta">wpisz „Od kogo” poniżej</span>
+							</label>
+						</div>
 						{{- range .Pool}}
-						<option value="{{.ID}}" data-ordered-by="{{.OrderedBy}}" data-amount="{{.Amount}}" data-accepted="{{.Accepted}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>
+						<div class="series-option">
+							<input type="radio" id="order-{{$deceased}}-{{.ID}}" name="order" value="{{.ID}}" data-ordered-by="{{.OrderedBy}}" data-amount="{{.Amount}}" data-accepted="{{.Accepted}}"{{if .Selected}} checked{{end}}>
+							<label for="order-{{$deceased}}-{{.ID}}">
+								<span class="series-radio" aria-hidden="true"></span>
+								<span class="series-name">{{.OrderedBy}}</span>
+								<span class="series-step-big pool-amount{{if not .Paid}} is-missing{{end}}">{{.AmountLabel}}</span>
+								<span class="series-meta">{{.Meta}}</span>
+							</label>
+						</div>
 						{{- end}}
-					</select>
-				</div>
+					</div>
+				</fieldset>
 				{{- end}}
 				{{- end}}
 				{{- with .Errors.order}}

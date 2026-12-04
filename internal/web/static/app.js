@@ -9,6 +9,13 @@ function newDraftToken() {
 	return Date.now().toString(36) + Math.random().toString(36).slice(2);
 }
 
+const fold = (text) => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ł/g, "l").replace(/Ł/g, "l").toLowerCase();
+const noEnter = (input) => input.addEventListener("keydown", (event) => {
+	if (event.key === "Enter") {
+		event.preventDefault();
+	}
+});
+
 let unsaved = () => false;
 let askDiscard = null;
 
@@ -592,15 +599,44 @@ if (seriesForm) {
 		return { step, meta: "uzupełnia przerwę w serii", kind: "gap" };
 	};
 
+	const seriesMore = seriesForm.querySelector("[data-series-more]");
+	const seriesSearch = seriesMore ? seriesMore.querySelector("[data-series-search]") : null;
+	let showAllSeries = false;
+	if (seriesMore) {
+		seriesMore.querySelector("[data-series-more-toggle]").addEventListener("click", () => {
+			showAllSeries = !showAllSeries;
+			refreshOptions();
+		});
+		seriesSearch.addEventListener("input", () => refreshOptions());
+		noEnter(seriesSearch);
+	}
+
+	// Many series: the ones due on the chosen day (or late) come first, the rest wait behind a button and a search.
 	const refreshOptions = () => {
 		const day = chosenDay();
-		for (const radio of radios) {
-			if (radio.value === "") {
-				continue;
-			}
-			const state = optionState(radio, day);
+		const series = radios.filter((radio) => radio.value !== "");
+		const grouped = seriesMore !== null && series.length > 5;
+		const query = grouped ? fold(seriesSearch.value.trim()) : "";
+		const states = series.map((radio) => optionState(radio, day));
+		const urgent = series.filter((radio, i) => !states[i].hidden && (radio.checked || states[i].kind === "due" || states[i].kind === "late"));
+		let fallback = urgent.length === 0 ? 5 : 0;
+		let rest = 0;
+		series.forEach((radio, i) => {
+			const state = states[i];
+			const option = radio.closest(".series-option");
 			const label = radio.nextElementSibling;
-			radio.closest(".series-option").hidden = Boolean(state.hidden);
+			let visible = !state.hidden;
+			const first = urgent.includes(radio);
+			if (visible && grouped && !first) {
+				if (fallback > 0) {
+					fallback--;
+				} else {
+					rest++;
+					visible = query ? fold(radio.dataset.content).includes(query) : showAllSeries;
+				}
+			}
+			option.hidden = !visible;
+			option.style.order = first ? "0" : "2";
 			radio.disabled = Boolean(state.disabled);
 			if (radio.disabled && radio.checked) {
 				radio.checked = false;
@@ -610,6 +646,13 @@ if (seriesForm) {
 			const meta = label.querySelector(".series-meta");
 			meta.textContent = state.meta;
 			meta.className = "series-meta" + (state.kind ? " is-" + state.kind : "");
+		});
+		if (seriesMore) {
+			seriesMore.hidden = !grouped || rest === 0;
+			seriesMore.style.order = "1";
+			seriesMore.querySelector("[data-series-more-count]").textContent = rest;
+			seriesMore.querySelector("[data-series-more-toggle]").firstChild.textContent = showAllSeries ? "Ukryj pozostałe (" : "Pokaż pozostałe (";
+			none.closest(".series-option").style.order = "3";
 		}
 	};
 
@@ -709,6 +752,9 @@ if (seriesForm) {
 		}
 		refreshShared();
 	});
+	if (seriesMore && radios.length > 0) {
+		refreshOptions();
+	}
 }
 
 const updateProgress = document.querySelector("[data-update-progress]");
@@ -787,16 +833,15 @@ if (funeralBox) {
 		for (const pool of pools) {
 			const active = Boolean(radio) && pool.dataset.poolFor === radio.value;
 			pool.hidden = !active;
-			pool.querySelector("select").disabled = !active;
+			pool.disabled = !active;
 		}
 		if (funeralBox.checked && deceasedBox && !deceasedBox.disabled) {
 			deceasedBox.checked = true;
 		}
 	};
-	for (const select of fields.querySelectorAll(".pool-select")) {
-		select.addEventListener("change", () => {
-			const option = select.selectedOptions[0];
-			if (!option || !option.value) {
+	for (const option of fields.querySelectorAll('.pool-choice input[name="order"]')) {
+		option.addEventListener("change", () => {
+			if (!option.checked || !option.value) {
 				return;
 			}
 			const set = (selector, value) => {
@@ -1028,4 +1073,52 @@ if (kindFilter) {
 		apply();
 		toggles[0].focus();
 	});
+}
+
+const deceasedSearch = document.querySelector("[data-deceased-search]");
+if (deceasedSearch) {
+	const options = [...document.querySelectorAll(".deceased-options .series-option[data-search]")];
+	const nothing = document.querySelector("[data-deceased-none]");
+	const highlight = (name, query) => {
+		const text = name.dataset.text ?? name.textContent;
+		name.dataset.text = text;
+		const at = query ? fold(text).indexOf(query) : -1;
+		if (at < 0) {
+			name.textContent = text;
+			return;
+		}
+		const mark = document.createElement("mark");
+		mark.textContent = text.slice(at, at + query.length);
+		name.replaceChildren(text.slice(0, at), mark, text.slice(at + query.length));
+	};
+	const filterDeceased = () => {
+		const query = fold(deceasedSearch.value.trim());
+		let found = 0;
+		for (const option of options) {
+			const checked = option.querySelector("input").checked;
+			let visible = checked || !option.hasAttribute("data-more");
+			if (query) {
+				const matches = fold(option.dataset.search).includes(query);
+				visible = checked || (matches && found < 8);
+				if (matches && !checked) {
+					found++;
+				}
+			}
+			option.hidden = !visible;
+			highlight(option.querySelector(".series-name"), query);
+		}
+		nothing.hidden = !query || found > 0;
+	};
+	deceasedSearch.addEventListener("input", filterDeceased);
+	deceasedSearch.addEventListener("keydown", (event) => {
+		if (event.key !== "Enter") {
+			return;
+		}
+		event.preventDefault();
+		const visible = options.filter((option) => !option.hidden && !option.querySelector("input").checked);
+		if (visible.length === 1) {
+			visible[0].querySelector("input").click();
+		}
+	});
+	filterDeceased();
 }

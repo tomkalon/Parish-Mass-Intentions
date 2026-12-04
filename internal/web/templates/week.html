@@ -21,22 +21,10 @@
 				<a class="button button-icon" href="{{.PrevURL}}" aria-label="Poprzedni tydzień" title="Poprzedni tydzień">
 					<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
 				</a>
-				<h1 class="week-title"><a class="week-sheet" href="{{.CalendarURL}}" title="Otwórz kalendarz"><span class="visually-hidden">Tydzień {{.InWords}}</span><span class="week-sheet-band" aria-hidden="true">Tydzień {{.WeekNumber}}</span><span class="week-sheet-body" aria-hidden="true"><span class="week-sheet-days">{{.SheetDays}}</span><span class="week-sheet-month">{{.SheetMonth}} <span class="week-sheet-year">{{.SheetYear}}</span></span></span></a></h1>
+				<h1 class="week-title"><a class="week-sheet" href="{{.CalendarURL}}" title="Otwórz kalendarz"><span class="visually-hidden">Tydzień {{.InWords}}</span><span class="week-sheet-band" aria-hidden="true">Tydzień {{.WeekNumber}}</span><span class="week-sheet-body" aria-hidden="true"><span class="week-sheet-days">{{.SheetDays}}</span><span class="week-sheet-month">{{.SheetMonth}} <span class="week-sheet-year">{{.SheetYear}}</span></span></span>{{with .Relation}}<span class="week-sheet-relation is-{{.Kind}}">{{if eq .Kind "current"}}<svg width="8" height="8" viewBox="0 0 10 10" aria-hidden="true" focusable="false"><circle cx="5" cy="5" r="4" fill="currentColor"/></svg>{{else if eq .Kind "past"}}<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 12H6M12 5l-7 7 7 7"/></svg>{{else}}<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h13M12 5l7 7-7 7"/></svg>{{end}}{{.Text}}</span>{{end}}</a></h1>
 				<a class="button button-icon" href="{{.NextURL}}" aria-label="Następny tydzień" title="Następny tydzień">
 					<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
 				</a>
-				{{- with .Relation}}
-				<span class="week-relation is-{{.Kind}}">
-					{{- if eq .Kind "current"}}
-					<svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true" focusable="false"><circle cx="5" cy="5" r="4" fill="currentColor"/></svg>
-					{{- else if eq .Kind "past"}}
-					<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
-					{{- else}}
-					<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
-					{{- end}}
-					{{.Text}}
-				</span>
-				{{- end}}
 			</div>
 			<div class="toolbar-actions">
 				<details class="week-menu">
@@ -92,6 +80,13 @@
 					<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
 					Wróć do wyszukiwania
 				</a>
+			</div>
+			{{- end}}
+			{{- with .Placing}}
+			<div class="toolbar-return placing-bar" role="status">
+				<span class="placing-icon" aria-hidden="true">{{template "placing-cross"}}</span>
+				<p class="placing-text"><strong>Planujesz Mszę po pogrzebie:</strong> {{.Deceased}} – {{.Order}}{{with .More}} <span class="placing-more">(potem jeszcze {{.}})</span>{{end}}. {{if eq $.Totals.Masses 0}} W tym tygodniu nie ma jeszcze godzin Mszy – wczytaj je w menu „Tydzień” albo użyj „+ Dodaj” przy dniu.{{else}} Kliknij fioletowy plus przy Mszy.{{end}} Strzałkami zmieniasz tydzień.</p>
+				<a class="button placing-end" href="{{.EndURL}}">Zakończ</a>
 			</div>
 			{{- end}}
 		</div>
@@ -182,6 +177,8 @@
 
 		<div class="week">
 			{{- range .Days}}
+			{{- $date := .Date}}
+			{{- $dayLabel := .Label}}
 			<section class="day{{if .IsSelected}} is-selected{{end}}" id="d-{{.Date}}">
 				<div class="day-date" aria-hidden="true"><span class="day-date-short">{{.ShortName}}</span><span class="day-date-num">{{.DayNumber}}</span><span class="day-date-month">{{.Month}}</span></div>
 				<div class="day-body">
@@ -200,7 +197,7 @@
 					</div>
 					<div class="day-actions">
 						<a class="button-small day-print" href="{{.PrintURL}}" title="Drukuj intencje z tego dnia" aria-label="Drukuj intencje – {{.Label}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 8.5v-5h10v5M7 17H5a2 2 0 0 1-2-2v-4.5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2V15a2 2 0 0 1-2 2h-2"/><rect x="7" y="13.5" width="10" height="7" rx="1"/></svg></a>
-						<a class="button-small" href="{{.NewURL}}" aria-label="Dodaj intencję – {{.Label}}">+ Dodaj</a>
+						<a class="button-small" href="{{if $.Placing}}{{$.Placing.PanelURL $.Week .Date}}{{else}}{{.NewURL}}{{end}}" aria-label="Dodaj intencję – {{.Label}}">+ Dodaj</a>
 					</div>
 					{{- if or .Stats.Masses .SeriesDue}}
 					<div class="day-meta">
@@ -221,7 +218,23 @@
 				<div class="mass{{if .IsSelected}} is-selected{{end}}" data-time="{{.TimeValue}}" data-count="{{.ParishFilled}}" data-gregorian="{{.ParishGregorians}}">
 					<div class="mass-side">
 						<h3 class="mass-time">{{.Time}}</h3>
+						{{- if $.Placing}}
+						{{- if .ParishGregorians}}
+						<span class="add-mass is-placing is-blocked" title="Na tej Mszy jest gregorianka – powinna być jedyną intencją swojej Mszy">{{template "placing-cross"}}</span>
+						{{- else}}
+						<form class="place-form" method="post" action="{{$.Placing.Action}}">
+							<input type="hidden" name="week" value="{{$.Week}}">
+							<input type="hidden" name="day" value="{{$date}}">
+							<input type="hidden" name="time" value="{{.TimeValue}}">
+							{{- range $.Placing.Rest}}
+							<input type="hidden" name="next" value="{{.}}">
+							{{- end}}
+							<button class="add-mass is-placing" type="submit" title="Zaplanuj tu Mszę po pogrzebie" aria-label="Zaplanuj tu: {{$dayLabel}}, godz. {{.Time}}">{{template "placing-cross"}}</button>
+						</form>
+						{{- end}}
+						{{- else}}
 						<a class="add-mass" href="{{.NewURL}}" aria-label="Dodaj intencję na godz. {{.Time}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M12 4.5v15M4.5 12h15"/></svg></a>
+						{{- end}}
 					</div>
 					<div>
 						{{- if .Parish}}
@@ -791,6 +804,9 @@
 				<button class="button-small" type="submit" autofocus>Cofnij</button>
 			</form>
 			{{- end}}
+			{{- with .Placed}}
+			<p class="funeral-placed" role="status">{{.Text}} <a href="{{.URL}}">Pokaż w tygodniu</a></p>
+			{{- end}}
 			{{- with .SearchHint}}
 			<p class="hint funeral-hint">{{.}}</p>
 			{{- end}}
@@ -899,7 +915,8 @@
 								</tbody>
 							</table>
 							<div class="pool-actions">
-								<span class="pool-selection" data-pool-sum aria-live="polite">Zaznacz zamówienia, aby złożyć z nich gregoriankę albo przekazać je poza parafię.</span>
+								<span class="pool-selection" data-pool-sum aria-live="polite">Zaznacz zamówienia, aby zaplanować je po kolei, złożyć z nich gregoriankę albo przekazać je poza parafię.</span>
+								<button class="button-small button-plan" type="submit" name="plan" value="1">Zaplanuj zaznaczone</button>
 								<button class="button-small button-compose" type="submit" name="compose" value="1">Złóż gregoriankę z zaznaczonych</button>
 								<button class="button-small" type="submit" name="hand" value="1">Przekaż poza parafię…</button>
 							</div>

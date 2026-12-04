@@ -133,6 +133,7 @@ func RegisterRoutes(router chi.Router, db *gorm.DB, opts Options) {
 		r.Post("/funerals/{id}/orders", h.addOrders)
 		r.Post("/funerals/{id}/orders/handover", h.handOverOrders)
 		r.Post("/funerals/{id}/orders/{order}", h.saveOrder)
+		r.Post("/funerals/{id}/orders/{order}/place", h.placeOrder)
 		r.Post("/funerals/{id}/orders/{order}/return", h.returnOrder)
 		r.Post("/funerals/{id}/orders/{order}/delete", h.deleteOrder)
 		r.Post("/funerals/{id}/orders/{order}/restore", h.restoreOrder)
@@ -403,9 +404,31 @@ func (h *handler) week(w http.ResponseWriter, r *http.Request) {
 			http.Redirect(w, r, composeURL(intentions.NextWeekStart(h.now()).Format(intentions.DateLayout), f.open, f.selected), http.StatusSeeOther)
 			return
 		}
+		if f.plan {
+			http.Redirect(w, r, placingURL(intentions.NextWeekStart(h.now()).Format(intentions.DateLayout), f.selected), http.StatusSeeOther)
+			return
+		}
 		state.funeral = &f
 	case query.Get("notices") == "1":
 		state.notices = true
+	case len(query["place"]) > 0:
+		placing, deceasedID, err := h.newPlacing(query["place"], start.Format(intentions.DateLayout))
+		switch {
+		case errors.Is(err, errInvalidFuneral), errors.Is(err, errMixedPlacing):
+			http.Error(w, "nieprawidłowe zamówienia do zaplanowania, oczekiwano place=ID zamówień jednego zmarłego", http.StatusBadRequest)
+			return
+		case errors.Is(err, funeral.ErrNotFound):
+			http.Error(w, "nie znaleziono zmarłego", http.StatusNotFound)
+			return
+		case err != nil:
+			log.Printf("error loading orders to place: %v", err)
+			serverError(w)
+			return
+		case placing == nil:
+			http.Redirect(w, r, funeralURL(start.Format(intentions.DateLayout), funeralOpen, deceasedID)+"#z-"+strconv.Itoa(deceasedID), http.StatusSeeOther)
+			return
+		}
+		state.placing = placing
 	}
 
 	state.saved, _ = strconv.Atoi(query.Get("saved"))
@@ -1435,6 +1458,7 @@ func (h *handler) save(w http.ResponseWriter, r *http.Request, intention intenti
 	}
 
 	deceasedID := 0
+	reopenList := false
 	funeralErrs := make(map[string]string)
 	if funeralOn {
 		deceased = true
@@ -1451,7 +1475,7 @@ func (h *handler) save(w http.ResponseWriter, r *http.Request, intention intenti
 				http.Error(w, "nieprawidłowy identyfikator zmarłego", http.StatusBadRequest)
 				return
 			}
-			_, err = funeral.Find(h.db, id)
+			list, err := funeral.Load(h.db, id, h.now())
 			switch {
 			case errors.Is(err, funeral.ErrNotFound):
 				funeralErrs["deceased"] = "Tego zmarłego nie ma już w programie – wybierz innego albo dodaj nowego."
@@ -1459,6 +1483,8 @@ func (h *handler) save(w http.ResponseWriter, r *http.Request, intention intenti
 				log.Printf("error loading deceased %d: %v", id, err)
 				serverError(w)
 				return
+			default:
+				reopenList = list.Status != funeral.StatusOpen && (intention.ID == 0 || intention.DeceasedID != id)
 			}
 			deceasedID = id
 		}
@@ -1622,6 +1648,12 @@ func (h *handler) save(w http.ResponseWriter, r *http.Request, intention intenti
 			}
 			deceasedID = newDeceased.ID
 		}
+		if reopenList {
+			err := funeral.Reopen(tx, deceasedID, h.now())
+			if err != nil {
+				return err
+			}
+		}
 		if syncFuneral {
 			err := tx.Model(&intentions.Intention{}).Where("series_id = ?", seriesID).Updates(map[string]any{"deceased_id": deceasedID, "ordered_by": orderedBy}).Error
 			if err != nil {
@@ -1719,6 +1751,7 @@ type weekState struct {
 	fromSearch   bool
 	funeral      *funeralQuery
 	notices      bool
+	placing      *placingView
 }
 
 func (h *handler) renderWeek(w http.ResponseWriter, status int, start time.Time, state weekState) {
@@ -1888,6 +1921,7 @@ func (h *handler) renderWeek(w http.ResponseWriter, status int, start time.Time,
 	view.Undo = state.undo
 	markSaved(view.Days, state.saved)
 	notices := h.notices(view.Week())
+	view.Placing = state.placing
 	if state.notices {
 		view.Notices = &noticesView{
 			List:        notices,

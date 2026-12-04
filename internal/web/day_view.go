@@ -49,6 +49,18 @@ func (d dayView) DayNumber() int {
 	return d.date().Day()
 }
 
+func (d dayView) Weekday() string {
+	return weekdayNames[d.date().Weekday()]
+}
+
+func (d dayView) ShortDate() string {
+	return d.date().Format("2.1.")
+}
+
+func (d dayView) Month() string {
+	return monthsGenitive[d.date().Month()-1]
+}
+
 func (d dayView) StripStatus() string {
 	stats := d.Stats()
 	switch {

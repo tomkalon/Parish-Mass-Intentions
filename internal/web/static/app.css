@@ -51,8 +51,8 @@
 	--selected-day: #F5F9FF;
 	--selected-mass: #EAF3FF;
 	--saved: #DDF2FF;
-	--deceased-row: #F5F8FC;
-	--gregorian-row: #FFF8EC;
+	--deceased-row: transparent;
+	--gregorian-row: transparent;
 	--heat-1: #E3F0FF;
 	--heat-2: #BFDAFF;
 	--heat-3: #8CBEF5;
@@ -73,7 +73,7 @@
 	--radius-card: 18px;
 	--radius-pill: 999px;
 
-	--content-width: 960px;
+	--content-width: 1080px;
 	--gutter: 32px;
 }
 
@@ -445,6 +445,17 @@ h1 {
 	white-space: nowrap;
 }
 
+.week-title-link {
+	color: inherit;
+	text-decoration: none;
+	text-underline-offset: 4px;
+}
+
+.week-title-link:hover {
+	color: var(--accent);
+	text-decoration: underline;
+}
+
 .week-title-label {
 	position: absolute;
 	width: 1px;
@@ -723,15 +734,92 @@ h1 {
 	width: calc(100% + 20px);
 }
 
-.week {
-	overflow: hidden;
-	background: var(--surface);
+.week-tiles {
+	display: grid;
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+	gap: 12px;
+	margin: 0 0 16px;
+}
+
+.week-tile {
+	min-width: 0;
+	padding: 12px 16px;
 	border: 1px solid var(--line);
-	border-radius: var(--radius-card);
+	border-radius: 16px;
+	background: var(--surface);
+}
+
+.week-tile dt {
+	color: var(--muted);
+	font-size: 13px;
+	font-weight: 600;
+}
+
+.week-tile dd {
+	margin: 0;
+}
+
+.week-tile-value {
+	font-size: 24px;
+	font-weight: 800;
+	line-height: 1.2;
+	white-space: nowrap;
+}
+
+.week-tile-value a {
+	color: inherit;
+	text-decoration: none;
+}
+
+.week-tile-value a:hover {
+	color: var(--accent);
+}
+
+.week-tile-note {
+	color: var(--muted);
+	font-size: 13px;
+}
+
+.week-tile-note a {
+	font-weight: 700;
+}
+
+.week-tile.is-alert {
+	border-color: #F5D3A3;
+	background: #FFF4E5;
+}
+
+.week-tile.is-alert dt,
+.week-tile.is-alert .week-tile-note a {
+	color: var(--amber-ink);
+}
+
+.week-tile.is-alert .week-tile-value {
+	color: #5C3700;
+}
+
+.week-unpaid.is-active {
+	padding: 1px 8px;
+	border-radius: var(--radius-pill);
+	background: var(--accent);
+	color: #fff;
+	text-decoration: none;
+}
+
+.week {
+	display: flex;
+	flex-direction: column;
+	gap: 14px;
 }
 
 .day {
-	padding: 18px 24px;
+	display: grid;
+	grid-template-columns: 64px minmax(0, 1fr);
+	gap: 16px;
+	padding: 16px 18px 12px;
+	border: 1px solid var(--line);
+	border-radius: var(--radius-card);
+	background: var(--surface);
 	/* Keeps the day heading visible below the sticky toolbar when jumping to #d-…. */
 	scroll-margin-top: 132px;
 }
@@ -744,8 +832,39 @@ body:has(.toolbar-return) .intention {
 	scroll-margin-top: 236px;
 }
 
-.day + .day {
-	border-top: 1px solid var(--line);
+.day-date {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	padding-top: 2px;
+	line-height: 1.1;
+}
+
+.day-date-short {
+	font-size: 12px;
+	font-weight: 800;
+	letter-spacing: .08em;
+	text-transform: uppercase;
+}
+
+.day-date-num {
+	font-size: 36px;
+	font-weight: 800;
+	letter-spacing: -.03em;
+	line-height: 1.05;
+}
+
+.day-date-month {
+	color: var(--muted);
+	font-size: 12px;
+}
+
+.day.is-selected .day-date {
+	color: var(--accent);
+}
+
+.day-body {
+	min-width: 0;
 }
 
 .day-header {
@@ -755,8 +874,8 @@ body:has(.toolbar-return) .intention {
 		"title actions"
 		"meta actions";
 	align-items: start;
-	gap: 4px 20px;
-	margin-bottom: 12px;
+	gap: 2px 20px;
+	margin-bottom: 8px;
 }
 
 .day-title {
@@ -776,7 +895,22 @@ body:has(.toolbar-return) .intention {
 }
 
 .day-actions .button-small {
+	min-height: 38px;
 	margin-left: 0;
+	border-color: transparent;
+	border-radius: var(--radius-pill);
+	background: var(--accent-soft);
+	color: var(--primary-hover);
+	font-weight: 700;
+}
+
+.day-actions .day-print {
+	justify-content: center;
+	width: 38px;
+	padding: 0;
+	border-color: var(--line);
+	background: var(--surface);
+	color: var(--muted);
 }
 
 .day-meta {
@@ -793,13 +927,14 @@ body:has(.toolbar-return) .intention {
 
 .day-name {
 	margin: 0;
-	font: 700 21px/1.3 var(--font-serif);
+	font: 800 19px/1.3 var(--font-ui);
+	letter-spacing: -.01em;
 }
 
 .feast {
-	color: var(--muted);
-	font-size: 15px;
-	font-style: italic;
+	color: var(--primary-hover);
+	font-size: 14px;
+	font-weight: 700;
 }
 
 .feast-link {
@@ -815,7 +950,7 @@ body:has(.toolbar-return) .intention {
 .empty {
 	margin: 0;
 	color: var(--muted);
-	font-size: 17px;
+	font-size: 15px;
 	font-style: italic;
 }
 
@@ -824,12 +959,13 @@ body:has(.toolbar-return) .intention {
 	padding: 28px 24px;
 	border: 2px dashed #9DB4D3;
 	border-radius: var(--radius-card);
+	background: var(--surface);
 	text-align: center;
 }
 
 .empty-week-title {
 	margin: 0;
-	font: 20px/1.4 var(--font-serif);
+	font: 800 20px/1.4 var(--font-ui);
 }
 
 .empty-week-hint {
@@ -940,11 +1076,9 @@ body:has(.toolbar-return) .intention {
 
 .mass {
 	display: grid;
-	grid-template-columns: 104px 1fr;
-}
-
-.mass + .mass {
-	margin-top: 10px;
+	grid-template-columns: 96px minmax(0, 1fr);
+	padding: 8px 6px;
+	border-top: 1px solid var(--line-soft);
 }
 
 .mass-side {
@@ -952,7 +1086,7 @@ body:has(.toolbar-return) .intention {
 	align-self: start;
 	align-items: center;
 	gap: 10px;
-	min-height: 38px;
+	min-height: 34px;
 }
 
 .add-mass {
@@ -984,7 +1118,7 @@ body:has(.toolbar-return) .intention {
 .mass-time {
 	min-width: 52px;
 	margin: 0;
-	font: 700 19px/26px var(--font-serif);
+	font: 800 17px/26px var(--font-ui);
 }
 
 .intentions {
@@ -996,9 +1130,10 @@ body:has(.toolbar-return) .intention {
 .intention {
 	display: grid;
 	grid-template-columns: 28px 1fr auto auto;
-	padding: 5px 8px;
-	border-radius: 6px;
-	font-size: 17px;
+	align-items: baseline;
+	padding: 4px 8px;
+	border-radius: 10px;
+	font-size: 16px;
 	line-height: 1.55;
 	scroll-margin-top: 184px;
 	background: var(--row-bg, transparent);
@@ -1044,12 +1179,14 @@ body:has(.toolbar-return) .intention {
 }
 
 .number {
-	font-weight: 700;
+	color: var(--muted);
+	font-weight: 800;
 }
 
 .placeholder {
-	color: var(--muted);
+	color: var(--free);
 	font-style: italic;
+	font-weight: 600;
 }
 
 .badge {
@@ -1060,12 +1197,10 @@ body:has(.toolbar-return) .intention {
 	padding: 1px 9px 1px 7px;
 	border: 1px solid transparent;
 	border-radius: var(--radius-pill);
-	font-size: 11px;
+	font-size: 12px;
 	font-weight: 700;
 	line-height: 20px;
-	letter-spacing: .08em;
-	text-transform: uppercase;
-	vertical-align: 1px;
+	vertical-align: 0;
 	white-space: nowrap;
 }
 
@@ -1113,26 +1248,72 @@ a.badge-funeral:hover {
 
 .intention-actions {
 	display: flex;
+	align-self: center;
 	align-items: flex-start;
-	gap: 6px;
-	margin-left: 12px;
+	justify-content: flex-end;
+	gap: 4px;
+	min-width: 72px;
+	margin-left: 10px;
+	opacity: 0;
+}
+
+/* Edit and delete stay out of sight until the row is pointed at or reached with Tab. */
+.intention:hover .intention-actions,
+.intention:focus-within .intention-actions,
+.intention.is-editing .intention-actions,
+.intention:has(.placeholder) .intention-actions {
+	opacity: 1;
 }
 
 .action {
 	display: inline-flex;
 	align-items: center;
-	gap: 5px;
-	min-height: 28px;
-	padding: 0 9px 0 8px;
-	border: 1px solid var(--line-strong);
-	border-radius: var(--radius);
+	justify-content: center;
+	gap: 6px;
+	width: 32px;
+	height: 32px;
+	border: 1px solid var(--line);
+	border-radius: var(--radius-pill);
 	background: var(--surface);
 	color: var(--accent);
 	font-size: 14px;
-	font-weight: 600;
+	font-weight: 700;
 	line-height: 1;
 	text-decoration: none;
 	white-space: nowrap;
+}
+
+.action-label {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+
+.intention:has(.placeholder) .action:not(.action-delete) {
+	width: auto;
+	padding: 0 12px 0 10px;
+	border-color: var(--amber-line);
+	background: var(--amber-bg);
+	color: var(--amber-ink);
+}
+
+.intention:has(.placeholder) .action:not(.action-delete) .action-label {
+	position: static;
+	width: auto;
+	height: auto;
+	clip-path: none;
+}
+
+.intention:has(.placeholder) .action-delete {
+	opacity: 0;
+}
+
+.intention:has(.placeholder):hover .action-delete,
+.intention:has(.placeholder) .action-delete:focus-visible {
+	opacity: 1;
 }
 
 .action svg {
@@ -1161,15 +1342,16 @@ a.badge-funeral:hover {
 }
 
 .outside-label {
-	margin: 6px 0 2px 8px;
-	font-size: 16px;
-	font-weight: 600;
-	text-decoration: underline;
-	text-underline-offset: 3px;
+	margin: 8px 0 2px 8px;
+	color: var(--muted);
+	font-size: 12px;
+	font-weight: 800;
+	letter-spacing: .06em;
+	text-transform: uppercase;
 }
 
 .outside {
-	margin-left: 16px;
+	margin-left: 12px;
 }
 
 /* Side panel */
@@ -1303,8 +1485,8 @@ a.badge-funeral:hover {
 
 .day-tiles {
 	display: grid;
-	grid-template-columns: repeat(7, 1fr);
-	gap: 6px;
+	grid-template-columns: repeat(7, minmax(0, 1fr));
+	gap: 5px;
 }
 
 .day-tile {
@@ -1317,41 +1499,67 @@ a.badge-funeral:hover {
 	opacity: 0;
 }
 
+/* Each day looks like a page torn from a wall calendar. */
 .day-tile label {
 	display: flex;
 	flex-direction: column;
-	align-items: center;
-	justify-content: center;
-	height: 52px;
+	overflow: hidden;
 	border: 1px solid var(--line-strong);
-	border-radius: var(--radius);
+	border-radius: 10px;
 	background: var(--surface);
+	box-shadow: 0 2px 0 var(--line);
+	text-align: center;
 	cursor: pointer;
 }
 
 .day-tile label:hover {
-	background: var(--hover);
+	border-color: var(--accent);
+}
+
+.day-tile .short {
+	padding: 2px 0 3px;
+	background: var(--accent-soft-2);
+	color: var(--ink-2);
+	font-size: 11px;
+	font-weight: 800;
+	letter-spacing: .06em;
+	text-transform: uppercase;
+}
+
+.day-tile:last-child .short {
+	background: var(--danger-bg);
+	color: var(--danger);
+}
+
+.day-tile .date {
+	padding-top: 4px;
+	color: var(--ink);
+	font-size: 19px;
+	font-weight: 800;
+	line-height: 1.05;
+}
+
+.day-tile .month {
+	padding: 1px 0 5px;
+	color: var(--muted);
+	font-size: 11px;
+	font-weight: 600;
 }
 
 .day-tile input:checked + label {
-	background: var(--accent);
 	border-color: var(--accent);
+	background: var(--accent-soft);
+	box-shadow: 0 0 0 1px var(--accent), 0 2px 0 var(--accent);
+}
+
+.day-tile input:checked + label .short {
+	background: var(--accent);
 	color: #fff;
 }
 
 .day-tile input:focus-visible + label {
 	outline: 3px solid var(--accent);
 	outline-offset: 2px;
-}
-
-.day-tile .short {
-	font-size: 14px;
-	font-weight: 600;
-}
-
-.day-tile .date {
-	font-size: 16px;
-	font-weight: 700;
 }
 
 .hint {
@@ -1448,7 +1656,8 @@ a.badge-funeral:hover {
 /* Week behind the panel */
 
 .day.is-selected {
-	background: var(--selected-day);
+	border: 2px solid var(--sky);
+	background: var(--surface);
 }
 
 .mass.is-selected {
@@ -1458,12 +1667,12 @@ a.badge-funeral:hover {
 
 .pill {
 	display: none;
-	padding: 2px 10px;
+	padding: 1px 10px;
 	border-radius: var(--radius-pill);
-	background: var(--accent-soft);
-	color: var(--accent);
-	font-size: 13px;
-	font-weight: 600;
+	background: var(--accent);
+	color: #fff;
+	font-size: 12px;
+	font-weight: 700;
 }
 
 .day.is-selected .pill {
@@ -2694,57 +2903,18 @@ a.badge-funeral:hover {
 	font-weight: 600;
 }
 
-.week-payments,
-.week-unpaid {
-	display: inline-flex;
-	align-items: center;
-	align-self: flex-end;
-	gap: 6px;
-	margin-bottom: 4px;
-	border-radius: var(--radius-pill);
-	font-size: 13px;
-	font-weight: 600;
-	text-decoration: none;
-	white-space: nowrap;
-}
-
 .week-payments {
-	margin-left: -6px;
-	padding: 2px 8px;
-	border: 1px solid var(--line-strong);
-	background: var(--surface);
-	color: var(--ink-2);
-}
-
-.week-payments strong {
-	color: var(--ink);
+	color: inherit;
 	font-variant-numeric: tabular-nums;
-}
-
-.week-payments:hover {
-	border-color: var(--accent);
-	color: var(--accent);
-}
-
-.week-payments svg {
-	display: block;
+	text-decoration: none;
 }
 
 .week-unpaid {
-	margin-left: -10px;
-	padding: 2px 10px;
-	border: 1px dashed var(--accent);
-	color: var(--accent);
+	font-weight: 700;
 }
 
 .week-unpaid:hover {
-	background: var(--accent-soft);
-}
-
-.week-unpaid.is-active {
-	border-style: solid;
-	background: var(--accent);
-	color: #fff;
+	color: var(--accent-hover);
 }
 
 .payment {

@@ -2,6 +2,7 @@ package web
 
 import (
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -303,4 +304,41 @@ func TestNewWeekRelation(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestWeekShowsTilesWithTotals(t *testing.T) {
+	h := newTestHandler(t, time.Date(2026, 10, 29, 10, 0, 0, 0, intentions.TimeZone))
+	seedIntention(t, h.db, "2026-11-03 18:00", false, "+ Jan Kowalski")
+	seedIntention(t, h.db, "2026-11-03 18:00", false, "+ Anna Nowak")
+	seedIntention(t, h.db, "2026-11-03 18:00", true, "+ Piotr Zieliński")
+	seedPlaceholder(t, h.db, "2026-11-05 06:30")
+
+	body := getWeek(t, h, "/?week=2026-11-02").Body.String()
+
+	checkBody(t, body,
+		`<dt>Msze w tygodniu</dt>
+				<dd class="week-tile-value">2</dd>
+				<dd class="week-tile-note">w 2 dniach</dd>`,
+		`<dt>Intencje</dt>
+				<dd class="week-tile-value">3</dd>
+				<dd class="week-tile-note">w tym 1 poza parafią</dd>`,
+		`<dt>Msze bez intencji</dt>
+				<dd class="week-tile-value">1</dd>`,
+	)
+}
+
+func TestEmptyWeekHasNoTiles(t *testing.T) {
+	h := newTestHandler(t, time.Date(2026, 10, 29, 10, 0, 0, 0, intentions.TimeZone))
+
+	if body := getWeek(t, h, "/?week=2026-11-02").Body.String(); strings.Contains(body, "week-tiles") {
+		t.Error("an empty week shows the tiles")
+	}
+}
+
+func TestWeekTitleOpensCalendar(t *testing.T) {
+	h := newTestHandler(t, time.Date(2026, 10, 29, 10, 0, 0, 0, intentions.TimeZone))
+
+	body := getWeek(t, h, "/?week=2026-11-09").Body.String()
+
+	checkBody(t, body, `<h1 class="week-title"><a class="week-title-link" href="/?week=2026-11-09&amp;calendar=2026" title="Otwórz kalendarz">`)
 }

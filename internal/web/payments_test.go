@@ -264,7 +264,7 @@ func TestWeekShowsAmounts(t *testing.T) {
 	checkBody(t, body,
 		`<a class="rail-link toolbar-payments" href="/?week=2026-11-09&amp;payments=week" title="Wpłaty">`,
 		`<a class="week-payments" href="/?week=2026-11-09&amp;payments=week" title="Podsumowanie wpłat · kwota wpisana przy 2 z 3 intencji">`,
-		`Wpłaty <strong>250,50`+nbsp+`zł</strong>`,
+		`title="Podsumowanie wpłat · kwota wpisana przy 2 z 3 intencji">250,50`+nbsp+`zł</a>`,
 		`<a class="week-unpaid" href="/?week=2026-11-09&amp;unpaid=1#i-2" title="Zaznacz w tygodniu intencje bez wpisanej kwoty">1 bez kwoty</a>`,
 		`<span>&#43; Jan Kowalski</span>
 								<span class="amount">150`+nbsp+`zł</span>`,
@@ -290,7 +290,7 @@ func TestWeekWithoutUnpaidHasNoUnpaidPill(t *testing.T) {
 
 	body := getWeek(t, h, "/?week=2026-11-09").Body.String()
 
-	checkBody(t, body, `Wpłaty <strong>150`+nbsp+`zł</strong>`)
+	checkBody(t, body, `>150`+nbsp+`zł</a></dd>`, `przy każdej intencji`)
 	if strings.Contains(body, "week-unpaid") {
 		t.Error("week where every intention has an amount shows the „bez kwoty” pill")
 	}

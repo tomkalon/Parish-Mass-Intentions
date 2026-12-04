@@ -23,7 +23,7 @@
 				<a class="button button-icon" href="{{.NextURL}}" aria-label="Następny tydzień" title="Następny tydzień">
 					<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
 				</a>
-				<h1 class="week-title"><span class="week-title-label">Tydzień</span> {{.InWords}}</h1>
+				<h1 class="week-title"><a class="week-title-link" href="{{.CalendarURL}}" title="Otwórz kalendarz"><span class="week-title-label">Tydzień</span> {{.InWords}}</a></h1>
 				{{- with .Relation}}
 				<span class="week-relation is-{{.Kind}}">
 					{{- if eq .Kind "current"}}
@@ -103,19 +103,38 @@
 	</nav>
 
 	<main{{if .HasDialog}} inert{{end}}>
-		{{- if .WeekPayments}}
-		<div class="week-heading">
+		{{- if not .IsEmpty}}
+		{{- $totals := .Totals}}
+		<dl class="week-tiles">
+			<div class="week-tile">
+				<dt>Msze w tygodniu</dt>
+				<dd class="week-tile-value">{{$totals.Masses}}</dd>
+				<dd class="week-tile-note">{{$totals.DaysLabel}}</dd>
+			</div>
+			<div class="week-tile">
+				<dt>Intencje</dt>
+				<dd class="week-tile-value">{{$totals.Intentions}}</dd>
+				<dd class="week-tile-note">{{$totals.OutsideLabel}}</dd>
+			</div>
+			<div class="week-tile{{if $totals.Free}} is-alert{{end}}">
+				<dt>Msze bez intencji</dt>
+				<dd class="week-tile-value">{{$totals.Free}}</dd>
+				<dd class="week-tile-note">{{with .EmptyMasses}}<a href="{{.URL}}">Pokaż w tygodniu</a>{{else}}wszystkie uzupełnione{{end}}</dd>
+			</div>
 			{{- with .WeekPayments}}
-			<a class="week-payments" href="{{.URL}}" title="{{.Title}}">
-				<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/></svg>
-				Wpłaty <strong>{{.Total}}</strong>
-				<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 6l6 6-6 6"/></svg>
-			</a>
-			{{- if .Unpaid}}
-			<a class="week-unpaid{{if .ShowUnpaid}} is-active{{end}}" href="{{.UnpaidURL}}" title="{{if .ShowUnpaid}}Wyłącz zaznaczenie intencji bez kwoty{{else}}Zaznacz w tygodniu intencje bez wpisanej kwoty{{end}}">{{.UnpaidLabel}}</a>
+			<div class="week-tile">
+				<dt>Wpłaty</dt>
+				<dd class="week-tile-value"><a class="week-payments" href="{{.URL}}" title="{{.Title}}">{{.Total}}</a></dd>
+				<dd class="week-tile-note">
+					{{- if .Unpaid}}
+					<a class="week-unpaid{{if .ShowUnpaid}} is-active{{end}}" href="{{.UnpaidURL}}" title="{{if .ShowUnpaid}}Wyłącz zaznaczenie intencji bez kwoty{{else}}Zaznacz w tygodniu intencje bez wpisanej kwoty{{end}}">{{.UnpaidLabel}}</a>
+					{{- else}}
+					przy każdej intencji
+					{{- end}}
+				</dd>
+			</div>
 			{{- end}}
-			{{- end}}
-		</div>
+		</dl>
 		{{- end}}
 
 		{{- with .Undo}}
@@ -126,9 +145,6 @@
 		</form>
 		{{- end}}
 
-		{{- with .EmptyMasses}}
-		<p class="week-notice" role="status"><span>{{.Text}}</span> <a href="{{.URL}}">Pokaż</a></p>
-		{{- end}}
 
 		{{- range .SeriesNotices}}
 		<p class="week-notice is-series" role="status"><span>Seria gregoriańska <strong>{{.Name}}</strong> {{.Text}}</span> <a href="{{.URL}}">Pokaż serię</a></p>
@@ -152,9 +168,11 @@
 		<div class="week">
 			{{- range .Days}}
 			<section class="day{{if .IsSelected}} is-selected{{end}}" id="d-{{.Date}}">
+				<div class="day-date" aria-hidden="true"><span class="day-date-short">{{.ShortName}}</span><span class="day-date-num">{{.DayNumber}}</span><span class="day-date-month">{{.Month}}</span></div>
+				<div class="day-body">
 				<div class="day-header">
 					<div class="day-title">
-						<h2 class="day-name">{{.Label}}</h2>
+						<h2 class="day-name">{{.Weekday}}<span class="visually-hidden"> {{.ShortDate}}</span></h2>
 						{{- if .Feast}}
 						<span class="feast">{{.Feast}}</span>
 						<a class="feast-link" href="{{.FeastURL}}" aria-label="Zmień wspomnienie lub święto – {{.Label}}">Zmień</a>
@@ -197,9 +215,9 @@
 								<span class="placeholder">do uzupełnienia</span>
 								<span class="amount"></span>
 								<span class="intention-actions">
-									<a class="action" href="{{.EditURL}}" aria-label="Uzupełnij intencję z godz. {{$time}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>Uzupełnij</a>
+									<a class="action" href="{{.EditURL}}" aria-label="Uzupełnij intencję z godz. {{$time}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg><span class="action-label">Uzupełnij</span></a>
 									{{- if .ID}}
-									<a class="action action-delete" href="{{.DeleteURL}}" aria-label="Usuń nieuzupełnioną intencję z godz. {{$time}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 6.5h16M9.5 6.5V4h5v2.5M6.5 6.5l.9 12.6A1.5 1.5 0 0 0 8.9 20.5h6.2a1.5 1.5 0 0 0 1.5-1.4l.9-12.6M10 10.5v6M14 10.5v6"/></svg>Usuń</a>
+									<a class="action action-delete" href="{{.DeleteURL}}" aria-label="Usuń nieuzupełnioną intencję z godz. {{$time}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 6.5h16M9.5 6.5V4h5v2.5M6.5 6.5l.9 12.6A1.5 1.5 0 0 0 8.9 20.5h6.2a1.5 1.5 0 0 0 1.5-1.4l.9-12.6M10 10.5v6M14 10.5v6"/></svg><span class="action-label">Usuń</span></a>
 									{{- end}}
 								</span>
 								{{- else}}
@@ -207,8 +225,8 @@
 								<span>{{.Content}}{{with .OrderedBy}} <span class="ordered-by">– {{.}}</span>{{end}}{{template "badges" .}}</span>
 								{{template "amount" .}}
 								<span class="intention-actions">
-									<a class="action" href="{{.EditURL}}" aria-label="Edytuj intencję {{.Number}}. z godz. {{$time}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>Edytuj</a>
-									<a class="action action-delete" href="{{.DeleteURL}}" aria-label="Usuń intencję {{.Number}}. z godz. {{$time}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 6.5h16M9.5 6.5V4h5v2.5M6.5 6.5l.9 12.6A1.5 1.5 0 0 0 8.9 20.5h6.2a1.5 1.5 0 0 0 1.5-1.4l.9-12.6M10 10.5v6M14 10.5v6"/></svg>Usuń</a>
+									<a class="action" href="{{.EditURL}}" aria-label="Edytuj intencję {{.Number}}. z godz. {{$time}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg><span class="action-label">Edytuj</span></a>
+									<a class="action action-delete" href="{{.DeleteURL}}" aria-label="Usuń intencję {{.Number}}. z godz. {{$time}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 6.5h16M9.5 6.5V4h5v2.5M6.5 6.5l.9 12.6A1.5 1.5 0 0 0 8.9 20.5h6.2a1.5 1.5 0 0 0 1.5-1.4l.9-12.6M10 10.5v6M14 10.5v6"/></svg><span class="action-label">Usuń</span></a>
 								</span>
 								{{- end}}
 							</li>
@@ -224,8 +242,8 @@
 								<span>{{.Content}}{{with .OrderedBy}} <span class="ordered-by">– {{.}}</span>{{end}}{{template "badges" .}}</span>
 								{{template "amount" .}}
 								<span class="intention-actions">
-									<a class="action" href="{{.EditURL}}" aria-label="Edytuj intencję poza parafią {{.Number}}. z godz. {{$time}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>Edytuj</a>
-									<a class="action action-delete" href="{{.DeleteURL}}" aria-label="Usuń intencję poza parafią {{.Number}}. z godz. {{$time}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 6.5h16M9.5 6.5V4h5v2.5M6.5 6.5l.9 12.6A1.5 1.5 0 0 0 8.9 20.5h6.2a1.5 1.5 0 0 0 1.5-1.4l.9-12.6M10 10.5v6M14 10.5v6"/></svg>Usuń</a>
+									<a class="action" href="{{.EditURL}}" aria-label="Edytuj intencję poza parafią {{.Number}}. z godz. {{$time}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg><span class="action-label">Edytuj</span></a>
+									<a class="action action-delete" href="{{.DeleteURL}}" aria-label="Usuń intencję poza parafią {{.Number}}. z godz. {{$time}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 6.5h16M9.5 6.5V4h5v2.5M6.5 6.5l.9 12.6A1.5 1.5 0 0 0 8.9 20.5h6.2a1.5 1.5 0 0 0 1.5-1.4l.9-12.6M10 10.5v6M14 10.5v6"/></svg><span class="action-label">Usuń</span></a>
 								</span>
 							</li>
 							{{- end}}
@@ -239,6 +257,7 @@
 				{{- else}}
 				<p class="empty">brak intencji</p>
 				{{- end}}
+				</div>
 			</section>
 			{{- end}}
 		</div>

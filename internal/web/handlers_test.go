@@ -103,17 +103,17 @@ func TestWeekDefaultsToUpcomingWeek(t *testing.T) {
 		{
 			name:        "thursday shows the week from next monday",
 			now:         time.Date(2026, 10, 29, 10, 0, 0, 0, intentions.TimeZone),
-			wantHeading: `<h1 class="week-title"><span class="week-title-label">Tydzień</span> 2 – 8 listopada 2026</h1>`,
+			wantHeading: `<span class="week-title-label">Tydzień</span> 2 – 8 listopada 2026</a></h1>`,
 		},
 		{
 			name:        "monday shows the week from next monday",
 			now:         time.Date(2026, 11, 2, 7, 0, 0, 0, intentions.TimeZone),
-			wantHeading: `<h1 class="week-title"><span class="week-title-label">Tydzień</span> 9 – 15 listopada 2026</h1>`,
+			wantHeading: `<span class="week-title-label">Tydzień</span> 9 – 15 listopada 2026</a></h1>`,
 		},
 		{
 			name:        "sunday shows the week from the next day",
 			now:         time.Date(2026, 11, 8, 20, 0, 0, 0, intentions.TimeZone),
-			wantHeading: `<h1 class="week-title"><span class="week-title-label">Tydzień</span> 9 – 15 listopada 2026</h1>`,
+			wantHeading: `<span class="week-title-label">Tydzień</span> 9 – 15 listopada 2026</a></h1>`,
 		},
 	}
 
@@ -152,7 +152,7 @@ func TestWeekSelectedByQuery(t *testing.T) {
 	for _, want := range []string{
 		`<link rel="stylesheet" href="/static/app.css">`,
 		`<script src="/static/app.js" defer></script>`,
-		`<h1 class="week-title"><span class="week-title-label">Tydzień</span> 9 – 15 listopada 2026</h1>`,
+		`<span class="week-title-label">Tydzień</span> 9 – 15 listopada 2026</a></h1>`,
 		`href="/?week=2026-11-02"`,
 		`href="/?week=2026-11-16"`,
 		`id="d-2026-11-09"`,
@@ -490,7 +490,7 @@ func TestCreateIntentionInvalid(t *testing.T) {
 			body := rec.Body.String()
 			want := append([]string{
 				`<div class="form-alert" role="alert">`,
-				`<h1 class="week-title"><span class="week-title-label">Tydzień</span> 2 – 8 listopada 2026</h1>`,
+				`<span class="week-title-label">Tydzień</span> 2 – 8 listopada 2026</a></h1>`,
 			}, tt.want...)
 			for _, w := range want {
 				if !strings.Contains(body, w) {
@@ -1520,7 +1520,7 @@ func TestWeekShowsFeast(t *testing.T) {
 
 	body := getWeek(t, h, "/").Body.String()
 
-	want := `<h2 class="day-name">Środa 4.11.</h2>
+	want := `<h2 class="day-name">Środa<span class="visually-hidden"> 4.11.</span></h2>
 						<span class="feast">wspomnienie św. Karola Boromeusza</span>`
 	if !strings.Contains(body, want) {
 		t.Errorf("body does not contain %q", want)
@@ -1818,7 +1818,7 @@ func TestImportFeastsFetchError(t *testing.T) {
 	for _, want := range []string{
 		`<div class="form-alert week-alert" role="alert">`,
 		"<p>Nie udało się pobrać kalendarza z GCatholic. Sprawdź połączenie z internetem i spróbuj ponownie.</p>",
-		`<h1 class="week-title"><span class="week-title-label">Tydzień</span> 2 – 8 listopada 2026</h1>`,
+		`<span class="week-title-label">Tydzień</span> 2 – 8 listopada 2026</a></h1>`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("body does not contain %q", want)
@@ -2363,10 +2363,12 @@ func TestWeekShowsEmptyMassesNotice(t *testing.T) {
 
 	body := getWeek(t, h, "/").Body.String()
 
-	want := `<p class="week-notice" role="status"><span>1 msza nie ma uzupełnionej intencji.</span> <a href="#d-2026-11-03">Pokaż</a></p>`
-	if !strings.Contains(body, want) {
-		t.Errorf("body does not contain %q", want)
-	}
+	checkBody(t, body,
+		`<div class="week-tile is-alert">
+				<dt>Msze bez intencji</dt>
+				<dd class="week-tile-value">1</dd>
+				<dd class="week-tile-note"><a href="#d-2026-11-03">Pokaż w tygodniu</a></dd>`,
+	)
 }
 
 func TestWeekShowsOutsideOnlyMassAsEmpty(t *testing.T) {
@@ -2376,7 +2378,7 @@ func TestWeekShowsOutsideOnlyMassAsEmpty(t *testing.T) {
 	body := getWeek(t, h, "/?week=2026-11-02").Body.String()
 
 	checkBody(t, body,
-		`<p class="week-notice" role="status"><span>1 msza nie ma uzupełnionej intencji.</span> <a href="#d-2026-11-03">Pokaż</a></p>`,
+		`<dd class="week-tile-note"><a href="#d-2026-11-03">Pokaż w tygodniu</a></dd>`,
 		`<li class="intention">`,
 		`<span class="placeholder">do uzupełnienia</span>`,
 		`<a class="action" href="/?day=2026-11-03&amp;new=1&amp;time=18%3A00&amp;week=2026-11-02" aria-label="Uzupełnij intencję z godz. 18:00"><svg`,

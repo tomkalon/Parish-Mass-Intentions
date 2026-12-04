@@ -3,6 +3,7 @@ package web
 import (
 	"fmt"
 	"math"
+	"strconv"
 	"time"
 
 	"go-parafia/internal/intentions"
@@ -224,6 +225,42 @@ func forEachIntention(days []dayView, fn func(intention *intentionView)) {
 			}
 		}
 	}
+}
+
+type weekTotals struct {
+	Masses     int
+	Days       int
+	Intentions int
+	Outside    int
+	Free       int
+}
+
+func (v weekView) Totals() weekTotals {
+	var t weekTotals
+	for _, day := range v.Days {
+		stats := day.Stats()
+		t.Masses += stats.Masses
+		t.Intentions += stats.Intentions + stats.Outside
+		t.Outside += stats.Outside
+		t.Free += stats.Free
+		if stats.Masses > 0 {
+			t.Days++
+		}
+	}
+
+	return t
+}
+
+func (t weekTotals) DaysLabel() string {
+	return "w " + countOf(t.Days, "dniu", "dniach", "dniach")
+}
+
+func (t weekTotals) OutsideLabel() string {
+	if t.Outside == 0 {
+		return "wszystkie w parafii"
+	}
+
+	return "w tym " + strconv.Itoa(t.Outside) + " poza parafią"
 }
 
 type emptyMassesNotice struct {

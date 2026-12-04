@@ -357,9 +357,9 @@ html:not(.rail-open) .rail-text {
 	display: inline-flex;
 	align-items: center;
 	min-height: 44px;
-	padding: 0 16px;
-	border: 1px solid var(--line-strong);
-	border-radius: var(--radius);
+	padding: 0 18px;
+	border: 1px solid var(--line);
+	border-radius: var(--radius-pill);
 	background: var(--surface);
 	color: var(--ink);
 	font: 600 16px/1 var(--font-ui);
@@ -1076,9 +1076,9 @@ body:has(.toolbar-return) .intention {
 	align-items: center;
 	min-height: 36px;
 	margin-left: auto;
-	padding: 0 12px;
-	border: 1px solid var(--line-strong);
-	border-radius: var(--radius);
+	padding: 0 14px;
+	border: 1px solid var(--line);
+	border-radius: var(--radius-pill);
 	color: var(--accent);
 	font-size: 15px;
 	font-weight: 600;
@@ -2782,7 +2782,12 @@ a.badge-funeral:hover {
 	font-size: 14px;
 }
 
-/* Start page */
+/* Start page (also the error and update pages) */
+
+body:has(> .start) {
+	background: var(--navy);
+	color: #fff;
+}
 
 .start {
 	display: flex;
@@ -2790,7 +2795,7 @@ a.badge-funeral:hover {
 	align-items: center;
 	justify-content: center;
 	min-height: 100vh;
-	padding: 48px var(--gutter);
+	padding: 40px var(--gutter) 28px;
 	text-align: center;
 }
 
@@ -2803,42 +2808,51 @@ a.badge-funeral:hover {
 
 .start-credit {
 	margin: 40px 0 0;
-	color: var(--muted);
-	font-size: 14px;
+	color: var(--sky-muted);
+	font-size: 13px;
 }
 
 .start-logo {
 	display: block;
-	margin: 0 0 28px;
+	width: 96px;
+	height: 96px;
+	margin: 0 0 24px;
 }
 
 .start h1 {
 	margin: 0;
-	font-size: 46px;
-	letter-spacing: .02em;
-}
-
-.start h1::after {
-	content: "";
-	display: block;
-	width: 72px;
-	height: 2px;
-	margin: 28px auto 0;
-	background: var(--accent);
+	font-size: 56px;
+	font-weight: 800;
+	letter-spacing: -.03em;
+	line-height: 1.05;
 }
 
 .start-parish {
-	max-width: 640px;
-	margin: 28px 0 0;
-	color: var(--ink-2);
-	font: 400 23px/1.4 var(--font-serif);
+	max-width: 680px;
+	margin: 20px 0 0;
+	color: var(--sky-ink);
+	font: 600 21px/1.4 var(--font-ui);
 	text-wrap: balance;
 }
 
 .start-address {
-	margin: 10px 0 0;
-	color: var(--muted);
-	font-size: 17px;
+	margin: 6px 0 0;
+	color: var(--sky-muted);
+	font-size: 16px;
+}
+
+.start-update {
+	margin: 24px 0 0;
+}
+
+.start-update a {
+	display: inline-block;
+	padding: 8px 16px;
+	border-radius: var(--radius-pill);
+	background: rgba(140, 203, 255, .14);
+	color: var(--sky-ink);
+	font-size: 14px;
+	font-weight: 600;
 }
 
 .start-actions {
@@ -2846,13 +2860,38 @@ a.badge-funeral:hover {
 	flex-wrap: wrap;
 	justify-content: center;
 	gap: 12px;
-	margin-top: 44px;
+	margin-top: 36px;
 }
 
 .start-actions .button {
-	min-height: 52px;
-	padding: 0 24px;
-	font-size: 17px;
+	min-height: 56px;
+	padding: 0 28px;
+	border-color: rgba(220, 232, 248, .45);
+	border-radius: var(--radius-pill);
+	background: transparent;
+	color: #fff;
+	font-size: 18px;
+	font-weight: 700;
+}
+
+.start-actions .button:hover {
+	background: rgba(140, 203, 255, .12);
+}
+
+.start-actions .button-primary {
+	border-color: var(--sky);
+	background: var(--sky);
+	color: var(--navy);
+	font-weight: 800;
+}
+
+.start-actions .button-primary:hover {
+	border-color: #fff;
+	background: #fff;
+}
+
+.start :focus-visible {
+	outline-color: var(--sky);
 }
 
 .start-warning {
@@ -2885,6 +2924,7 @@ a.badge-funeral:hover {
 }
 
 .start .draftbar {
+	color: var(--ink);
 	width: 100%;
 	margin: 0 0 24px;
 }
@@ -5602,6 +5642,27 @@ a.scal-cell.is-selected:hover {
 
 .update-progress .start-content {
 	width: min(520px, 100%);
+	padding: 32px;
+	border-radius: 24px;
+	background: var(--surface);
+	color: var(--ink);
+	text-align: left;
+}
+
+.update-progress .start-logo {
+	width: 56px;
+	height: 56px;
+	margin-bottom: 14px;
+}
+
+.update-progress h1 {
+	font-size: 28px;
+}
+
+.update-progress .start-parish {
+	margin-top: 4px;
+	color: var(--muted);
+	font-size: 16px;
 }
 
 .update-steps {
@@ -5647,8 +5708,8 @@ a.scal-cell.is-selected:hover {
 }
 
 .update-steps li.is-done::before {
-	border-color: var(--free);
-	background: var(--free);
+	border-color: var(--accent);
+	background: var(--accent);
 }
 
 .update-bar {

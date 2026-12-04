@@ -45,6 +45,8 @@
 	--amber-line: #F5C27A;
 	--amber-ink: #7A4A00;
 	--amber-hover: #D97C00;
+	--gold: #FFC83D;
+	--gold-soft: #FFE7A3;
 	--warn-bg: #FFF4E5;
 	--warn-line: #F5D3A3;
 	--warn-ink: #5C3700;
@@ -668,14 +670,28 @@ h1 {
 /* Something still waits in this week: hours not loaded or feasts not downloaded. */
 .week-menu-button.is-alert,
 .week-menu[open] .week-menu-button.is-alert {
-	border-color: var(--amber);
+	border-color: var(--gold);
 	background: var(--amber);
+	box-shadow: 0 0 0 2px var(--gold);
+	animation: gold-ring 2.6s ease-in-out infinite alternate;
 	color: var(--navy);
 	font-weight: 800;
 }
 
+@keyframes gold-ring {
+	to {
+		border-color: var(--gold-soft);
+		box-shadow: 0 0 0 2px var(--gold-soft);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.week-menu-button.is-alert {
+		animation: none;
+	}
+}
+
 .week-menu-button.is-alert:hover {
-	border-color: var(--amber-hover);
 	background: var(--amber-hover);
 }
 

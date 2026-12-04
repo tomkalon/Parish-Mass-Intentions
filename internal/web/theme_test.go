@@ -12,11 +12,32 @@ import (
 	"go-parafia/internal/settings"
 )
 
+// desktopWriter remembers whether the handler set a status itself. The desktop window
+// (WebView2 in Wails) turns a response that writes nothing into 501 Not Implemented.
+type desktopWriter struct {
+	*httptest.ResponseRecorder
+	wrote bool
+}
+
+func (w *desktopWriter) WriteHeader(code int) {
+	w.wrote = true
+	w.ResponseRecorder.WriteHeader(code)
+}
+
+func (w *desktopWriter) Write(b []byte) (int, error) {
+	w.wrote = true
+	return w.ResponseRecorder.Write(b)
+}
+
 func getThemeCSS(t *testing.T, h *handler) string {
 	t.Helper()
 
-	rec := httptest.NewRecorder()
-	h.themeCSS(rec, httptest.NewRequest(http.MethodGet, "/theme.css", nil))
+	w := &desktopWriter{ResponseRecorder: httptest.NewRecorder()}
+	h.themeCSS(w, httptest.NewRequest(http.MethodGet, "/theme.css", nil))
+	if !w.wrote {
+		t.Fatal("theme.css wrote nothing; the desktop window would get 501")
+	}
+	rec := w.ResponseRecorder
 	if rec.Code != http.StatusOK || rec.Header().Get("Content-Type") != "text/css; charset=utf-8" {
 		t.Fatalf("theme.css: status %d, type %q", rec.Code, rec.Header().Get("Content-Type"))
 	}
@@ -30,8 +51,14 @@ func getThemeCSS(t *testing.T, h *handler) string {
 func TestBlueThemeNeedsNoExtraColours(t *testing.T) {
 	h := newTestHandler(t, time.Date(2026, 12, 4, 10, 0, 0, 0, intentions.TimeZone))
 
-	if css := getThemeCSS(t, h); css != "" {
-		t.Errorf("theme.css = %q, want empty", css)
+	checkBlue(t, getThemeCSS(t, h))
+}
+
+func checkBlue(t *testing.T, css string) {
+	t.Helper()
+
+	if strings.Contains(css, ":root") || !strings.Contains(css, "Niebieski") {
+		t.Errorf("theme.css = %q, want only the blue comment", css)
 	}
 }
 
@@ -66,9 +93,7 @@ func TestSaveThemeBackToBlue(t *testing.T) {
 	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/" {
 		t.Fatalf("status %d, Location %q", rec.Code, rec.Header().Get("Location"))
 	}
-	if css := getThemeCSS(t, h); css != "" {
-		t.Errorf("theme.css = %q, want empty", css)
-	}
+	checkBlue(t, getThemeCSS(t, h))
 }
 
 func TestSaveThemeRejectsUnknown(t *testing.T) {
@@ -78,9 +103,7 @@ func TestSaveThemeRejectsUnknown(t *testing.T) {
 	if rec.Code != http.StatusBadRequest {
 		t.Errorf("status = %d, want 400", rec.Code)
 	}
-	if css := getThemeCSS(t, h); css != "" {
-		t.Errorf("theme.css = %q, want empty", css)
-	}
+	checkBlue(t, getThemeCSS(t, h))
 }
 
 func TestWeekShowsThemeSwitch(t *testing.T) {

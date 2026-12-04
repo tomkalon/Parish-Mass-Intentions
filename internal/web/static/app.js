@@ -860,6 +860,7 @@ if (themeSwitch) {
 				old.remove();
 				link.id = "theme-css";
 			});
+			link.addEventListener("error", () => location.reload());
 			old.after(link);
 			themeSwitch.querySelectorAll(".theme-swatch").forEach((swatch) => {
 				swatch.setAttribute("aria-pressed", String(swatch === button));

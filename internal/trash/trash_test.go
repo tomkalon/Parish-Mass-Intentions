@@ -10,6 +10,7 @@ import (
 	"github.com/glebarez/sqlite"
 	"gorm.io/gorm"
 
+	"go-parafia/internal/funeral"
 	"go-parafia/internal/gregorian"
 	"go-parafia/internal/intentions"
 	"go-parafia/internal/masses"
@@ -24,7 +25,7 @@ func newTestDB(t *testing.T) *gorm.DB {
 	if err != nil {
 		t.Fatalf("opening test database: %v", err)
 	}
-	err = db.AutoMigrate(&intentions.Intention{}, &gregorian.Series{}, &Entry{})
+	err = db.AutoMigrate(&funeral.Order{}, &intentions.Intention{}, &gregorian.Series{}, &Entry{})
 	if err != nil {
 		t.Fatalf("migrating: %v", err)
 	}

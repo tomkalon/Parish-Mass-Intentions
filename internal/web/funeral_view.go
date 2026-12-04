@@ -14,11 +14,13 @@ import (
 	"unicode/utf8"
 
 	"github.com/go-chi/chi/v5"
+	"gorm.io/gorm"
 
 	"go-parafia/internal/funeral"
 	"go-parafia/internal/gregorian"
 	"go-parafia/internal/intentions"
 	"go-parafia/internal/settings"
+	"go-parafia/internal/trash"
 )
 
 const (
@@ -688,8 +690,22 @@ func (h *handler) reopenDeceased(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *handler) deleteDeceased(w http.ResponseWriter, r *http.Request) {
-	h.deceasedAction(w, r, func(id int) error { return funeral.Delete(h.db, id) }, false)
+	h.deceasedAction(w, r, func(id int) error {
+		return h.db.Transaction(func(tx *gorm.DB) error {
+			inTrash, err := trash.HasDeceased(tx, id)
+			if err != nil {
+				return err
+			}
+			if inTrash {
+				return errDeceasedInTrash
+			}
+
+			return funeral.Delete(tx, id)
+		})
+	}, false)
 }
+
+var errDeceasedInTrash = errors.New("deceased still has masses in the trash")
 
 func (h *handler) deceasedAction(w http.ResponseWriter, r *http.Request, action func(id int) error, keepOpen bool) {
 	id, ok := h.funeralID(w, r)
@@ -714,6 +730,9 @@ func (h *handler) deceasedAction(w http.ResponseWriter, r *http.Request, action 
 		return
 	case errors.Is(err, funeral.ErrNotEmpty):
 		http.Error(w, "nie można usunąć zmarłego, który ma zapisane Msze", http.StatusConflict)
+		return
+	case errors.Is(err, errDeceasedInTrash):
+		http.Error(w, "nie można usunąć zmarłego, którego Msze są jeszcze w koszu – przywróć je albo poczekaj, aż kosz je usunie", http.StatusConflict)
 		return
 	case err != nil:
 		log.Printf("error changing deceased %d: %v", id, err)

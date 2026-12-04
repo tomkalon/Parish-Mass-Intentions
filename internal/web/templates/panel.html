@@ -126,7 +126,7 @@
 				<label class="checkbox"><input type="checkbox" name="deceased"{{if .IsDeceased}} checked{{end}}{{if .SeriesID}} disabled{{end}}> Za zmarłych</label>
 				<label class="checkbox"><input type="checkbox" name="gregorian"{{if .IsGregorian}} checked{{end}}{{if .SeriesID}} disabled{{end}}> Msza gregoriańska</label>
 				<label class="checkbox checkbox-print"><input type="checkbox" name="hidden"{{if .IsHidden}} checked{{end}}> Ukryj na wydruku</label>
-				<label class="checkbox checkbox-funeral"><input type="checkbox" name="funeral" id="funeral-box"{{if .IsFuneral}} checked{{end}}{{if .FuneralLocked}} disabled{{end}}> Zamówiona po pogrzebie</label>
+				<label class="checkbox checkbox-funeral"><input type="checkbox" name="funeral" id="funeral-box"{{if .IsFuneral}} checked{{end}}{{if or .FuneralLocked .PoolLocked}} disabled{{end}}> Zamówiona po pogrzebie</label>
 			</div>
 			<fieldset class="field funeral-fields{{if .Errors.deceased}} is-invalid{{end}}" id="funeral-fields"{{if not .IsFuneral}} hidden{{end}}{{if .FuneralLocked}} disabled{{end}}>
 				<legend class="label">Za zmarłego</legend>
@@ -138,7 +138,7 @@
 						<li>{{.}}</li>
 						{{- end}}
 					</ul>
-					<p class="hint">Po zapisie te zamówienia znikną z puli, a ich ofiary złożą się na ofiarę za całą serię (wpisaną przy 1/30).</p>
+					<p class="hint">Po zapisie te zamówienia znikną z puli, a ich ofiary złożą się na ofiarę za całą serię (wpisaną przy 1/30). Jeśli usuniesz całą serię, wrócą do puli.</p>
 				</div>
 				{{- end}}
 				{{- range .ComposeOrders}}
@@ -149,11 +149,13 @@
 				{{- end}}
 				{{- if .FuneralLocked}}
 				<p class="hint">Zmarły i „Od kogo” pochodzą z pierwszej Mszy serii (1/30).</p>
+				{{- else if .PoolLocked}}
+				<p class="hint">Ta Msza powstała z zamówienia z puli, więc zmarłego nie zmienisz. Gdy ją usuniesz, zamówienie wróci do puli bez terminu.</p>
 				{{- end}}
 				<div class="series-options deceased-options">
 					{{- range .DeceasedOptions}}
 					<div class="series-option">
-						<input type="radio" id="deceased-{{.ID}}" name="deceased_id" value="{{.ID}}"{{if .Checked}} checked{{end}} data-name="{{.Name}}">
+						<input type="radio" id="deceased-{{.ID}}" name="deceased_id" value="{{.ID}}"{{if .Checked}} checked{{end}}{{if $.PoolLocked}} disabled{{end}} data-name="{{.Name}}">
 						<label for="deceased-{{.ID}}">
 							<span class="series-radio" aria-hidden="true"></span>
 							<span class="series-name">+ {{.Name}}</span>
@@ -162,7 +164,7 @@
 					</div>
 					{{- end}}
 					<div class="series-option">
-						<input type="radio" id="deceased-new" name="deceased_id" value="new"{{if .NewDeceased}} checked{{end}}>
+						<input type="radio" id="deceased-new" name="deceased_id" value="new"{{if .NewDeceased}} checked{{end}}{{if $.PoolLocked}} disabled{{end}}>
 						<label for="deceased-new">
 							<span class="series-radio" aria-hidden="true"></span>
 							<span class="series-name">Nowy zmarły</span>

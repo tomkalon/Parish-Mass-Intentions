@@ -253,7 +253,7 @@ func summarize(db *gorm.DB, people []Deceased, now time.Time) ([]Summary, error)
 	var pools []poolTotals
 	err = db.Model(&Order{}).
 		Select("deceased_id, SUM(CASE WHEN handed_to = '' THEN 1 ELSE 0 END) AS pool, SUM(CASE WHEN handed_to = '' THEN amount ELSE 0 END) AS pool_amount, SUM(CASE WHEN handed_to <> '' THEN 1 ELSE 0 END) AS handed, SUM(CASE WHEN handed_to <> '' THEN amount ELSE 0 END) AS handed_amount").
-		Where("deceased_id IN ?", ids).
+		Where("deceased_id IN ? AND "+unplanned, ids).
 		Group("deceased_id").
 		Scan(&pools).Error
 	if err != nil {

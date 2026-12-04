@@ -12,6 +12,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"go-parafia/internal/funeral"
 	"go-parafia/internal/intentions"
 	"go-parafia/internal/trash"
 )
@@ -69,6 +70,18 @@ func seriesBatchDates(b trash.Batch) string {
 }
 
 func batchSummary(b trash.Batch) string {
+	text := batchText(b)
+	switch {
+	case b.Orders == 1:
+		text += " Zamówienie wróciło do puli bez terminu."
+	case b.Orders > 1:
+		text += " " + countOf(b.Orders, "zamówienie", "zamówienia", "zamówień") + " " + pluralForm(b.Orders, "wróciło", "wróciły", "wróciło") + " do puli bez terminu."
+	}
+
+	return text
+}
+
+func batchText(b trash.Batch) string {
 	if name, ok := seriesBatch(b); ok {
 		if b.StoppedSeries > 0 {
 			return "Przerwano serię „" + name + "” i usunięto " + countOf(len(b.Intentions), "zaplanowaną Mszę", "zaplanowane Msze", "zaplanowanych Mszy") + "."
@@ -234,6 +247,10 @@ func (h *handler) restoreTrash(w http.ResponseWriter, r *http.Request) {
 	restored, err := trash.Restore(h.db, batch)
 	if errors.Is(err, trash.ErrBatchNotFound) {
 		http.Error(w, "tej pozycji nie ma już w koszu", http.StatusNotFound)
+		return
+	}
+	if errors.Is(err, funeral.ErrOrderTaken) {
+		http.Error(w, "nie można przywrócić: zamówienie z puli, które wróciło po usunięciu tej Mszy, jest już zaplanowane, przekazane albo usunięte – zostaw je tak albo cofnij tamtą zmianę", http.StatusConflict)
 		return
 	}
 	if err != nil {

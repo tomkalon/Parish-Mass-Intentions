@@ -283,6 +283,9 @@
 			{{- with .Paid}}
 			<p class="hint">{{.}}</p>
 			{{- end}}
+			{{- with $.Delete.Pool}}
+			<p class="hint dialog-pool">{{.}}</p>
+			{{- end}}
 			<p class="hint">Wszystkie Msze serii trafią do kosza – przez {{$.TrashDays}} dni przywrócisz je razem z serią jednym kliknięciem.</p>
 			<form class="dialog-actions" method="post" action="{{.Action}}">
 				<input type="hidden" name="week" value="{{$.Week}}">
@@ -317,6 +320,9 @@
 			{{- else}}
 			{{- with .Effect}}
 			<p class="hint dialog-effect">{{.}}</p>
+			{{- end}}
+			{{- with .Pool}}
+			<p class="hint dialog-pool">{{.}}</p>
 			{{- end}}
 			<p class="hint">Intencja trafi do kosza – przez {{$.TrashDays}} dni można ją przywrócić.</p>
 			<form class="dialog-actions" method="post" action="{{.Action}}">

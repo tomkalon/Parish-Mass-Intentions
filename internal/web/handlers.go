@@ -262,6 +262,7 @@ func (h *handler) week(w http.ResponseWriter, r *http.Request) {
 		d := newDeleteView(start, intention)
 		all := query.Get("all") == "1"
 		valid := !all
+		seriesMasses := 0
 		if intention.SeriesID > 0 {
 			summary, err := gregorian.Load(h.db, intention.SeriesID, h.now())
 			switch {
@@ -271,8 +272,18 @@ func (h *handler) week(w http.ResponseWriter, r *http.Request) {
 				serverError(w)
 				return
 			default:
+				seriesMasses = summary.Count()
 				valid = d.addSeries(summary, intention.ID, h.now(), all)
 			}
+		}
+		if intention.DeceasedID > 0 && (intention.SeriesID == 0 || all || seriesMasses <= 1) {
+			orders, err := funeral.PlannedOrders(h.db, intention)
+			if err != nil {
+				log.Printf("error loading pool orders of intention %d: %v", intention.ID, err)
+				serverError(w)
+				return
+			}
+			d.addPool(orders)
 		}
 		if !valid {
 			http.Error(w, "całą serię można usunąć tylko z pierwszej Mszy serii (1/30)", http.StatusBadRequest)
@@ -303,6 +314,15 @@ func (h *handler) week(w http.ResponseWriter, r *http.Request) {
 		f.DeceasedID = intention.DeceasedID
 		f.OrderedBy = intention.OrderedBy
 		f.placeholder = intention.IsPlaceholder
+		if intention.DeceasedID > 0 {
+			orders, err := funeral.PlannedOrders(h.db, intention)
+			if err != nil {
+				log.Printf("error checking pool orders of intention %d: %v", intention.ID, err)
+				serverError(w)
+				return
+			}
+			f.PoolLocked = len(orders) > 0
+		}
 		if intention.IsPlaceholder {
 			f.AcceptedOn = h.today()
 		}
@@ -1399,6 +1419,20 @@ func (h *handler) save(w http.ResponseWriter, r *http.Request, intention intenti
 		acceptedOn = today
 	}
 
+	poolLocked := false
+	if intention.ID > 0 && intention.DeceasedID > 0 {
+		orders, err := funeral.PlannedOrders(h.db, intention)
+		if err != nil {
+			log.Printf("error checking pool orders of intention %d: %v", intention.ID, err)
+			serverError(w)
+			return
+		}
+		if len(orders) > 0 {
+			poolLocked = true
+			funeralOn, deceasedChoice = true, strconv.Itoa(intention.DeceasedID)
+		}
+	}
+
 	deceasedID := 0
 	funeralErrs := make(map[string]string)
 	if funeralOn {
@@ -1526,6 +1560,7 @@ func (h *handler) save(w http.ResponseWriter, r *http.Request, intention intenti
 		form.placeholder = intention.IsPlaceholder
 		form.SeriesID = seriesID
 		form.IsFuneral = funeralOn
+		form.PoolLocked = poolLocked
 		form.DeceasedID = deceasedID
 		form.NewDeceased = deceasedChoice == "new"
 		form.DeceasedName, form.DeceasedDied, form.DeceasedNote = newDeceased.Name, newDeceased.DiedOn, newDeceased.Note
@@ -1592,22 +1627,17 @@ func (h *handler) save(w http.ResponseWriter, r *http.Request, intention intenti
 				return err
 			}
 		}
-		if orderID > 0 {
-			_, err := funeral.TakeOrders(tx, deceasedID, []int{orderID})
-			if err != nil {
-				return err
-			}
-		}
-		if len(composeIDs) > 0 {
-			_, err := funeral.TakeOrders(tx, deceasedID, composeIDs)
-			if err != nil {
-				return err
-			}
-		}
-
 		intention.Apply(input)
 		intention.DeceasedID = deceasedID
 		err := intentions.Save(tx, &intention)
+		if err != nil {
+			return err
+		}
+		taken := composeIDs
+		if orderID > 0 {
+			taken = []int{orderID}
+		}
+		err = funeral.TakeOrders(tx, deceasedID, taken, intention)
 		if err != nil {
 			return err
 		}

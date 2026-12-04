@@ -12,16 +12,20 @@ import (
 
 var ErrOrderTaken = errors.New("order is no longer in the pool")
 
+const unplanned = "intention_id = 0 AND series_id = 0"
+
 type Order struct {
-	ID         int               `json:"id"`
-	DeceasedID int               `json:"deceased_id" gorm:"index;not null"`
-	OrderedBy  string            `json:"ordered_by" gorm:"not null;default:''"`
-	Amount     intentions.Grosze `json:"amount" gorm:"not null;default:0"`
-	AcceptedOn string            `json:"accepted_on" gorm:"not null;default:''"`
-	HandedTo   string            `json:"handed_to" gorm:"not null;default:''"`
-	HandedOn   string            `json:"handed_on" gorm:"not null;default:''"`
-	CreatedAt  time.Time         `json:"created_at"`
-	DeletedAt  gorm.DeletedAt    `json:"-" gorm:"index"`
+	ID          int               `json:"id"`
+	DeceasedID  int               `json:"deceased_id" gorm:"index;not null"`
+	OrderedBy   string            `json:"ordered_by" gorm:"not null;default:''"`
+	Amount      intentions.Grosze `json:"amount" gorm:"not null;default:0"`
+	AcceptedOn  string            `json:"accepted_on" gorm:"not null;default:''"`
+	HandedTo    string            `json:"handed_to" gorm:"not null;default:''"`
+	HandedOn    string            `json:"handed_on" gorm:"not null;default:''"`
+	IntentionID int               `json:"intention_id" gorm:"index;not null;default:0"`
+	SeriesID    int               `json:"series_id" gorm:"index;not null;default:0"`
+	CreatedAt   time.Time         `json:"created_at"`
+	DeletedAt   gorm.DeletedAt    `json:"-" gorm:"index"`
 }
 
 func (Order) TableName() string {
@@ -29,7 +33,11 @@ func (Order) TableName() string {
 }
 
 func (o Order) InPool() bool {
-	return o.HandedTo == ""
+	return o.HandedTo == "" && !o.Planned()
+}
+
+func (o Order) Planned() bool {
+	return o.IntentionID > 0 || o.SeriesID > 0
 }
 
 func AddOrders(db *gorm.DB, deceasedID int, orders []Order, now time.Time) error {
@@ -46,6 +54,7 @@ func AddOrders(db *gorm.DB, deceasedID int, orders []Order, now time.Time) error
 			orders[i].ID = 0
 			orders[i].DeceasedID = deceasedID
 			orders[i].HandedTo, orders[i].HandedOn = "", ""
+			orders[i].IntentionID, orders[i].SeriesID = 0, 0
 			orders[i].CreatedAt = now.In(intentions.TimeZone)
 		}
 
@@ -55,7 +64,7 @@ func AddOrders(db *gorm.DB, deceasedID int, orders []Order, now time.Time) error
 
 func Orders(db *gorm.DB, deceasedID int) ([]Order, error) {
 	var list []Order
-	err := db.Where("deceased_id = ?", deceasedID).Order("id").Find(&list).Error
+	err := db.Where("deceased_id = ? AND "+unplanned, deceasedID).Order("id").Find(&list).Error
 
 	return list, err
 }
@@ -76,7 +85,7 @@ func FindOrder(db *gorm.DB, deceasedID, id int) (Order, error) {
 func HandOver(db *gorm.DB, deceasedID int, ids []int, to, on string) error {
 	return db.Transaction(func(tx *gorm.DB) error {
 		result := tx.Model(&Order{}).
-			Where("deceased_id = ? AND id IN ? AND handed_to = ''", deceasedID, ids).
+			Where("deceased_id = ? AND id IN ? AND handed_to = '' AND "+unplanned, deceasedID, ids).
 			Updates(map[string]any{"handed_to": to, "handed_on": on})
 		if result.Error != nil {
 			return result.Error
@@ -131,7 +140,7 @@ func FindDeletedOrder(db *gorm.DB, deceasedID, id int) (Order, error) {
 }
 
 func DeleteOrder(db *gorm.DB, deceasedID, id int) error {
-	result := db.Where("id = ? AND deceased_id = ?", id, deceasedID).Delete(&Order{})
+	result := db.Where("id = ? AND deceased_id = ? AND "+unplanned, id, deceasedID).Delete(&Order{})
 	if result.Error != nil {
 		return result.Error
 	}
@@ -142,27 +151,100 @@ func DeleteOrder(db *gorm.DB, deceasedID, id int) error {
 	return nil
 }
 
-func TakeOrders(tx *gorm.DB, deceasedID int, ids []int) ([]Order, error) {
+func TakeOrders(tx *gorm.DB, deceasedID int, ids []int, planned intentions.Intention) error {
 	ids = uniqueIDs(ids)
 	if len(ids) == 0 {
+		return nil
+	}
+
+	link := map[string]any{"intention_id": planned.ID, "series_id": 0}
+	if planned.SeriesID > 0 {
+		link = map[string]any{"intention_id": 0, "series_id": planned.SeriesID}
+	}
+	result := tx.Model(&Order{}).
+		Where("deceased_id = ? AND id IN ? AND handed_to = '' AND "+unplanned, deceasedID, ids).
+		Updates(link)
+	if result.Error != nil {
+		return result.Error
+	}
+	if int(result.RowsAffected) != len(ids) {
+		return ErrOrderTaken
+	}
+
+	return nil
+}
+
+func PlannedOrders(db *gorm.DB, intention intentions.Intention) ([]Order, error) {
+	if intention.ID == 0 && intention.SeriesID == 0 {
 		return nil, nil
 	}
 
 	var list []Order
-	err := tx.Where("deceased_id = ? AND id IN ? AND handed_to = ''", deceasedID, ids).Order("id").Find(&list).Error
+	err := db.Where("(intention_id > 0 AND intention_id = ?) OR (series_id > 0 AND series_id = ?)", intention.ID, intention.SeriesID).
+		Order("id").Find(&list).Error
+
+	return list, err
+}
+
+func Release(tx *gorm.DB, deleted []intentions.Intention) (map[int][]int, error) {
+	if len(deleted) == 0 {
+		return nil, nil
+	}
+
+	ids := make([]int, 0, len(deleted))
+	firstOf := make(map[int]intentions.Intention)
+	for _, intention := range deleted {
+		ids = append(ids, intention.ID)
+		if intention.SeriesID == 0 {
+			continue
+		}
+		if first, ok := firstOf[intention.SeriesID]; !ok || intention.MassAt.Before(first.MassAt) {
+			firstOf[intention.SeriesID] = intention
+		}
+	}
+
+	var emptied []int
+	for seriesID := range firstOf {
+		var left int64
+		err := tx.Model(&intentions.Intention{}).Where("series_id = ? AND id NOT IN ?", seriesID, ids).Count(&left).Error
+		if err != nil {
+			return nil, err
+		}
+		if left == 0 {
+			emptied = append(emptied, seriesID)
+		}
+	}
+
+	query := tx.Where("intention_id IN ?", ids)
+	if len(emptied) > 0 {
+		query = tx.Where("intention_id IN ? OR series_id IN ?", ids, emptied)
+	}
+	var orders []Order
+	err := query.Order("id").Find(&orders).Error
 	if err != nil {
 		return nil, err
 	}
-	if len(list) != len(ids) {
-		return nil, ErrOrderTaken
+	if len(orders) == 0 {
+		return nil, nil
 	}
 
-	err = tx.Delete(&Order{}, ids).Error
+	released := make(map[int][]int)
+	freed := make([]int, 0, len(orders))
+	for _, o := range orders {
+		owner := o.IntentionID
+		if o.SeriesID > 0 {
+			owner = firstOf[o.SeriesID].ID
+		}
+		released[owner] = append(released[owner], o.ID)
+		freed = append(freed, o.ID)
+	}
+
+	err = tx.Model(&Order{}).Where("id IN ?", freed).Updates(map[string]any{"intention_id": 0, "series_id": 0}).Error
 	if err != nil {
 		return nil, err
 	}
 
-	return list, nil
+	return released, nil
 }
 
 func uniqueIDs(ids []int) []int {

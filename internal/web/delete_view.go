@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"go-parafia/internal/funeral"
 	"go-parafia/internal/gregorian"
 	"go-parafia/internal/intentions"
 )
@@ -25,6 +26,7 @@ type deleteView struct {
 	AllURL    string
 	AllLabel  string
 	All       *deleteAll
+	Pool      string
 
 	week string
 }
@@ -152,4 +154,28 @@ func newDeleteAll(s gregorian.Summary, backURL string) *deleteAll {
 	}
 
 	return all
+}
+
+func (d *deleteView) addPool(orders []funeral.Order) {
+	switch len(orders) {
+	case 0:
+		return
+	case 1:
+		o := orders[0]
+		text := "Zamówienie „" + o.OrderedBy + "”"
+		if o.Amount > 0 {
+			text += " (" + o.Amount.String() + ")"
+		}
+		d.Pool = text + " wróci do puli bez terminu – zaplanujesz je ponownie w oknie „Po pogrzebie”."
+	default:
+		var total intentions.Grosze
+		for _, o := range orders {
+			total += o.Amount
+		}
+		text := countOf(len(orders), "zamówienie", "zamówienia", "zamówień") + " z puli"
+		if total > 0 {
+			text += " (razem " + total.String() + ")"
+		}
+		d.Pool = strings.ToUpper(text[:1]) + text[1:] + " " + pluralForm(len(orders), "wróci", "wrócą", "wróci") + " do puli bez terminu – każde osobno, z kwotą i „od kogo”."
+	}
 }

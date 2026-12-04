@@ -8,6 +8,7 @@ import (
 
 	"gorm.io/gorm"
 
+	"go-parafia/internal/funeral"
 	"go-parafia/internal/gregorian"
 	"go-parafia/internal/intentions"
 	"go-parafia/internal/masses"
@@ -25,6 +26,7 @@ type Entry struct {
 	ScheduleID int                  `gorm:"not null;default:0"`
 	Intention  intentions.Intention `gorm:"serializer:json;not null"`
 	Series     *gregorian.Series    `gorm:"serializer:json"`
+	Orders     []int                `gorm:"serializer:json"`
 
 	StoppedSeries int `gorm:"not null;default:0"`
 }
@@ -40,6 +42,7 @@ type Batch struct {
 	Intentions    []intentions.Intention
 	Empty         int
 	StoppedSeries int
+	Orders        int
 }
 
 func Move(tx *gorm.DB, list []intentions.Intention, week time.Time, now time.Time) (int64, error) {
@@ -69,10 +72,15 @@ func Move(tx *gorm.DB, list []intentions.Intention, week time.Time, now time.Tim
 		}
 	}
 
+	released, err := funeral.Release(tx, list)
+	if err != nil {
+		return 0, err
+	}
+
 	series := make(map[int]*gregorian.Series)
 	entries := make([]Entry, 0, len(list))
 	for _, intention := range list {
-		entry := Entry{Batch: batch, TrashedAt: now, Week: weekKey, ScheduleID: scheduleID, Intention: intention}
+		entry := Entry{Batch: batch, TrashedAt: now, Week: weekKey, ScheduleID: scheduleID, Intention: intention, Orders: released[intention.ID]}
 		if id := intention.SeriesID; id > 0 {
 			snapshot, ok := series[id]
 			if !ok {
@@ -144,6 +152,7 @@ func List(db *gorm.DB, now time.Time) ([]Batch, error) {
 func newBatch(entries []Entry) Batch {
 	b := Batch{ID: entries[0].Batch, TrashedAt: entries[0].TrashedAt, Week: entries[0].Week, StoppedSeries: entries[0].StoppedSeries}
 	for _, entry := range entries {
+		b.Orders += len(entry.Orders)
 		if entry.Intention.IsPlaceholder {
 			b.Empty++
 			continue
@@ -229,6 +238,10 @@ func Restore(db *gorm.DB, batch int64) ([]intentions.Intention, error) {
 			if err != nil {
 				return err
 			}
+			err = funeral.TakeOrders(tx, intention.DeceasedID, entry.Orders, intention)
+			if err != nil {
+				return err
+			}
 			restored = append(restored, intention)
 		}
 
@@ -297,6 +310,13 @@ func restoreSeries(tx *gorm.DB, entries []Entry) (map[int]bool, error) {
 	}
 
 	return existed, nil
+}
+
+func HasDeceased(db *gorm.DB, deceasedID int) (bool, error) {
+	var count int64
+	err := db.Model(&Entry{}).Where("json_extract(intention, '$.deceased_id') = ?", deceasedID).Count(&count).Error
+
+	return count > 0, err
 }
 
 func massTaken(tx *gorm.DB, at time.Time) (bool, error) {

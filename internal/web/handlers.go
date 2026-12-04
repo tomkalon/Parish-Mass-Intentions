@@ -132,6 +132,7 @@ func RegisterRoutes(router chi.Router, db *gorm.DB, opts Options) {
 		r.Post("/funerals/{id}/delete", h.deleteDeceased)
 		r.Post("/funerals/{id}/orders", h.addOrders)
 		r.Post("/funerals/{id}/orders/handover", h.handOverOrders)
+		r.Post("/funerals/{id}/orders/{order}", h.saveOrder)
 		r.Post("/funerals/{id}/orders/{order}/return", h.returnOrder)
 		r.Post("/funerals/{id}/orders/{order}/delete", h.deleteOrder)
 		r.Post("/funerals/{id}/orders/{order}/restore", h.restoreOrder)

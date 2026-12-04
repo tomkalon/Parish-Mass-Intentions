@@ -107,7 +107,7 @@ func TestHandOverAndReturnOrders(t *testing.T) {
 		`<form class="series-undo" method="post" action="/funerals/`+id+`/orders/return" role="status">`,
 		`<span>Przekazano poza parafię: 1 zamówienie (o. Paweł, Kraków).</span>`,
 		`1 bez terminu · 1 przekazana poza parafię`,
-		`<tr><th scope="row">od sąsiadów</th><td class="num">50`+nbsp+`zł</td><td>o. Paweł, Kraków</td><td>3.12.2026</td>`,
+		`<tr><td class="num list-nr">1.</td><th scope="row">od sąsiadów</th><td class="num">50`+nbsp+`zł</td><td>o. Paweł, Kraków</td><td>3.12.2026</td>`,
 	)
 	if rec := post("/funerals/{id}/orders/handover", "/funerals/"+id+"/orders/handover", h.handOverOrders, url.Values{"order": {second}, "to": {"ktoś"}, "on": {"2026-12-03"}}); rec.Code != http.StatusConflict {
 		t.Errorf("handing over twice: %d, want %d", rec.Code, http.StatusConflict)
@@ -151,7 +151,10 @@ func TestHandOverAndReturnOrders(t *testing.T) {
 	}
 
 	window := getWeek(t, h, "/?week=2026-12-07&funeral=open&deceased="+id).Body.String()
-	checkBody(t, window, `<button class="link-action is-danger" type="submit" formaction="/funerals/`+id+`/orders/`+first+`/delete" formmethod="post"`)
+	checkBody(t, window, `<a class="link-action is-danger" href="/?week=2026-12-07&amp;funeral=open&amp;deceased=`+id+`&amp;delorder=`+first+`#z-`+id+`" aria-label="Usuń z puli: od rodziny Bielów">Usuń…</a>`)
+	if strings.Contains(window, `formaction="/funerals/`+id+`/orders/`+first+`/delete"`) {
+		t.Error("the pool still deletes an order with one click")
+	}
 }
 
 func TestPlanOrderFromPool(t *testing.T) {

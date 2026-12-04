@@ -823,18 +823,21 @@
 							{{- with .ReopenAction}}
 							<form method="post" action="{{.}}"><input type="hidden" name="week" value="{{$.Week}}"><button class="button-small" type="submit">Otwórz ponownie</button></form>
 							{{- end}}
-							{{- with .DeleteAction}}
-							<form method="post" action="{{.}}"><input type="hidden" name="week" value="{{$.Week}}"><button class="button-small is-danger" type="submit">Usuń</button></form>
+							{{- with .DeleteURL}}
+							<a class="button-small is-danger" href="{{.}}">Usuń…</a>
 							{{- end}}
 						</span>
 					</div>
+					{{- with .DeleteConfirm}}
+					{{template "confirm-box" .}}
+					{{- end}}
 					{{- if .IsOpen}}
 					{{- if .Masses}}
 					<table class="payments-table funeral-masses">
-						<thead><tr><th scope="col">Termin</th><th scope="col">Od kogo</th><th scope="col" class="num">Ofiara</th><th scope="col" class="num"><span class="visually-hidden">Akcje</span></th></tr></thead>
+						<thead><tr><th scope="col" class="num list-nr">Nr</th><th scope="col">Termin</th><th scope="col">Od kogo</th><th scope="col" class="num">Ofiara</th><th scope="col" class="num"><span class="visually-hidden">Akcje</span></th></tr></thead>
 						<tbody>
 							{{- range .Masses}}
-							<tr{{if .Done}} class="is-done"{{end}}><th scope="row">{{.When}}{{if .Outside}} <span class="badge badge-outside">poza parafią</span>{{end}}</th><td>{{.OrderedBy}}</td><td class="num">{{with .Amount}}{{.}}{{else}}—{{end}}</td><td class="num"><a class="link-action" href="{{.URL}}">{{if .Series}}Pokaż serię{{else}}Edytuj{{end}}</a></td></tr>
+							<tr{{if .Done}} class="is-done"{{end}}><td class="num list-nr">{{.Number}}.</td><th scope="row">{{.When}}{{if .Outside}} <span class="badge badge-outside">poza parafią</span>{{end}}</th><td>{{.OrderedBy}}</td><td class="num">{{with .Amount}}{{.}}{{else}}—{{end}}</td><td class="num"><a class="link-action" href="{{.URL}}">{{if .Series}}Pokaż serię{{else}}Edytuj{{end}}</a></td></tr>
 							{{- end}}
 						</tbody>
 					</table>
@@ -859,12 +862,13 @@
 								{{- end}}
 							</div>
 							<table class="orders-table">
-								<thead><tr><th scope="col">Od kogo</th><th scope="col">Ofiara (zł)</th></tr></thead>
+								<thead><tr><th scope="col" class="orders-nr">Nr</th><th scope="col">Od kogo</th><th scope="col">Ofiara (zł)</th></tr></thead>
 								<tbody data-orders-rows>
 									{{- range $i, $r := .Rows}}
 									<tr>
-										<td><input class="input{{if .Error}} is-invalid{{end}}" type="text" name="ordered_by" value="{{.OrderedBy}}" maxlength="200" placeholder="np. od rodziny Bielów" aria-label="Od kogo, wiersz {{$i}}"{{if eq $i 0}} autofocus{{end}}>{{with .Error}}<p class="field-error">{{.}}</p>{{end}}</td>
-										<td><input class="input" type="text" name="amount" value="{{.Amount}}" inputmode="decimal" list="quick-amounts" aria-label="Ofiara, wiersz {{$i}}"></td>
+										<td class="orders-nr">{{.Number}}.</td>
+										<td><input class="input{{if .Error}} is-invalid{{end}}" type="text" name="ordered_by" value="{{.OrderedBy}}" maxlength="200" placeholder="np. od rodziny Bielów" aria-label="Od kogo, wiersz {{.Number}}"{{if eq $i 0}} autofocus{{end}}>{{with .Error}}<p class="field-error">{{.}}</p>{{end}}</td>
+										<td><input class="input" type="text" name="amount" value="{{.Amount}}" inputmode="decimal" list="quick-amounts" aria-label="Ofiara, wiersz {{.Number}}"></td>
 									</tr>
 									{{- end}}
 								</tbody>
@@ -872,7 +876,8 @@
 							{{- with .Errors.rows}}
 							<p class="field-error">{{.}}</p>
 							{{- end}}
-							<p class="hint">Enter przechodzi do następnego wiersza, a w ostatnim dodaje nowy. Puste wiersze są pomijane.</p>
+							<p class="orders-count" data-orders-count aria-live="polite">{{.Filled}}</p>
+							<p class="hint">Enter przechodzi do następnego wiersza, a w ostatnim dodaje nowy. Puste wiersze są pomijane. Numery i licznik pomagają sprawdzić, czy wpisano tyle zamówień, ile jest na kartce.</p>
 							<div class="dialog-actions">
 								<button class="button button-primary" type="submit">Zapisz zamówienia</button>
 								<button class="button" type="button" data-orders-add>+ Wiersz</button>
@@ -880,16 +885,22 @@
 							</div>
 						</form>
 						{{- end}}
+						{{- with .OrderDelete}}
+						{{template "confirm-box" .}}
+						{{- end}}
+						{{- with .OrderEdit}}{{if not .Handed}}
+						{{template "order-edit" .}}
+						{{- end}}{{end}}
 						{{- if .Pool}}
 						<form class="pool-form" method="get" action="/" data-pool>
 							<input type="hidden" name="week" value="{{$.Week}}">
 							<input type="hidden" name="funeral" value="{{.Tab}}">
 							<input type="hidden" name="deceased" value="{{.ID}}">
 							<table class="payments-table pool-table">
-								<thead><tr><th scope="col"><span class="visually-hidden">Zaznacz</span></th><th scope="col">Od kogo</th><th scope="col" class="num">Ofiara</th><th scope="col">Przyjęto</th><th scope="col" class="num"><span class="visually-hidden">Akcje</span></th></tr></thead>
+								<thead><tr><th scope="col"><span class="visually-hidden">Zaznacz</span></th><th scope="col" class="num list-nr">Nr</th><th scope="col">Od kogo</th><th scope="col" class="num">Ofiara</th><th scope="col">Przyjęto</th><th scope="col" class="num"><span class="visually-hidden">Akcje</span></th></tr></thead>
 								<tbody>
 									{{- range .Pool}}
-									<tr><td class="pool-check"><input type="checkbox" name="order" value="{{.ID}}" data-amount="{{.AmountValue}}"{{if .Checked}} checked{{end}} aria-label="Zaznacz: {{.OrderedBy}}"></td><th scope="row">{{.OrderedBy}}</th><td class="num">{{.Amount}}</td><td>{{.Accepted}}</td><td class="num"><a class="link-action" href="{{.PlanURL}}">Zaplanuj</a> <button class="link-action is-danger" type="submit" formaction="{{.DeleteURL}}" formmethod="post" aria-label="Usuń z puli: {{.OrderedBy}}">Usuń</button></td></tr>
+									<tr><td class="pool-check"><input type="checkbox" name="order" value="{{.ID}}" data-amount="{{.AmountValue}}"{{if .Checked}} checked{{end}} aria-label="Zaznacz: {{.OrderedBy}}"></td><td class="num list-nr">{{.Number}}.</td><th scope="row">{{.OrderedBy}}</th><td class="num">{{.Amount}}</td><td>{{.Accepted}}</td><td class="num"><a class="link-action" href="{{.PlanURL}}">Zaplanuj</a> <a class="link-action" href="{{.EditURL}}" aria-label="Edytuj zamówienie: {{.OrderedBy}}">Edytuj</a> <a class="link-action is-danger" href="{{.DeleteURL}}" aria-label="Usuń z puli: {{.OrderedBy}}">Usuń…</a></td></tr>
 									{{- end}}
 								</tbody>
 							</table>
@@ -928,13 +939,16 @@
 						{{- if .Handed}}
 						<h3 class="funeral-pool-title">Przekazane poza parafię</h3>
 						<table class="payments-table pool-table">
-							<thead><tr><th scope="col">Od kogo</th><th scope="col" class="num">Ofiara</th><th scope="col">Komu</th><th scope="col">Dnia</th><th scope="col" class="num"><span class="visually-hidden">Akcje</span></th></tr></thead>
+							<thead><tr><th scope="col" class="num list-nr">Nr</th><th scope="col">Od kogo</th><th scope="col" class="num">Ofiara</th><th scope="col">Komu</th><th scope="col">Dnia</th><th scope="col" class="num"><span class="visually-hidden">Akcje</span></th></tr></thead>
 							<tbody>
 								{{- range .Handed}}
-								<tr><th scope="row">{{.OrderedBy}}</th><td class="num">{{.Amount}}</td><td>{{.To}}</td><td>{{.On}}</td><td class="num"><form method="post" action="{{.ReturnAction}}"><input type="hidden" name="week" value="{{$.Week}}"><button class="link-action" type="submit">Cofnij do puli</button></form></td></tr>
+								<tr><td class="num list-nr">{{.Number}}.</td><th scope="row">{{.OrderedBy}}</th><td class="num">{{.Amount}}</td><td>{{.To}}</td><td>{{.On}}</td><td class="num"><a class="link-action" href="{{.EditURL}}" aria-label="Edytuj zamówienie: {{.OrderedBy}}">Edytuj</a> <form class="inline-form" method="post" action="{{.ReturnAction}}"><input type="hidden" name="week" value="{{$.Week}}"><button class="link-action" type="submit">Cofnij do puli</button></form></td></tr>
 								{{- end}}
 							</tbody>
 						</table>
+						{{- with .OrderEdit}}{{if .Handed}}
+						{{template "order-edit" .}}
+						{{- end}}{{end}}
 						{{- end}}
 					</section>
 					{{- end}}

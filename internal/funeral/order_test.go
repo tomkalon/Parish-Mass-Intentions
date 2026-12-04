@@ -162,3 +162,60 @@ func TestReleaseReturnsOrdersOfDeletedMasses(t *testing.T) {
 		t.Errorf("pool after deleting = %+v, want all three orders back", pool)
 	}
 }
+
+func TestUpdateOrderOnlyWhileNotPlanned(t *testing.T) {
+	db := newTestDB(t)
+	now := at(t, "2026-12-03 12:00")
+	jan := newDeceased(t, db, "Jan Kowalski", "2026-11-28", "", now)
+	anna := newDeceased(t, db, "Anna Nowak", "2026-11-28", "", now)
+	err := AddOrders(db, jan.ID, []Order{
+		{OrderedBy: "od sąsiadow", Amount: 5000, AcceptedOn: "2026-12-01"},
+		{OrderedBy: "od kolegów", Amount: 6000, AcceptedOn: "2026-12-01"},
+		{OrderedBy: "od chóru", Amount: 4000, AcceptedOn: "2026-12-01"},
+	}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	list, _ := Orders(db, jan.ID)
+	pool, handed, planned := list[0], list[1], list[2]
+	if err := HandOver(db, jan.ID, []int{handed.ID}, "o. Paweł", "2026-12-02"); err != nil {
+		t.Fatal(err)
+	}
+	if err := TakeOrders(db, jan.ID, []int{planned.ID}, intentions.Intention{ID: 9}); err != nil {
+		t.Fatal(err)
+	}
+
+	pool.OrderedBy, pool.Amount, pool.AcceptedOn = "od sąsiadów", 7000, "2026-11-30"
+	if err := UpdateOrder(db, jan.ID, pool); err != nil {
+		t.Fatalf("UpdateOrder(pool): %v", err)
+	}
+	handed.OrderedBy, handed.HandedTo, handed.HandedOn = "od kolegów z pracy", "o. Paweł, Kraków", "2026-12-03"
+	if err := UpdateOrder(db, jan.ID, handed); err != nil {
+		t.Fatalf("UpdateOrder(handed): %v", err)
+	}
+	got, _ := Orders(db, jan.ID)
+	if got[0].OrderedBy != "od sąsiadów" || got[0].Amount != 7000 || got[0].AcceptedOn != "2026-11-30" || !got[0].InPool() {
+		t.Errorf("pool order = %+v", got[0])
+	}
+	if got[1].OrderedBy != "od kolegów z pracy" || got[1].HandedTo != "o. Paweł, Kraków" || got[1].HandedOn != "2026-12-03" {
+		t.Errorf("handed order = %+v", got[1])
+	}
+
+	for name, o := range map[string]Order{
+		"a planned order":                  planned,
+		"another deceased's order":         {ID: pool.ID, OrderedBy: "x"},
+		"a pool order as if handed":        {ID: pool.ID, OrderedBy: "x", HandedTo: "ktoś"},
+		"a handed order as if in the pool": {ID: handed.ID, OrderedBy: "x"},
+	} {
+		deceased := jan.ID
+		if name == "another deceased's order" {
+			deceased = anna.ID
+		}
+		if err := UpdateOrder(db, deceased, o); !errors.Is(err, ErrOrderTaken) {
+			t.Errorf("updating %s = %v, want ErrOrderTaken", name, err)
+		}
+	}
+	if after, _ := Orders(db, jan.ID); len(after) != 2 || after[0].OrderedBy != "od sąsiadów" || after[1].OrderedBy != "od kolegów z pracy" || after[1].HandedTo != "o. Paweł, Kraków" {
+		t.Errorf("a refused update changed something: %+v", after)
+	}
+}

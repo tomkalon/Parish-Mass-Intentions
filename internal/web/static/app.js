@@ -9,12 +9,23 @@ function newDraftToken() {
 	return Date.now().toString(36) + Math.random().toString(36).slice(2);
 }
 
+let unsaved = () => false;
+let askDiscard = null;
+
 const leave = (link) => {
 	if (!draftForm || !link.hasAttribute("data-discard")) {
 		window.location.href = link.href;
 		return;
 	}
+	if (askDiscard && unsaved()) {
+		askDiscard(link);
+		return;
+	}
 
+	discard(link);
+};
+
+const discard = (link) => {
 	stopDraft();
 	fetch("/draft/discard", { method: "POST", body: new URLSearchParams({ draft_token: draftToken }) })
 		.catch(() => {})
@@ -25,6 +36,12 @@ const leave = (link) => {
 
 document.addEventListener("keydown", (event) => {
 	if (event.key !== "Escape") {
+		return;
+	}
+
+	const asking = document.querySelector("[data-discard-confirm]:not([hidden])");
+	if (asking) {
+		asking.querySelector("[data-discard-keep]").click();
 		return;
 	}
 
@@ -77,6 +94,42 @@ if (draftForm) {
 		link.addEventListener("click", (event) => {
 			event.preventDefault();
 			leave(link);
+		});
+	}
+
+	const snapshot = () => {
+		const data = new URLSearchParams(new FormData(draftForm));
+		data.delete("draft_token");
+		return data.toString();
+	};
+	let initial = null;
+	setTimeout(() => {
+		initial = snapshot();
+	}, 0);
+	unsaved = () => draftForm.hasAttribute("data-restored") || (initial !== null && snapshot() !== initial);
+
+	const confirmDiscard = document.querySelector("[data-discard-confirm]");
+	if (confirmDiscard) {
+		const keep = confirmDiscard.querySelector("[data-discard-keep]");
+		let pending = null;
+		askDiscard = (link) => {
+			pending = link;
+			confirmDiscard.hidden = false;
+			keep.focus();
+		};
+		keep.addEventListener("click", () => {
+			confirmDiscard.hidden = true;
+			pending = null;
+			const field = draftForm.querySelector('[aria-invalid="true"]') ?? document.getElementById("content");
+			if (field) {
+				field.focus();
+			}
+		});
+		confirmDiscard.querySelector("[data-discard-go]").addEventListener("click", () => {
+			confirmDiscard.hidden = true;
+			if (pending) {
+				discard(pending);
+			}
 		});
 	}
 }
@@ -809,6 +862,30 @@ for (const pool of document.querySelectorAll("[data-pool]")) {
 
 for (const form of document.querySelectorAll("[data-orders]")) {
 	const rows = form.querySelector("[data-orders-rows]");
+	const count = form.querySelector("[data-orders-count]");
+	const ordersWord = (n) => {
+		if (n === 1) {
+			return "zamówienie";
+		}
+		const tens = n % 100;
+		return n % 10 >= 2 && n % 10 <= 4 && (tens < 12 || tens > 14) ? "zamówienia" : "zamówień";
+	};
+	const recount = () => {
+		let filled = 0;
+		rows.querySelectorAll("tr").forEach((row, i) => {
+			const number = i + 1;
+			row.querySelector(".orders-nr").textContent = number + ".";
+			row.querySelector('input[name="ordered_by"]').setAttribute("aria-label", "Od kogo, wiersz " + number);
+			row.querySelector('input[name="amount"]').setAttribute("aria-label", "Ofiara, wiersz " + number);
+			if (row.querySelector('input[name="ordered_by"]').value.trim() !== "") {
+				filled++;
+			}
+		});
+		if (count) {
+			count.textContent = filled === 0 ? "Nie wpisano jeszcze żadnego zamówienia." : "Wpisano " + filled + " " + ordersWord(filled) + ".";
+		}
+	};
+	form.addEventListener("input", recount);
 	const addRow = () => {
 		const last = rows.lastElementChild;
 		const row = last.cloneNode(true);
@@ -821,6 +898,7 @@ for (const form of document.querySelectorAll("[data-orders]")) {
 			error.remove();
 		}
 		rows.append(row);
+		recount();
 		return row;
 	};
 	form.querySelector("[data-orders-add]").addEventListener("click", () => {

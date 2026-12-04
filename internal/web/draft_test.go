@@ -186,7 +186,7 @@ func TestRestoreDraftOpensFilledPanel(t *testing.T) {
 
 	body := rec.Body.String()
 	checkBody(t, body,
-		`<form class="panel-form" method="post" action="/intentions" data-new data-draft-token="tok-1">`,
+		`<form class="panel-form" method="post" action="/intentions" data-new data-draft-token="tok-1" data-restored>`,
 		`<p class="form-restored" role="status">Przywrócono niezapisaną intencję z dziś, 14:32. Sprawdź ją i kliknij „Zapisz”.</p>`,
 		`value="2026-12-01" checked`,
 		`<option value="18:00" selected>`,
@@ -211,7 +211,7 @@ func TestRestoreDraftOfEdit(t *testing.T) {
 
 	rec := getWeek(t, h, "/?week=2026-11-30&draft=1")
 	checkBody(t, rec.Body.String(),
-		`<form class="panel-form" method="post" action="/intentions/1" data-edit="1" data-draft-token="tok-1">`,
+		`<form class="panel-form" method="post" action="/intentions/1" data-edit="1" data-draft-token="tok-1" data-restored>`,
 		` Jan Kowalski</textarea>`,
 	)
 
@@ -222,7 +222,7 @@ func TestRestoreDraftOfEdit(t *testing.T) {
 
 	rec = getWeek(t, h, "/?week=2026-11-30&draft=1")
 	checkBody(t, rec.Body.String(),
-		`<form class="panel-form" method="post" action="/intentions" data-new data-draft-token="tok-1">`,
+		`<form class="panel-form" method="post" action="/intentions" data-new data-draft-token="tok-1" data-restored>`,
 		`Zmieniana intencja została w międzyczasie usunięta, więc zapisze się jako nowa.`,
 	)
 }

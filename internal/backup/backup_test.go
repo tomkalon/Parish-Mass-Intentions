@@ -575,3 +575,25 @@ func TestLoweringDailyCopiesRemovesTheOldest(t *testing.T) {
 		t.Errorf("files = %q, want the two newest daily copies", got)
 	}
 }
+
+func TestMarkExportedIsKeptAfterRestart(t *testing.T) {
+	db := newTestDB(t)
+	path := filepath.Join(t.TempDir(), "kopia.json")
+
+	b, err := Load(db, path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = b.MarkExported()
+	if err != nil {
+		t.Fatalf("MarkExported: %v", err)
+	}
+
+	again, err := Load(db, path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if again.State().LastExport.IsZero() {
+		t.Error("the export date is lost after loading the config again")
+	}
+}

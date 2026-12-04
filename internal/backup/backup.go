@@ -40,6 +40,7 @@ type State struct {
 	LastBackup  time.Time `json:"last_backup"`
 	LastChange  time.Time `json:"last_change"`
 	DailyCopies int       `json:"daily_copies"`
+	LastExport  time.Time `json:"last_export"`
 }
 
 func (s State) Pending() bool {
@@ -128,6 +129,16 @@ func (b *Backups) SetDailyCopies(n int) error {
 	}
 
 	return nil
+}
+
+// MarkExported remembers when the data was last exported, e.g. to a pendrive.
+func (b *Backups) MarkExported() error {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+
+	b.state.LastExport = b.now()
+
+	return b.save()
 }
 
 func (b *Backups) MarkChanged() error {

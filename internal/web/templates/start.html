@@ -24,6 +24,9 @@
 			{{- with .Update}}
 			<p class="start-update"><a href="/settings#aktualizacje">Dostępna nowa wersja {{.}} – zaktualizuj w Ustawieniach</a></p>
 			{{- end}}
+			{{- if .Notices}}
+			<p class="start-notices"><a href="/open?notices=1">{{.NoticesLabel}} – zobacz</a></p>
+			{{- end}}
 			<nav class="start-actions" aria-label="Start">
 				<a class="button button-primary" href="{{.WeekURL}}">Przejdź do intencji →</a>
 				<a class="button" href="/settings">Ustawienia</a>

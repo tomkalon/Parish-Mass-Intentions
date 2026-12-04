@@ -196,7 +196,12 @@ func (h *handler) openIntentions(w http.ResponseWriter, r *http.Request) {
 		h.fullScreen()
 	}
 
-	http.Redirect(w, r, weekURL(intentions.NextWeekStart(h.now())), http.StatusSeeOther)
+	target := weekURL(intentions.NextWeekStart(h.now()))
+	if r.URL.Query().Get("notices") == "1" {
+		target += "&notices=1"
+	}
+
+	http.Redirect(w, r, target, http.StatusSeeOther)
 }
 
 func (h *handler) start(w http.ResponseWriter, r *http.Request) {
@@ -213,6 +218,7 @@ func (h *handler) start(w http.ResponseWriter, r *http.Request) {
 		Warning:    h.dbWarning,
 		Version:    h.version,
 		Update:     h.availableUpdate(),
+		Notices:    len(h.notices(intentions.NextWeekStart(h.now()).Format(intentions.DateLayout))),
 	})
 }
 
@@ -375,6 +381,8 @@ func (h *handler) week(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		state.funeral = &f
+	case query.Get("notices") == "1":
+		state.notices = true
 	}
 
 	state.saved, _ = strconv.Atoi(query.Get("saved"))
@@ -798,6 +806,10 @@ func (h *handler) settingsView(w http.ResponseWriter, setting settings.Setting, 
 	state := h.backups.State()
 	view.BackupDir = state.Dir
 	view.BackupLabel = backupLabel(state, h.now())
+	view.LastExport = "jeszcze nie było"
+	if !state.LastExport.IsZero() {
+		view.LastExport = backupTime(state.LastExport, h.now())
+	}
 	view.CanChooseDir = h.chooseDir != nil
 	view.DailyCopies = strconv.Itoa(state.DailyCopies)
 	view.DailyMax = backup.MaxDailyCopies
@@ -1000,6 +1012,10 @@ func (h *handler) saveSettings(w http.ResponseWriter, r *http.Request) {
 		view.Errors = errs
 		view.QuickAmounts = r.PostForm.Get("quick_amounts")
 		view.QuickPreview = nil
+		if r.PostForm.Has("notices") {
+			view.GregorianDays = r.PostForm.Get("gregorian_days")
+			view.ExportDays = r.PostForm.Get("export_days")
+		}
 		render(w, http.StatusUnprocessableEntity, settingsTemplate, view)
 		return
 	}
@@ -1009,6 +1025,14 @@ func (h *handler) saveSettings(w http.ResponseWriter, r *http.Request) {
 		log.Printf("error saving settings: %v", err)
 		serverError(w)
 		return
+	}
+	if r.PostForm.Has("notices") {
+		err = settings.SaveNotices(h.db, setting)
+		if err != nil {
+			log.Printf("error saving notice settings: %v", err)
+			serverError(w)
+			return
+		}
 	}
 
 	http.Redirect(w, r, settingsURL(view.Week, true), http.StatusSeeOther)
@@ -1661,6 +1685,7 @@ type weekState struct {
 	undo         *undoView
 	fromSearch   bool
 	funeral      *funeralQuery
+	notices      bool
 }
 
 func (h *handler) renderWeek(w http.ResponseWriter, status int, start time.Time, state weekState) {
@@ -1826,7 +1851,17 @@ func (h *handler) renderWeek(w http.ResponseWriter, status int, start time.Time,
 	view.ImportError = state.importError
 	view.Undo = state.undo
 	markSaved(view.Days, state.saved)
+	notices := h.notices(view.Week())
+	if state.notices {
+		view.Notices = &noticesView{
+			List:        notices,
+			CloseURL:    view.WeekURL(),
+			SettingsURL: settingsURL(view.Week(), false) + "#powiadomienia",
+			Week:        view.Week(),
+		}
+	}
 	view.Topbar.Nav = view.railNav(h.now())
+	view.Topbar.Nav.setNotices(notices)
 
 	render(w, status, weekTemplate, view)
 }

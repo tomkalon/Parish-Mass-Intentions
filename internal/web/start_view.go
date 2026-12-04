@@ -8,4 +8,9 @@ type startView struct {
 	Warning    string
 	Version    string
 	Update     string
+	Notices    int
+}
+
+func (v startView) NoticesLabel() string {
+	return countOf(v.Notices, "powiadomienie", "powiadomienia", "powiadomień")
 }

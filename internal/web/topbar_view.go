@@ -31,6 +31,7 @@ const (
 	railGregorian = "gregorian"
 	railFuneral   = "funeral"
 	railSettings  = "settings"
+	railNotices   = "notices"
 )
 
 type railNav struct {
@@ -46,8 +47,11 @@ type railNav struct {
 	GregorianURL     string
 	FuneralURL       string
 	SettingsURL      string
+	NoticesURL       string
 
-	ActiveSeries int
+	ActiveSeries  int
+	Notices       int
+	NoticesUrgent bool
 }
 
 func newRailNav(week time.Time, now time.Time, active string) railNav {
@@ -64,7 +68,13 @@ func newRailNav(week time.Time, now time.Time, active string) railNav {
 		GregorianURL: gregorianURL(date, seriesActive, 0),
 		FuneralURL:   funeralURL(date, funeralOpen, 0),
 		SettingsURL:  settingsURL(date, false),
+		NoticesURL:   "/?week=" + date + "&notices=1",
 	}
+}
+
+func (n *railNav) setNotices(list []notice) {
+	n.Notices = len(list)
+	n.NoticesUrgent = urgentNotices(list)
 }
 
 func (n railNav) Is(name string) bool {
@@ -85,6 +95,7 @@ func (h *handler) railNav(week string, active string) railNav {
 	} else {
 		nav.ActiveSeries = len(series)
 	}
+	nav.setNotices(h.notices(start.Format(intentions.DateLayout)))
 
 	return nav
 }

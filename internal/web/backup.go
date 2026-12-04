@@ -63,6 +63,7 @@ func (h *handler) exportData(w http.ResponseWriter, r *http.Request) {
 		serverError(w)
 		return
 	}
+	h.markExported()
 
 	http.Redirect(w, r, settingsNoticeURL(week, "exported", path), http.StatusSeeOther)
 }
@@ -104,7 +105,9 @@ func (h *handler) downloadExport(w http.ResponseWriter, name string) {
 	_, err = io.Copy(w, file)
 	if err != nil {
 		log.Printf("error writing export: %v", err)
+		return
 	}
+	h.markExported()
 }
 
 func (h *handler) importData(w http.ResponseWriter, r *http.Request) {
@@ -423,4 +426,10 @@ func importedNotice(backupName, dataDir string) string {
 
 func exportedNotice(path string) string {
 	return "Zapisano kopię danych: " + path
+}
+
+func (h *handler) markExported() {
+	if err := h.backups.MarkExported(); err != nil {
+		log.Printf("error remembering the export date: %v", err)
+	}
 }

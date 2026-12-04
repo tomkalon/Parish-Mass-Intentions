@@ -44,20 +44,20 @@ func (h *handler) themeCSS(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/css; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
 
+	css := []byte("/* Niebieski: kolory z app.css. */\n")
 	setting, err := settings.Load(h.db)
 	if err != nil {
 		log.Printf("error loading the theme: %v", err)
-		return
 	}
-	if setting.Theme == themeBlue || !knownTheme(setting.Theme) {
-		return
+	if err == nil && setting.Theme != themeBlue && knownTheme(setting.Theme) {
+		file, err := staticFS.ReadFile("static/themes/" + setting.Theme + ".css")
+		if err != nil {
+			log.Printf("error reading theme %s: %v", setting.Theme, err)
+		} else {
+			css = file
+		}
 	}
 
-	css, err := staticFS.ReadFile("static/themes/" + setting.Theme + ".css")
-	if err != nil {
-		log.Printf("error reading theme %s: %v", setting.Theme, err)
-		return
-	}
 	if _, err := w.Write(css); err != nil {
 		log.Printf("error writing theme %s: %v", setting.Theme, err)
 	}

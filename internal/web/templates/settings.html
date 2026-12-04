@@ -351,7 +351,7 @@
 		<div class="dialog dialog-trash" role="dialog" aria-modal="true" aria-labelledby="trash-dialog-title">
 			<div class="trash-dialog-head">
 				<h2 class="dialog-title" id="trash-dialog-title">Kosz</h2>
-				<a class="panel-close" href="{{.TrashCloseURL}}" aria-label="Zamknij kosz" data-close>×</a>
+				<a class="panel-close" href="{{.TrashCloseURL}}" aria-label="Zamknij kosz" data-close>{{template "close-icon"}}</a>
 			</div>
 			<p class="hint">Przywrócona intencja wraca na swoje miejsce w tygodniu. Pozycje starsze niż {{.TrashDays}} dni program usuwa na stałe.</p>
 			<div class="trash-list">

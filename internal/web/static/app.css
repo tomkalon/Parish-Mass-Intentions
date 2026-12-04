@@ -1936,9 +1936,13 @@ a.badge-funeral:hover {
 	border-radius: var(--radius-pill);
 	background: var(--bg);
 	color: var(--ink);
-	font-size: 26px;
-	line-height: 1;
+	line-height: 0;
 	text-decoration: none;
+}
+
+.close-icon {
+	display: block;
+	flex: none;
 }
 
 .panel-close:hover {

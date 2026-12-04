@@ -185,7 +185,7 @@ func TestSettingsListTrash(t *testing.T) {
 	checkBody(t, body,
 		`<main class="settings settings-page" inert>`,
 		`<div class="dialog dialog-trash" role="dialog" aria-modal="true" aria-labelledby="trash-dialog-title">`,
-		`<a class="panel-close" href="/settings?week=2026-11-30#kosz" aria-label="Zamknij kosz" data-close>×</a>`,
+		`<a class="panel-close" href="/settings?week=2026-11-30#kosz" aria-label="Zamknij kosz" data-close><svg class="close-icon"`,
 		`<p class="trash-title">Wtorek 1.12.2026, 18:00 – &#43; Jan Kowalski</p>`,
 		`<p class="trash-title">Wyczyszczony tydzień 30 listopada – 6 grudnia 2026</p>`,
 		`<p class="trash-item">Wtorek 1.12.2026, 7:00 – Intencja 1</p>`,

@@ -249,7 +249,7 @@ func TestPanelAsksBeforeDiscardingChanges(t *testing.T) {
 			`<h2 class="dialog-title" id="discard-title">Odrzucić zmiany?</h2>`,
 			`<button class="button button-primary" type="button" data-discard-keep>Wróć do edycji</button>`,
 			`<button class="button button-danger" type="button" data-discard-go>Odrzuć zmiany</button>`,
-			`aria-label="Zamknij" data-close data-discard>×</a>`,
+			`aria-label="Zamknij" data-close data-discard><svg class="close-icon"`,
 			`data-discard>Anuluj</a>`,
 		)
 		if strings.Contains(body, "data-restored") {

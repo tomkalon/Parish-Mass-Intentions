@@ -202,7 +202,7 @@ func TestWeekWithNewIntentionPanel(t *testing.T) {
 		`<legend class="label">Dzień · 2.11 – 8.11.2026</legend>`,
 		`value="2026-11-03" checked required>`,
 		`<option value="18:00" selected>18:00</option>`,
-		`<a class="panel-close" href="/?week=2026-11-02" aria-label="Zamknij" data-close data-discard>×</a>`,
+		`<a class="panel-close" href="/?week=2026-11-02" aria-label="Zamknij" data-close data-discard><svg class="close-icon"`,
 		`<section class="day is-selected" id="d-2026-11-03">`,
 		`<span class="pill">wybrany w formularzu</span>`,
 		`<div class="mass is-selected" data-time="18:00" data-count="1" data-gregorian="0">`,
@@ -1360,7 +1360,7 @@ func TestWeekWithCalendarDialog(t *testing.T) {
 		`<h2 class="calendar-year" id="calendar-title">2026</h2>`,
 		`<a class="button button-icon" href="/?week=2026-11-09&amp;calendar=2025" aria-label="Poprzedni rok">`,
 		`<a class="button button-icon" href="/?week=2026-11-09&amp;calendar=2027" aria-label="Następny rok">`,
-		`<a class="panel-close" href="/?week=2026-11-09" aria-label="Zamknij kalendarz" data-close>×</a>`,
+		`<a class="panel-close" href="/?week=2026-11-09" aria-label="Zamknij kalendarz" data-close><svg class="close-icon"`,
 		`<h3 class="calendar-month-name">Listopad</h3>`,
 		`<a class="calendar-week" href="/?week=2026-11-09" aria-label="Tydzień 9.11 – 15.11.2026: 7 intencji, są msze do uzupełnienia" aria-current="true" autofocus>`,
 		`<span class="calendar-cell has-tip"><span class="calendar-day level-5">9</span><span class="day-tip" aria-hidden="true">
@@ -1391,7 +1391,7 @@ func TestWeekCalendarForOtherYear(t *testing.T) {
 	body := getWeek(t, h, "/?week=2026-11-09&calendar=2027").Body.String()
 
 	for _, want := range []string{
-		`<a class="panel-close" href="/?week=2026-11-09" aria-label="Zamknij kalendarz" data-close autofocus>×</a>`,
+		`<a class="panel-close" href="/?week=2026-11-09" aria-label="Zamknij kalendarz" data-close autofocus><svg class="close-icon"`,
 		`<span class="calendar-cell has-tip"><span class="calendar-day level-1">4</span>`,
 		`<span class="day-tip-title">Poniedziałek 4.1.</span>`,
 	} {

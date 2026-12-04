@@ -6,7 +6,7 @@
 				<h2 class="panel-title" id="panel-title">{{.Title}}</h2>
 				<span class="panel-step" id="series-step"{{if not .StepLabel}} hidden{{end}}>{{.StepLabel}}</span>
 			</div>
-			<a class="panel-close" href="{{.CloseURL}}" aria-label="Zamknij" data-close data-discard>×</a>
+			<a class="panel-close" href="{{.CloseURL}}" aria-label="Zamknij" data-close data-discard>{{template "close-icon"}}</a>
 		</header>
 
 		<div class="panel-body">

@@ -351,7 +351,7 @@ func TestWeekWithPaymentsDialogForWeek(t *testing.T) {
 		`<a class="segmented-item" href="/?week=2026-11-09&amp;payments=week" aria-current="page" autofocus>Tydzień</a>`,
 		`<a class="segmented-item" href="/?week=2026-11-09&amp;payments=month">Miesiąc</a>`,
 		`<a class="segmented-item" href="/?week=2026-11-09&amp;payments=year">Rok</a>`,
-		`<a class="panel-close" href="/?week=2026-11-09" aria-label="Zamknij podsumowanie wpłat" data-close>×</a>`,
+		`<a class="panel-close" href="/?week=2026-11-09" aria-label="Zamknij podsumowanie wpłat" data-close><svg class="close-icon"`,
 		`<a class="button button-icon" href="/?week=2026-11-02&amp;payments=week" aria-label="Poprzedni tydzień" title="Poprzedni tydzień">`,
 		`<a class="button button-icon" href="/?week=2026-11-16&amp;payments=week" aria-label="Następny tydzień" title="Następny tydzień">`,
 		`<h3 class="payments-period-name">9 – 15 listopada 2026</h3>`,

@@ -418,7 +418,7 @@
 					<span class="calendar-day calendar-swatch level-5">5+</span>
 					<span class="calendar-legend-empty"><span class="calendar-day calendar-swatch level-2 has-empty">12</span> msze do uzupełnienia</span>
 				</div>
-				<a class="panel-close" href="{{.CloseURL}}" aria-label="Zamknij kalendarz" data-close{{if not .HasCurrent}} autofocus{{end}}>×</a>
+				<a class="panel-close" href="{{.CloseURL}}" aria-label="Zamknij kalendarz" data-close{{if not .HasCurrent}} autofocus{{end}}>{{template "close-icon"}}</a>
 			</div>
 			<div class="calendar-months">
 				{{- range .Months}}
@@ -462,7 +462,7 @@
 		<div class="dialog dialog-notices" role="dialog" aria-modal="true" aria-labelledby="notices-title">
 			<div class="notices-header">
 				<h2 class="dialog-title" id="notices-title">Powiadomienia</h2>
-				<a class="panel-close" href="{{.CloseURL}}" aria-label="Zamknij powiadomienia" data-close>×</a>
+				<a class="panel-close" href="{{.CloseURL}}" aria-label="Zamknij powiadomienia" data-close>{{template "close-icon"}}</a>
 			</div>
 			{{- range .List}}
 			<section class="notice-card is-{{.Kind}}{{if .Urgent}} is-urgent{{end}}">
@@ -508,7 +508,7 @@
 					<a class="segmented-item" href="{{.MonthTabURL}}"{{if eq .Tab "month"}} aria-current="page" autofocus{{end}}>Miesiąc</a>
 					<a class="segmented-item" href="{{.YearTabURL}}"{{if eq .Tab "year"}} aria-current="page" autofocus{{end}}>Rok</a>
 				</nav>
-				<a class="panel-close" href="{{.CloseURL}}" aria-label="Zamknij podsumowanie wpłat" data-close>×</a>
+				<a class="panel-close" href="{{.CloseURL}}" aria-label="Zamknij podsumowanie wpłat" data-close>{{template "close-icon"}}</a>
 			</div>
 			<div class="payments-period">
 				<a class="button button-icon" href="{{.PrevURL}}" aria-label="{{.PrevLabel}}" title="{{.PrevLabel}}">
@@ -630,7 +630,7 @@
 					<a class="segmented-item" href="{{.ClosedURL}}"{{if eq .Tab "done"}} aria-current="page" autofocus{{end}}>Zakończone · {{.ClosedCount}}</a>
 					<a class="segmented-item" href="{{.ArchiveURL}}"{{if eq .Tab "archive"}} aria-current="page" autofocus{{end}}>Archiwum · {{.ArchiveCount}}</a>
 				</nav>
-				<a class="panel-close" href="{{.CloseURL}}" aria-label="Zamknij msze gregoriańskie" data-close>×</a>
+				<a class="panel-close" href="{{.CloseURL}}" aria-label="Zamknij msze gregoriańskie" data-close>{{template "close-icon"}}</a>
 			</div>
 			{{- with $.Undo}}
 			<form class="series-undo" method="post" action="{{.Action}}" role="status">
@@ -774,7 +774,7 @@
 					<a class="segmented-item" href="{{.ClosedURL}}"{{if eq .Tab "done"}} aria-current="page" autofocus{{end}}>Zakończone · {{.ClosedCount}}</a>
 					<a class="segmented-item" href="{{.ArchiveURL}}"{{if eq .Tab "archive"}} aria-current="page" autofocus{{end}}>Archiwum · {{.ArchiveCount}}</a>
 				</nav>
-				<a class="panel-close" href="{{.CloseURL}}" aria-label="Zamknij okno „Po pogrzebie”" data-close>×</a>
+				<a class="panel-close" href="{{.CloseURL}}" aria-label="Zamknij okno „Po pogrzebie”" data-close>{{template "close-icon"}}</a>
 			</div>
 			<div class="funeral-tools">
 				{{- if eq .Tab "archive"}}

@@ -369,20 +369,38 @@ html:not(.rail-open) .rail-text {
 
 .rail-open .topbar .rail-themes {
 	flex-direction: row;
+	justify-content: flex-start;
 	gap: 8px;
 	padding: 4px 13px;
 }
 
 .rail-themes-label {
-	margin-right: auto;
+	min-width: 72px;
 	color: var(--sky-muted);
 	font-size: 15px;
 	font-weight: 600;
 }
 
 .topbar .rail-themes .theme-swatch {
+	flex: none;
 	width: 28px;
 	height: 28px;
+	transition: height .18s ease, width .18s ease, margin .18s ease, opacity .18s ease;
+}
+
+/* Only the current colours show until they are clicked; the other two then slide out. */
+.topbar .rail-themes:not(.is-open) .theme-swatch[aria-pressed="false"] {
+	height: 0;
+	margin-top: -6px;
+	border-width: 0;
+	opacity: 0;
+	pointer-events: none;
+}
+
+.rail-open .topbar .rail-themes:not(.is-open) .theme-swatch[aria-pressed="false"] {
+	width: 0;
+	height: 28px;
+	margin: 0 0 0 -8px;
 }
 
 .topbar .rail-themes .theme-swatch:hover {
@@ -392,6 +410,12 @@ html:not(.rail-open) .rail-text {
 .topbar .rail-themes .theme-swatch[aria-pressed="true"] {
 	border-color: var(--sky);
 	box-shadow: inset 0 0 0 2px var(--navy);
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.topbar .rail-themes .theme-swatch {
+		transition: none;
+	}
 }
 
 /* Toolbar */

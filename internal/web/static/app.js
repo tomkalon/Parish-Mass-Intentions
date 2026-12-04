@@ -39,6 +39,10 @@ document.addEventListener("keydown", (event) => {
 		return;
 	}
 
+	if (closeThemes()) {
+		return;
+	}
+
 	const asking = document.querySelector("[data-discard-confirm]:not([hidden])");
 	if (asking) {
 		asking.querySelector("[data-discard-keep]").click();
@@ -920,14 +924,32 @@ for (const form of document.querySelectorAll("[data-orders]")) {
 }
 
 // Switch the colours in place: no reload, so a half-written intention stays in the panel.
-const themeSwitch = document.querySelector(".theme-switch");
+const themeSwitch = document.querySelector("[data-theme-switch]");
+const closeThemes = () => {
+	if (!themeSwitch || !themeSwitch.classList.contains("is-open")) {
+		return false;
+	}
+	themeSwitch.classList.remove("is-open");
+	themeSwitch.querySelector('[aria-pressed="true"]').setAttribute("aria-expanded", "false");
+	return true;
+};
 if (themeSwitch) {
+	document.addEventListener("click", (event) => {
+		if (!themeSwitch.contains(event.target)) {
+			closeThemes();
+		}
+	});
 	themeSwitch.addEventListener("submit", (event) => {
 		const button = event.submitter;
 		if (!button) {
 			return;
 		}
 		event.preventDefault();
+		if (button.getAttribute("aria-pressed") === "true") {
+			const open = themeSwitch.classList.toggle("is-open");
+			button.setAttribute("aria-expanded", String(open));
+			return;
+		}
 		const data = new URLSearchParams(new FormData(themeSwitch, button));
 		fetch(themeSwitch.action, { method: "POST", body: data, redirect: "manual" }).then(() => {
 			const old = document.getElementById("theme-css");
@@ -942,7 +964,11 @@ if (themeSwitch) {
 			old.after(link);
 			themeSwitch.querySelectorAll(".theme-swatch").forEach((swatch) => {
 				swatch.setAttribute("aria-pressed", String(swatch === button));
+				swatch.removeAttribute("aria-expanded");
 			});
+			button.setAttribute("aria-expanded", "false");
+			themeSwitch.querySelector(".theme-swatch").before(button);
+			themeSwitch.classList.remove("is-open");
 		}).catch(() => {});
 	});
 }

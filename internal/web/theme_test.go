@@ -114,13 +114,22 @@ func TestWeekShowsThemeSwitch(t *testing.T) {
 
 	checkBody(t, getWeek(t, h, "/?week=2026-12-07").Body.String(),
 		`<link rel="stylesheet" href="/theme.css" id="theme-css">`,
-		`<form class="theme-switch rail-themes" method="post" action="/theme" aria-label="Kolory programu">`,
+		`<form class="theme-switch rail-themes" method="post" action="/theme" aria-label="Kolory programu" data-theme-switch>`,
 		`<input type="hidden" name="week" value="2026-12-07">`,
 		`<span class="rail-text rail-themes-label">Kolory</span>`,
-		`<button class="theme-swatch theme-blue" type="submit" name="theme" value="" title="Kolory: Niebieski" aria-label="Niebieski" aria-pressed="false"></button>`,
-		`<button class="theme-swatch theme-classic" type="submit" name="theme" value="classic" title="Kolory: Klasyczny" aria-label="Klasyczny" aria-pressed="true"></button>`,
-		`<button class="theme-swatch theme-night" type="submit" name="theme" value="night" title="Kolory: Nocny" aria-label="Nocny" aria-pressed="false"></button>`,
+		`<button class="theme-swatch theme-classic" type="submit" name="theme" value="classic" title="Kolory: Klasyczny – kliknij, aby zmienić" aria-label="Kolory: Klasyczny" aria-pressed="true" aria-expanded="false"></button>`,
+		`<button class="theme-swatch theme-blue" type="submit" name="theme" value="" title="Kolory: Niebieski" aria-label="Kolory: Niebieski" aria-pressed="false"></button>`,
+		`<button class="theme-swatch theme-night" type="submit" name="theme" value="night" title="Kolory: Nocny" aria-label="Kolory: Nocny" aria-pressed="false"></button>`,
 	)
+
+	body := getWeek(t, h, "/?week=2026-12-07").Body.String()
+	current, blue, night := strings.Index(body, `theme-swatch theme-classic`), strings.Index(body, `theme-swatch theme-blue`), strings.Index(body, `theme-swatch theme-night`)
+	if current > blue || blue > night {
+		t.Error("the current colours are not the first, always visible swatch")
+	}
+	if got := strings.Count(body, `aria-expanded="false"></button>`); got != 1 {
+		t.Errorf("swatches that open the others = %d, want only the current one", got)
+	}
 }
 
 func TestThemeSwitchSitsInTheMenuAboveSettings(t *testing.T) {

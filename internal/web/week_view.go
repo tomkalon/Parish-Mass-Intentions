@@ -100,6 +100,41 @@ func (v weekView) InWords() string {
 	return weekInWords(v.Start)
 }
 
+// The week date in the header looks like a calendar page:
+// „Tydzień 50” above „7 – 13 | Grudzień 2026”.
+func (v weekView) WeekNumber() int {
+	_, week := v.Start.ISOWeek()
+
+	return week
+}
+
+func (v weekView) SheetDays() string {
+	end := v.Start.AddDate(0, 0, 6)
+	if end.Month() != v.Start.Month() {
+		return v.Start.Format("2.1") + " – " + end.Format("2.1")
+	}
+
+	return fmt.Sprintf("%d – %d", v.Start.Day(), end.Day())
+}
+
+func (v weekView) SheetMonth() string {
+	end := v.Start.AddDate(0, 0, 6)
+	if end.Month() != v.Start.Month() {
+		return monthNames[v.Start.Month()-1] + " – " + monthNames[end.Month()-1]
+	}
+
+	return monthNames[v.Start.Month()-1]
+}
+
+func (v weekView) SheetYear() string {
+	end := v.Start.AddDate(0, 0, 6)
+	if end.Year() != v.Start.Year() {
+		return fmt.Sprintf("%d/%02d", v.Start.Year(), end.Year()%100)
+	}
+
+	return strconv.Itoa(v.Start.Year())
+}
+
 type weekRelation struct {
 	Text string
 	Kind string

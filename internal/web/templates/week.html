@@ -20,10 +20,10 @@
 				<a class="button button-icon" href="{{.PrevURL}}" aria-label="Poprzedni tydzień" title="Poprzedni tydzień">
 					<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
 				</a>
+				<h1 class="week-title"><a class="week-sheet" href="{{.CalendarURL}}" title="Otwórz kalendarz"><span class="visually-hidden">Tydzień {{.InWords}}</span><span class="week-sheet-band" aria-hidden="true">Tydzień {{.WeekNumber}}</span><span class="week-sheet-body" aria-hidden="true"><span class="week-sheet-days">{{.SheetDays}}</span><span class="week-sheet-month">{{.SheetMonth}} <span class="week-sheet-year">{{.SheetYear}}</span></span></span></a></h1>
 				<a class="button button-icon" href="{{.NextURL}}" aria-label="Następny tydzień" title="Następny tydzień">
 					<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
 				</a>
-				<h1 class="week-title"><a class="week-title-link" href="{{.CalendarURL}}" title="Otwórz kalendarz"><span class="week-title-label">Tydzień</span> {{.InWords}}</a></h1>
 				{{- with .Relation}}
 				<span class="week-relation is-{{.Kind}}">
 					{{- if eq .Kind "current"}}

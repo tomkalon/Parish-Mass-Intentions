@@ -342,7 +342,7 @@ func TestWeekTitleOpensCalendar(t *testing.T) {
 
 	body := getWeek(t, h, "/?week=2026-11-09").Body.String()
 
-	checkBody(t, body, `<h1 class="week-title"><a class="week-title-link" href="/?week=2026-11-09&amp;calendar=2026" title="Otwórz kalendarz">`)
+	checkBody(t, body, `<h1 class="week-title"><a class="week-sheet" href="/?week=2026-11-09&amp;calendar=2026" title="Otwórz kalendarz">`)
 }
 
 func TestWeekHeaderHasNoAddButton(t *testing.T) {
@@ -381,4 +381,26 @@ func TestPastWeekMenuDoesNotLightUp(t *testing.T) {
 	h := newTestHandler(t, time.Date(2026, 10, 29, 10, 0, 0, 0, intentions.TimeZone))
 
 	checkBody(t, getWeek(t, h, "/?week=2026-10-19").Body.String(), `<summary class="button week-menu-button">Tydzień`)
+}
+
+func TestWeekSheet(t *testing.T) {
+	tests := []struct {
+		start             string
+		number            int
+		days, month, year string
+	}{
+		{"2026-12-07", 50, "7 – 13", "Grudzień", "2026"},
+		{"2026-11-30", 49, "30.11 – 6.12", "Listopad – Grudzień", "2026"},
+		{"2026-12-28", 53, "28.12 – 3.1", "Grudzień – Styczeń", "2026/27"},
+	}
+	for _, tt := range tests {
+		start, err := time.ParseInLocation(intentions.DateLayout, tt.start, intentions.TimeZone)
+		if err != nil {
+			t.Fatal(err)
+		}
+		v := weekView{Start: start}
+		if v.WeekNumber() != tt.number || v.SheetDays() != tt.days || v.SheetMonth() != tt.month || v.SheetYear() != tt.year {
+			t.Errorf("%s: %d, %q, %q, %q; want %d, %q, %q, %q", tt.start, v.WeekNumber(), v.SheetDays(), v.SheetMonth(), v.SheetYear(), tt.number, tt.days, tt.month, tt.year)
+		}
+	}
 }

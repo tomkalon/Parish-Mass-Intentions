@@ -103,17 +103,17 @@ func TestWeekDefaultsToUpcomingWeek(t *testing.T) {
 		{
 			name:        "thursday shows the week from next monday",
 			now:         time.Date(2026, 10, 29, 10, 0, 0, 0, intentions.TimeZone),
-			wantHeading: `<span class="week-title-label">Tydzień</span> 2 – 8 listopada 2026</a></h1>`,
+			wantHeading: `<span class="visually-hidden">Tydzień 2 – 8 listopada 2026</span>`,
 		},
 		{
 			name:        "monday shows the week from next monday",
 			now:         time.Date(2026, 11, 2, 7, 0, 0, 0, intentions.TimeZone),
-			wantHeading: `<span class="week-title-label">Tydzień</span> 9 – 15 listopada 2026</a></h1>`,
+			wantHeading: `<span class="visually-hidden">Tydzień 9 – 15 listopada 2026</span>`,
 		},
 		{
 			name:        "sunday shows the week from the next day",
 			now:         time.Date(2026, 11, 8, 20, 0, 0, 0, intentions.TimeZone),
-			wantHeading: `<span class="week-title-label">Tydzień</span> 9 – 15 listopada 2026</a></h1>`,
+			wantHeading: `<span class="visually-hidden">Tydzień 9 – 15 listopada 2026</span>`,
 		},
 	}
 
@@ -152,7 +152,7 @@ func TestWeekSelectedByQuery(t *testing.T) {
 	for _, want := range []string{
 		`<link rel="stylesheet" href="/static/app.css">`,
 		`<script src="/static/app.js" defer></script>`,
-		`<span class="week-title-label">Tydzień</span> 9 – 15 listopada 2026</a></h1>`,
+		`<span class="visually-hidden">Tydzień 9 – 15 listopada 2026</span>`,
 		`href="/?week=2026-11-02"`,
 		`href="/?week=2026-11-16"`,
 		`id="d-2026-11-09"`,
@@ -489,7 +489,7 @@ func TestCreateIntentionInvalid(t *testing.T) {
 			body := rec.Body.String()
 			want := append([]string{
 				`<div class="form-alert" role="alert">`,
-				`<span class="week-title-label">Tydzień</span> 2 – 8 listopada 2026</a></h1>`,
+				`<span class="visually-hidden">Tydzień 2 – 8 listopada 2026</span>`,
 			}, tt.want...)
 			for _, w := range want {
 				if !strings.Contains(body, w) {
@@ -1817,7 +1817,7 @@ func TestImportFeastsFetchError(t *testing.T) {
 	for _, want := range []string{
 		`<div class="form-alert week-alert" role="alert">`,
 		"<p>Nie udało się pobrać kalendarza z GCatholic. Sprawdź połączenie z internetem i spróbuj ponownie.</p>",
-		`<span class="week-title-label">Tydzień</span> 2 – 8 listopada 2026</a></h1>`,
+		`<span class="visually-hidden">Tydzień 2 – 8 listopada 2026</span>`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("body does not contain %q", want)

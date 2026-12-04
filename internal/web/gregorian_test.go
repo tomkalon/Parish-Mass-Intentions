@@ -96,8 +96,8 @@ func TestCreateGregorianStartsSeries(t *testing.T) {
 
 	body := getWeek(t, h, "/?week=2026-11-09").Body.String()
 	checkBody(t, body,
-		`<a class="badge badge-gregorian" href="/?week=2026-11-09&amp;gregorian=active&amp;series=1#s-1" title="Msza gregoriańska 1 z 30 – pokaż serię">`,
-		`gregoriańska <span class="series-step">1/30</span></a>`,
+		`<a class="kind kind-gregorian" href="/?week=2026-11-09&amp;gregorian=active&amp;series=1#s-1" title="Msza gregoriańska 1 z 30 – pokaż serię">`,
+		`Gregoriańska 1/30</a>`,
 		`<span class="amount" title="Ofiara za całą serię (30 Mszy)"><svg class="amount-icon"`,
 		`</svg>1`+nbsp+`500`+nbsp+`zł</span>`,
 		`<span class="count-badge" aria-hidden="true">1</span>`,
@@ -188,7 +188,7 @@ func TestContinueSeries(t *testing.T) {
 
 	body := getWeek(t, h, "/?week=2026-11-09").Body.String()
 	checkBody(t, body,
-		`gregoriańska <span class="series-step">3/30</span></a>`,
+		`Gregoriańska 3/30</a>`,
 		`<span class="amount is-missing" title="Ofiara wpisana przy pierwszej Mszy serii">w serii</span>`,
 	)
 	if strings.Contains(body, `class="week-unpaid"`) {

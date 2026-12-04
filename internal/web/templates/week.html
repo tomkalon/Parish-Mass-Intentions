@@ -171,6 +171,21 @@
 		</div>
 		{{- end}}
 
+		{{- if not .IsEmpty}}
+		<div class="kind-filter" role="group" aria-label="Pokaż tylko wybrane rodzaje intencji" data-kind-filter>
+			<span class="kind-filter-label">Pokaż tylko:</span>
+			<button class="kind-toggle" type="button" data-kind="gregorian" aria-pressed="false"><span class="kind-swatch is-gregorian" aria-hidden="true"></span>gregorianki</button>
+			<button class="kind-toggle" type="button" data-kind="funeral" aria-pressed="false"><span class="kind-swatch is-funeral" aria-hidden="true"></span>po pogrzebie</button>
+			<button class="kind-toggle" type="button" data-kind="deceased" aria-pressed="false"><span class="kind-swatch is-deceased" aria-hidden="true"></span>za zmarłych</button>
+			<button class="kind-toggle" type="button" data-kind="fixed" aria-pressed="false">{{template "repeat-icon"}}stałe</button>
+			<button class="kind-toggle" type="button" data-kind="outside" aria-pressed="false"><span class="kind-swatch is-outside" aria-hidden="true"></span>poza parafią</button>
+			<button class="kind-toggle" type="button" data-kind="hidden" aria-pressed="false"><span class="kind-swatch is-hidden" aria-hidden="true"></span>nie drukuje się</button>
+			<button class="kind-clear" type="button" data-kind-clear hidden>Wyczyść filtry</button>
+			<span class="kind-filter-count" data-kind-count aria-live="polite"></span>
+		</div>
+		<p class="kind-filter-empty" data-kind-empty hidden>W tym tygodniu nie ma intencji wybranego rodzaju.</p>
+		{{- end}}
+
 		<div class="week">
 			{{- range .Days}}
 			<section class="day{{if .IsSelected}} is-selected{{end}}" id="d-{{.Date}}">
@@ -204,6 +219,9 @@
 					</div>
 					{{- end}}
 				</div>
+				{{- if .Masses}}
+				<div class="mass-columns" aria-hidden="true"><span>Godz.</span><span class="mass-columns-row"><span>Nr</span><span>Rodzaj</span><span>Intencja</span><span class="print-state">Druk</span><span class="amount">Ofiara</span><span class="intention-actions"></span></span></div>
+				{{- end}}
 				{{- range .Masses}}
 				{{- $time := .Time}}
 				<div class="mass{{if .IsSelected}} is-selected{{end}}" data-time="{{.TimeValue}}" data-count="{{.ParishFilled}}" data-gregorian="{{.ParishGregorians}}">
@@ -215,10 +233,12 @@
 						{{- if .Parish}}
 						<ol class="intentions">
 							{{- range .Parish}}
-							<li class="intention{{if .IsGregorian}} is-gregorian{{else if .IsDeceased}} is-deceased{{end}}{{if .IsHidden}} is-hidden{{end}}{{if .IsUnpaid}} is-unpaid{{end}}{{if .IsSaved}} is-saved{{end}}{{if .IsEditing}} is-editing{{end}}"{{if .ID}} id="i-{{.ID}}"{{end}}>
+							<li class="intention{{template "row-kind" .}}"{{if .ID}} id="i-{{.ID}}"{{end}}{{with .Kinds}} data-kinds="{{.}}"{{end}}>
 								{{- if .IsPlaceholder}}
 								<span class="number"></span>
+								<span class="kinds"></span>
 								<span class="placeholder">do uzupełnienia</span>
+								<span class="print-state"></span>
 								<span class="amount"></span>
 								<span class="intention-actions">
 									<a class="action" href="{{.EditURL}}" aria-label="Uzupełnij intencję z godz. {{$time}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg><span class="action-label">Uzupełnij</span></a>
@@ -228,7 +248,9 @@
 								</span>
 								{{- else}}
 								<span class="number">{{.Number}}.</span>
-								<span>{{.Content}}{{with .OrderedBy}} <span class="ordered-by">– {{.}}</span>{{end}}{{template "badges" .}}</span>
+								<span class="kinds">{{template "kinds" .}}</span>
+								<span class="intention-text">{{.Content}}{{with .OrderedBy}} <span class="ordered-by">– {{.}}</span>{{end}}</span>
+								{{template "print-state" .}}
 								{{template "amount" .}}
 								<span class="intention-actions">
 									<a class="action" href="{{.EditURL}}" aria-label="Edytuj intencję {{.Number}}. z godz. {{$time}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg><span class="action-label">Edytuj</span></a>
@@ -240,12 +262,15 @@
 						</ol>
 						{{- end}}
 						{{- if .Outside}}
-						<p class="outside-label">Poza Parafią:</p>
+						<div class="outside-pocket">
+						<p class="outside-label"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2 8.2 8 3l6 5.2"/><path d="M4 7.4V13h3.5"/><path d="M10 11h5.2m-2-2 2 2-2 2"/></svg><span class="outside-title">Poza parafią</span> <span class="outside-note">odprawiane gdzie indziej · nie zajmują tej Mszy · na wydruku w nawiasie</span></p>
 						<ol class="intentions outside">
 							{{- range .Outside}}
-							<li class="intention{{if .IsGregorian}} is-gregorian{{else if .IsDeceased}} is-deceased{{end}}{{if .IsHidden}} is-hidden{{end}}{{if .IsUnpaid}} is-unpaid{{end}}{{if .IsSaved}} is-saved{{end}}{{if .IsEditing}} is-editing{{end}}"{{if .ID}} id="i-{{.ID}}"{{end}}>
+							<li class="intention{{template "row-kind" .}}"{{if .ID}} id="i-{{.ID}}"{{end}}{{with .Kinds}} data-kinds="{{.}}"{{end}}>
 								<span class="number">{{.Number}}.</span>
-								<span>{{.Content}}{{with .OrderedBy}} <span class="ordered-by">– {{.}}</span>{{end}}{{template "badges" .}}</span>
+								<span class="kinds">{{template "kinds" .}}</span>
+								<span class="intention-text">({{.Content}}{{with .OrderedBy}} – {{.}}{{end}})</span>
+								{{template "print-state" .}}
 								{{template "amount" .}}
 								<span class="intention-actions">
 									<a class="action" href="{{.EditURL}}" aria-label="Edytuj intencję poza parafią {{.Number}}. z godz. {{$time}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg><span class="action-label">Edytuj</span></a>
@@ -254,6 +279,7 @@
 							</li>
 							{{- end}}
 						</ol>
+						</div>
 						{{- end}}
 						{{- if .SharedWithGregorian}}
 						<p class="mass-warning">Gregorianka powinna być jedyną intencją tej Mszy.</p>
@@ -933,6 +959,7 @@
 {{if and .Amount .IsGregorian}}<span class="amount" title="{{if .SeriesStep}}Ofiara za całą serię (30 Mszy){{else}}Msza gregoriańska{{end}}"><svg class="amount-icon" width="10" height="14" viewBox="0 0 12 16" aria-hidden="true" focusable="false"><path d="M6 .5C7.9 2.6 8.3 4.3 6 6.1 3.7 4.3 4.1 2.6 6 .5z" fill="#D9921E"/><rect x="3.3" y="7.2" width="5.4" height="8.3" rx="1" fill="currentColor"/></svg>{{.Amount}}</span>
 {{- else if .Amount}}<span class="amount">{{.Amount}}</span>
 {{- else if gt .SeriesStep 1}}<span class="amount is-missing" title="Ofiara wpisana przy pierwszej Mszy serii">w serii</span>
+{{- else if .FixedID}}<span class="amount is-missing" title="Stała intencja – nie liczy się jako brak kwoty">—</span>
 {{- else}}<span class="amount is-missing" title="Brak wpisanej kwoty"><span aria-hidden="true">{{if .IsUnpaid}}brak{{else}}—{{end}}</span><span class="visually-hidden">bez kwoty</span></span>
 {{- end}}
 {{- end}}

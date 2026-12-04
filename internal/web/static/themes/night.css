@@ -60,6 +60,15 @@
 	--funeral-line: #3D3266;
 	--funeral-ink: #C7B5FF;
 	--funeral-field: #1A1630;
+	--funeral-row: #1D1832;
+	--funeral-row-line: #3D3266;
+	--funeral-solid: #C7B5FF;
+	--funeral-solid-ink: #1A1630;
+	--gregorian-row: #261C0E;
+	--gregorian-row-line: #6B4A1A;
+	--gregorian-flame: #FFE2A8;
+	--outside-pocket: #18233A;
+	--outside-pocket-line: #33466A;
 	--print-backdrop: #03070F;
 	--shadow: #000000;
 }

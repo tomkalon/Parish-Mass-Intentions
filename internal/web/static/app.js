@@ -868,3 +868,60 @@ if (themeSwitch) {
 		}).catch(() => {});
 	});
 }
+
+const kindFilter = document.querySelector("[data-kind-filter]");
+if (kindFilter) {
+	const active = new Set();
+	const toggles = kindFilter.querySelectorAll("[data-kind]");
+	const clear = kindFilter.querySelector("[data-kind-clear]");
+	const count = kindFilter.querySelector("[data-kind-count]");
+	const empty = document.querySelector("[data-kind-empty]");
+	const rows = document.querySelectorAll(".week .intention");
+
+	const apply = () => {
+		const on = active.size > 0;
+		let shown = 0;
+		let total = 0;
+		rows.forEach((row) => {
+			const placeholder = row.querySelector(".placeholder") !== null;
+			const kinds = (row.dataset.kinds || "").split(" ");
+			const match = !on || (!placeholder && kinds.some((kind) => active.has(kind)));
+			row.classList.toggle("is-filtered", !match);
+			if (!placeholder) {
+				total++;
+				if (match) {
+					shown++;
+				}
+			}
+		});
+		document.querySelectorAll(".week .mass").forEach((mass) => {
+			mass.classList.toggle("is-filtered", on && !mass.querySelector(".intention:not(.is-filtered)"));
+		});
+		document.querySelectorAll(".week .day").forEach((day) => {
+			day.classList.toggle("is-filtered", on && !day.querySelector(".mass:not(.is-filtered)"));
+		});
+		toggles.forEach((toggle) => {
+			toggle.setAttribute("aria-pressed", active.has(toggle.dataset.kind) ? "true" : "false");
+		});
+		clear.hidden = !on;
+		count.textContent = on ? "Pokazano " + shown + " z " + total + " intencji" : "";
+		empty.hidden = !on || shown > 0;
+	};
+
+	toggles.forEach((toggle) => {
+		toggle.addEventListener("click", () => {
+			const kind = toggle.dataset.kind;
+			if (active.has(kind)) {
+				active.delete(kind);
+			} else {
+				active.add(kind);
+			}
+			apply();
+		});
+	});
+	clear.addEventListener("click", () => {
+		active.clear();
+		apply();
+		toggles[0].focus();
+	});
+}

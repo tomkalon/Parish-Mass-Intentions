@@ -3,6 +3,7 @@ package web
 import (
 	"fmt"
 	"strconv"
+	"strings"
 	"time"
 
 	"go-parafia/internal/intentions"
@@ -182,6 +183,9 @@ type intentionView struct {
 	IsFuneral  bool
 	FuneralURL string
 
+	FixedID  int
+	FixedURL string
+
 	IsUnpaid      bool
 	IsSaved       bool
 	IsEditing     bool
@@ -189,6 +193,43 @@ type intentionView struct {
 	IsGregorian   bool
 	IsDeceased    bool
 	IsHidden      bool
+	IsOutside     bool
+}
+
+func (i intentionView) Kinds() string {
+	var kinds []string
+	if i.IsGregorian {
+		kinds = append(kinds, "gregorian")
+	}
+	if i.IsFuneral {
+		kinds = append(kinds, "funeral")
+	}
+	if i.IsDeceased {
+		kinds = append(kinds, "deceased")
+	}
+	if i.FixedID > 0 {
+		kinds = append(kinds, "fixed")
+	}
+	if i.IsOutside {
+		kinds = append(kinds, "outside")
+	}
+	if i.IsHidden {
+		kinds = append(kinds, "hidden")
+	}
+
+	return strings.Join(kinds, " ")
+}
+
+func (i intentionView) DeceasedOnly() bool {
+	return i.IsDeceased && !i.IsGregorian && !i.IsFuneral
+}
+
+func (i intentionView) countsForPayments() bool {
+	return !i.IsPlaceholder && (i.FixedID == 0 || i.Amount > 0)
+}
+
+func (i intentionView) owesOffering() bool {
+	return i.countsForPayments() && i.Amount == 0 && i.SeriesStep <= 1
 }
 
 func newDayView(day time.Time, list []intentions.Intention) dayView {
@@ -247,10 +288,13 @@ func appendIntention(list []intentionView, intention intentions.Intention, week 
 		IsFuneral:  intention.DeceasedID > 0,
 		FuneralURL: funeralLink(week, intention.DeceasedID),
 
+		FixedID: intention.FixedID,
+
 		IsPlaceholder: intention.IsPlaceholder,
 		IsGregorian:   intention.IsGregorian,
 		IsDeceased:    intention.IsDeceased,
 		IsHidden:      intention.IsHidden,
+		IsOutside:     intention.IsOutsideParish,
 	}
 
 	if intention.IsPlaceholder {

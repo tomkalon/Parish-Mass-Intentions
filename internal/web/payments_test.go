@@ -255,6 +255,8 @@ func TestCopyIntentionAmount(t *testing.T) {
 	}
 }
 
+const printedState = `<span class="print-state" title="Intencja pojawi się na wydruku"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 8.5v-5h10v5M7 17H5a2 2 0 0 1-2-2v-4.5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2V15a2 2 0 0 1-2 2h-2"/><rect x="7" y="13.5" width="10" height="7" rx="1"/></svg>tak</span>`
+
 func TestWeekShowsAmounts(t *testing.T) {
 	h := newTestHandler(t, time.Date(2026, 11, 2, 10, 0, 0, 0, intentions.TimeZone))
 	seedPaymentsWeek(t, h.db)
@@ -266,13 +268,17 @@ func TestWeekShowsAmounts(t *testing.T) {
 		`<a class="week-payments" href="/?week=2026-11-09&amp;payments=week" title="Podsumowanie wpłat · kwota wpisana przy 2 z 3 intencji">`,
 		`title="Podsumowanie wpłat · kwota wpisana przy 2 z 3 intencji">250,50`+nbsp+`zł</a>`,
 		`<a class="week-unpaid" href="/?week=2026-11-09&amp;unpaid=1#i-2" title="Zaznacz w tygodniu intencje bez wpisanej kwoty">1 bez kwoty</a>`,
-		`<span>&#43; Jan Kowalski</span>
+		`<span class="intention-text">&#43; Jan Kowalski</span>
+								`+printedState+`
 								<span class="amount">150`+nbsp+`zł</span>`,
-		`<span>Za parafian</span>
+		`<span class="intention-text">Za parafian</span>
+								`+printedState+`
 								<span class="amount is-missing" title="Brak wpisanej kwoty"><span aria-hidden="true">—</span><span class="visually-hidden">bez kwoty</span></span>`,
-		`<span>&#43; Anna Nowak</span>
+		`<span class="intention-text">(&#43; Anna Nowak)</span>
+								<span class="print-state" title="Na wydruku w nawiasie, pod Mszą o tej godzinie">w nawiasie</span>
 								<span class="amount">100,50`+nbsp+`zł</span>`,
 		`<span class="placeholder">do uzupełnienia</span>
+								<span class="print-state"></span>
 								<span class="amount"></span>`,
 	)
 	if strings.Contains(body, "is-unpaid") {

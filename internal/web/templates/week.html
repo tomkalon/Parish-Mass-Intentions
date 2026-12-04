@@ -20,10 +20,10 @@
 				<a class="button button-icon" href="{{.PrevURL}}" aria-label="Poprzedni tydzień" title="Poprzedni tydzień">
 					<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
 				</a>
+				<h1 class="week-title"><a class="week-sheet" href="{{.CalendarURL}}" title="Otwórz kalendarz"><span class="visually-hidden">Tydzień {{.InWords}}</span><span class="week-sheet-band" aria-hidden="true">Tydzień {{.WeekNumber}}</span><span class="week-sheet-body" aria-hidden="true"><span class="week-sheet-days">{{.SheetDays}}</span><span class="week-sheet-month">{{.SheetMonth}} <span class="week-sheet-year">{{.SheetYear}}</span></span></span></a></h1>
 				<a class="button button-icon" href="{{.NextURL}}" aria-label="Następny tydzień" title="Następny tydzień">
 					<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
 				</a>
-				<h1 class="week-title"><a class="week-title-link" href="{{.CalendarURL}}" title="Otwórz kalendarz"><span class="week-title-label">Tydzień</span> {{.InWords}}</a></h1>
 				{{- with .Relation}}
 				<span class="week-relation is-{{.Kind}}">
 					{{- if eq .Kind "current"}}
@@ -39,7 +39,7 @@
 			</div>
 			<div class="toolbar-actions">
 				<details class="week-menu">
-					<summary class="button week-menu-button">Tydzień
+					<summary class="button week-menu-button{{if .WeekMenuAlert}} is-alert{{end}}"{{with .WeekMenuTitle}} title="{{.}}"{{end}}>Tydzień
 						<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6"/></svg>
 					</summary>
 					<div class="week-actions">
@@ -52,9 +52,9 @@
 								<option value="{{.ID}}"{{if eq .ID $.SelectedScheduleID}} selected{{end}}>{{.Name}}</option>
 								{{- end}}
 							</select>
-							<button class="bar-action" type="submit" title="Wczytaj godziny Mszy i stałe intencje z wybranego porządku na ten tydzień">
+							<button class="bar-action{{if .HoursMissing}} is-todo{{end}}" type="submit" title="Wczytaj godziny Mszy i stałe intencje z wybranego porządku na ten tydzień">
 								<span class="bar-action-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg></span>
-								<span class="bar-action-text">Wczytaj godziny Mszy</span>
+								<span class="bar-action-text">Wczytaj godziny Mszy{{if .HoursMissing}} <span class="bar-action-note">jeszcze nie wczytano w tym tygodniu</span>{{end}}</span>
 							</button>
 						</form>
 						{{- end}}
@@ -66,9 +66,9 @@
 								<span class="bar-action-text">Święta pobrane <span class="bar-action-note">{{.When}}</span></span>
 							</button>
 							{{- else}}
-							<button class="bar-action" type="submit" title="Pobierz wspomnienia i święta z GCatholic.org (wymaga internetu)">
+							<button class="bar-action{{if $.FeastsMissing}} is-todo{{end}}" type="submit" title="Pobierz wspomnienia i święta z GCatholic.org (wymaga internetu)">
 								<span class="bar-action-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4M12 12.5v5M9.5 15l2.5 2.5 2.5-2.5"/></svg></span>
-								<span class="bar-action-text">Pobierz święta i wspomnienia</span>
+								<span class="bar-action-text">Pobierz święta i wspomnienia{{if $.FeastsMissing}} <span class="bar-action-note">jeszcze nie pobrano w tym tygodniu</span>{{end}}</span>
 							</button>
 							{{- end}}
 						</form>
@@ -84,7 +84,6 @@
 					<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 8.5v-5h10v5M7 17H5a2 2 0 0 1-2-2v-4.5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2V15a2 2 0 0 1-2 2h-2"/><rect x="7" y="13.5" width="10" height="7" rx="1"/></svg>
 					<span class="toolbar-print-label">Drukuj</span>
 				</a>
-				<a class="button button-primary toolbar-add" href="{{.NewURL}}" title="Dodaj intencję">+ Intencja</a>
 			</div>
 			{{- with .Return}}
 			<div class="toolbar-return">

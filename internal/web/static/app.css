@@ -1282,10 +1282,11 @@ body:has(.toolbar-return) .intention {
 	border-radius: var(--radius-pill);
 	background: transparent;
 	color: var(--accent);
-	font-size: 18px;
-	font-weight: 700;
-	line-height: 1;
 	text-decoration: none;
+}
+
+.add-mass svg {
+	display: block;
 }
 
 .add-mass:hover {

@@ -323,11 +323,29 @@ func TestStaticFiles(t *testing.T) {
 	if got, want := rec.Header().Get("Content-Type"), "text/css; charset=utf-8"; got != want {
 		t.Errorf("Content-Type = %q, want %q", got, want)
 	}
-	if !strings.Contains(rec.Body.String(), "--accent: #7A1F2B;") {
+	if !strings.Contains(rec.Body.String(), "--accent: #1E5FD0;") {
 		t.Error("app.css does not contain the --accent token")
 	}
 	if !strings.Contains(rec.Body.String(), "flex: none;\n\twhite-space: nowrap;") {
 		t.Error("app.css does not keep buttons on one line (flex: none, white-space: nowrap)")
+	}
+}
+
+func TestFontFilesAreEmbedded(t *testing.T) {
+	router := chi.NewRouter()
+	RegisterRoutes(router, nil, Options{})
+
+	for _, name := range []string{"plus-jakarta-sans-latin.woff2", "plus-jakarta-sans-latin-ext.woff2", "OFL.txt"} {
+		req := httptest.NewRequest(http.MethodGet, "/static/fonts/"+name, nil)
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+
+		if rec.Code != http.StatusOK {
+			t.Errorf("%s: status = %d, want %d", name, rec.Code, http.StatusOK)
+		}
+		if strings.HasSuffix(name, ".woff2") && !strings.HasPrefix(rec.Body.String(), "wOF2") {
+			t.Errorf("%s is not a WOFF2 file", name)
+		}
 	}
 }
 
@@ -2821,8 +2839,8 @@ func TestLogo(t *testing.T) {
 	if got, want := rec.Header().Get("Content-Type"), "image/svg+xml"; got != want {
 		t.Errorf("Content-Type = %q, want %q", got, want)
 	}
-	if !strings.Contains(rec.Body.String(), `fill="#7A1F2B"`) {
-		t.Error("logo does not use the accent colour of the app icon")
+	if !strings.Contains(rec.Body.String(), `fill="#8CCBFF"`) {
+		t.Error("logo does not use the sky colour of the app icon")
 	}
 }
 

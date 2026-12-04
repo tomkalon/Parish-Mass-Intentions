@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -56,6 +57,14 @@ type settingsView struct {
 
 	QuickAmounts string
 	QuickPreview []string
+
+	GregorianNotice bool
+	GregorianDays   string
+	GregorianMax    int
+	ExportReminder  bool
+	ExportDays      string
+	ExportMax       int
+	LastExport      string
 
 	Saved   bool
 	Notice  string
@@ -138,6 +147,13 @@ func newSettingsView(setting settings.Setting, schedules []masses.Schedule, week
 	view.QuickAmounts = strings.Join(preview, ", ")
 	view.QuickPreview = preview
 
+	view.GregorianNotice = !setting.GregorianNoticeOff
+	view.GregorianDays = strconv.Itoa(setting.GregorianDays())
+	view.GregorianMax = settings.MaxGregorianNoticeDays
+	view.ExportReminder = !setting.ExportReminderOff
+	view.ExportDays = strconv.Itoa(setting.ExportDays())
+	view.ExportMax = settings.MaxExportReminderDays
+
 	view.Schedules = scheduleItems(schedules, view.Week)
 	view.NewScheduleURL = withWeek("/settings/schedules/new", view.Week)
 	view.RestoreURL = withWeek("/settings?restore=1", view.Week)
@@ -171,7 +187,29 @@ func settingsFromForm(form url.Values) (settings.Setting, map[string]string) {
 	}
 	setting.QuickAmounts = amounts
 
+	if form.Has("notices") {
+		setting.GregorianNoticeOff = form.Get("notice_gregorian") != "on"
+		setting.ExportReminderOff = form.Get("notice_export") != "on"
+		setting.GregorianNoticeDays, message = parseDays(form.Get("gregorian_days"), settings.MaxGregorianNoticeDays)
+		if message != "" {
+			errs["gregorian_days"] = message
+		}
+		setting.ExportReminderDays, message = parseDays(form.Get("export_days"), settings.MaxExportReminderDays)
+		if message != "" {
+			errs["export_days"] = message
+		}
+	}
+
 	return setting, errs
+}
+
+func parseDays(text string, limit int) (int, string) {
+	days, err := strconv.Atoi(strings.TrimSpace(text))
+	if err != nil || days < 1 || days > limit {
+		return 0, fmt.Sprintf("Wpisz liczbę dni od 1 do %d.", limit)
+	}
+
+	return days, ""
 }
 
 const quickAmountsMessage = "Wpisz kwoty w pełnych złotych, oddzielone przecinkami, np. 50, 100, 150."

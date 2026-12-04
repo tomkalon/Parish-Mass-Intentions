@@ -155,8 +155,12 @@ type dayOption struct {
 	Value   string
 	Short   string
 	Date    string
+	Day     int
+	Month   string
 	Checked bool
 }
+
+var monthsShort = [...]string{"sty", "lut", "mar", "kwi", "maj", "cze", "lip", "sie", "wrz", "paź", "lis", "gru"}
 
 type quickAmount struct {
 	Value   string
@@ -203,6 +207,8 @@ func newFormView(start time.Time, day, massTime string) formView {
 			Value: date.Format(intentions.DateLayout),
 			Short: weekdayShortNames[date.Weekday()],
 			Date:  date.Format("2.1"),
+			Day:   date.Day(),
+			Month: monthsShort[date.Month()-1],
 		}
 		if option.Value == day {
 			option.Checked = true

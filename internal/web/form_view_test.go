@@ -25,13 +25,13 @@ func TestNewFormView(t *testing.T) {
 	if len(got.Days) != 7 {
 		t.Fatalf("len(Days) = %d, want 7", len(got.Days))
 	}
-	if want := (dayOption{Value: "2026-11-02", Short: "Pn", Date: "2.11"}); got.Days[0] != want {
+	if want := (dayOption{Value: "2026-11-02", Short: "Pn", Date: "2.11", Day: 2, Month: "lis"}); got.Days[0] != want {
 		t.Errorf("Days[0] = %+v, want %+v", got.Days[0], want)
 	}
-	if want := (dayOption{Value: "2026-11-03", Short: "Wt", Date: "3.11", Checked: true}); got.Days[1] != want {
+	if want := (dayOption{Value: "2026-11-03", Short: "Wt", Date: "3.11", Day: 3, Month: "lis", Checked: true}); got.Days[1] != want {
 		t.Errorf("Days[1] = %+v, want %+v", got.Days[1], want)
 	}
-	if want := (dayOption{Value: "2026-11-08", Short: "Nd", Date: "8.11"}); got.Days[6] != want {
+	if want := (dayOption{Value: "2026-11-08", Short: "Nd", Date: "8.11", Day: 8, Month: "lis"}); got.Days[6] != want {
 		t.Errorf("Days[6] = %+v, want %+v", got.Days[6], want)
 	}
 

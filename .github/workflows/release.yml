@@ -44,9 +44,11 @@ jobs:
         run: |
           title="Intencje Mszalne ${GITHUB_REF_NAME#v}"
           git fetch --force origin "refs/tags/$GITHUB_REF_NAME:refs/tags/$GITHUB_REF_NAME"
+          highest=$(git tag -l 'v*' --sort=-v:refname | head -n 1)
+          if [ "$highest" = "$GITHUB_REF_NAME" ]; then latest=true; else latest=false; fi
           if [ "$(git cat-file -t "$GITHUB_REF_NAME")" = "tag" ]; then
             git tag -l --format='%(contents)' "$GITHUB_REF_NAME" > notes.md
-            gh release create "$GITHUB_REF_NAME" dist/* --title "$title" --notes-file notes.md
+            gh release create "$GITHUB_REF_NAME" dist/* --title "$title" --notes-file notes.md --latest="$latest"
           else
-            gh release create "$GITHUB_REF_NAME" dist/* --title "$title" --generate-notes
+            gh release create "$GITHUB_REF_NAME" dist/* --title "$title" --generate-notes --latest="$latest"
           fi

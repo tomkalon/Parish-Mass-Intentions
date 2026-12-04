@@ -180,7 +180,21 @@
 			</div>
 			{{- end}}
 
-			<div class="search-legend{{if .IsCalendar}} is-bars{{end}}" aria-hidden="true">
+			{{- if .IsCalendar}}
+			<div class="search-legend is-marks">
+				<span aria-hidden="true"><span class="scal-dot is-one"></span>Msza z intencją</span>
+				<span aria-hidden="true"><span class="scal-dot is-free"></span>wolna</span>
+				{{- if .Planned}}
+				<span aria-hidden="true"><span class="scal-dot is-planned"></span>planowana (godziny niewczytane)</span>
+				{{- end}}
+				<span aria-hidden="true"><i>(poza parafią)</i> – nie zajmują Mszy</span>
+				<nav class="segmented marks-switch" aria-label="Wygląd dni w kalendarzu">
+					<a class="segmented-item" href="{{.RingsURL}}"{{if .RingMarks}} aria-current="page"{{end}}>Pierścienie</a>
+					<a class="segmented-item" href="{{.DotsURL}}"{{if not .RingMarks}} aria-current="page"{{end}}>Kropki</a>
+				</nav>
+			</div>
+			{{- else}}
+			<div class="search-legend" aria-hidden="true">
 				<span><span class="facet-swatch is-free"></span>wolna</span>
 				{{- if .Planned}}
 				<span><span class="facet-swatch is-planned"></span>planowana (godziny niewczytane)</span>
@@ -190,6 +204,7 @@
 				<span><span class="facet-swatch is-many"></span>3+</span>
 				<span><i>(poza parafią)</i> – nie zajmują Mszy</span>
 			</div>
+			{{- end}}
 
 			{{- if .Empty}}
 			<div class="search-empty">
@@ -235,8 +250,13 @@
 						<span class="scal-cell is-out"></span>
 						{{- else if .HasMasses}}
 						<a class="scal-cell has-tip{{if .Matches}} is-match{{end}}{{if .Selected}} is-selected{{end}}{{if .IsToday}} is-today{{end}}" href="{{.URL}}" aria-label="{{.Label}}"{{if .Selected}} aria-current="true"{{end}}>
+							{{- if $.RingMarks}}
+							<span class="scal-ring" style="{{.Ring}}" aria-hidden="true"></span>
 							<span class="scal-num">{{.Num}}</span>
-							<span class="scal-bars" aria-hidden="true">{{range .Bars}}<span class="scal-bar is-{{.Kind}}"></span>{{end}}</span>
+							{{- else}}
+							<span class="scal-num">{{.Num}}</span>
+							<span class="scal-dots" aria-hidden="true">{{range .Bars}}<span class="scal-dot is-{{.Kind}}"></span>{{end}}</span>
+							{{- end}}
 							{{- with .Tip}}{{template "daytip" .}}{{end}}
 						</a>
 						{{- else}}

@@ -13,6 +13,11 @@ const (
 	settingID         = 1
 	DefaultParishName = "Parafia pw. Trójcy Przenajświętszej i św. Leopolda w Rzezawie"
 	MaxQuickAmounts   = 6
+
+	DefaultGregorianNoticeDays = 7
+	MaxGregorianNoticeDays     = 60
+	DefaultExportReminderDays  = 30
+	MaxExportReminderDays      = 365
 )
 
 var DefaultQuickAmounts = []intentions.Grosze{5000, 10000, 15000, 20000}
@@ -25,6 +30,30 @@ type Setting struct {
 	FeastImport        FeastImport         `json:"feast_import" gorm:"embedded;embeddedPrefix:feast_import_"`
 	QuickAmounts       []intentions.Grosze `json:"quick_amounts" gorm:"serializer:json"`
 	PrintHidden        string              `json:"print_hidden" gorm:"not null;default:''"`
+	CalendarMarks      string              `json:"calendar_marks" gorm:"not null;default:''"`
+
+	GregorianNoticeOff  bool `json:"gregorian_notice_off" gorm:"not null;default:false"`
+	GregorianNoticeDays int  `json:"gregorian_notice_days" gorm:"not null;default:0"`
+	ExportReminderOff   bool `json:"export_reminder_off" gorm:"not null;default:false"`
+	ExportReminderDays  int  `json:"export_reminder_days" gorm:"not null;default:0"`
+}
+
+// GregorianDays is how many days before the last planned Mass of a gregorian series to warn.
+func (s Setting) GregorianDays() int {
+	if s.GregorianNoticeDays <= 0 {
+		return DefaultGregorianNoticeDays
+	}
+
+	return s.GregorianNoticeDays
+}
+
+// ExportDays is how many days after the last export to remind about a copy on a pendrive.
+func (s Setting) ExportDays() int {
+	if s.ExportReminderDays <= 0 {
+		return DefaultExportReminderDays
+	}
+
+	return s.ExportReminderDays
 }
 
 type FeastImport struct {
@@ -54,6 +83,14 @@ func SaveSchedule(db *gorm.DB, id int) error {
 
 func SavePrintHidden(db *gorm.DB, value string) error {
 	return upsert(db, Setting{PrintHidden: value}, "print_hidden")
+}
+
+func SaveNotices(db *gorm.DB, setting Setting) error {
+	return upsert(db, setting, "gregorian_notice_off", "gregorian_notice_days", "export_reminder_off", "export_reminder_days")
+}
+
+func SaveCalendarMarks(db *gorm.DB, value string) error {
+	return upsert(db, Setting{CalendarMarks: value}, "calendar_marks")
 }
 
 func SaveParish(db *gorm.DB, setting Setting) error {

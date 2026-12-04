@@ -9,7 +9,7 @@ import (
 	"testing"
 )
 
-var searchLinkPattern = regexp.MustCompile(`<a class="button toolbar-search" href="([^"]*)" title="([^"]*)">`)
+var searchLinkPattern = regexp.MustCompile(`<a class="rail-link toolbar-search(?: is-active)?" href="([^"]*)" title="([^"]*)"`)
 
 func weekSearchLink(t *testing.T, h *handler, target string) (url.Values, string) {
 	t.Helper()
@@ -79,10 +79,11 @@ func TestSearchMassOpensPanelThatReturnsToSearch(t *testing.T) {
 				<p>Z wyszukiwania – po zapisaniu wrócisz do wyników.</p>
 				<a class="button button-primary button-return" href="`+html.EscapeString(back)+`" title="Wróć do wyników wyszukiwania bez zapisywania" data-discard>`,
 		`<div class="toolbar-return">
-			<a class="button button-primary button-return" href="`+html.EscapeString(back)+`" title="Wróć do wyników wyszukiwania bez zapisywania" data-discard>`,
+				<a class="button button-primary button-return" href="`+html.EscapeString(back)+`" title="Wróć do wyników wyszukiwania bez zapisywania" data-discard>`,
 	)
-	toolbarEnd := strings.Index(panel, "</nav>")
-	if i := strings.Index(panel, "toolbar-return"); i < strings.Index(panel, `aria-label="Ustawienia"`) || i > toolbarEnd {
+	toolbar := strings.Index(panel, `<nav class="toolbar"`)
+	toolbarEnd := toolbar + strings.Index(panel[toolbar:], "</nav>")
+	if i := strings.Index(panel, "toolbar-return"); i < strings.Index(panel, "toolbar-add") || i > toolbarEnd {
 		t.Error("the way back to search is not on its own line at the end of the toolbar")
 	}
 
@@ -100,7 +101,7 @@ func TestOpenWeekFromSearchKeepsTheWayBackInThatWeek(t *testing.T) {
 	checkBody(t, body, `<a class="button-small search-preview-week" href="/?week=2026-11-30&amp;from=search#d-2026-12-01">`)
 	back, _ := h.searches.url("2026-11-30")
 	button := `<div class="toolbar-return">
-			<a class="button button-primary button-return" href="` + html.EscapeString(back) + `" title="Wróć do wyników wyszukiwania">`
+				<a class="button button-primary button-return" href="` + html.EscapeString(back) + `" title="Wróć do wyników wyszukiwania">`
 
 	for _, target := range []string{
 		"/?week=2026-11-30&from=search",

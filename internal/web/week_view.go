@@ -3,6 +3,7 @@ package web
 import (
 	"fmt"
 	"math"
+	"strconv"
 	"time"
 
 	"go-parafia/internal/intentions"
@@ -40,6 +41,7 @@ type weekView struct {
 
 	Gregorian     *gregorianView
 	Funeral       *funeralView
+	Notices       *noticesView
 	ActiveSeries  int
 	SeriesNotices []seriesNotice
 
@@ -146,8 +148,30 @@ func (v weekView) CalendarURL() string {
 	return calendarURL(v.Week(), v.Start.Year())
 }
 
+func (v weekView) railNav(now time.Time) railNav {
+	active := railWeek
+	switch {
+	case v.Calendar != nil:
+		active = railCalendar
+	case v.PaymentsDialog != nil:
+		active = railPayments
+	case v.Gregorian != nil:
+		active = railGregorian
+	case v.Funeral != nil:
+		active = railFuneral
+	case v.Notices != nil:
+		active = railNotices
+	}
+
+	nav := newRailNav(v.Start, now, active)
+	nav.SearchURL, nav.SearchRemembered = v.SearchURL, v.SearchRemembered
+	nav.ActiveSeries = v.ActiveSeries
+
+	return nav
+}
+
 func (v weekView) HasDialog() bool {
-	return v.Delete != nil || v.Clear != nil || v.Feast != nil || v.Calendar != nil || v.PaymentsDialog != nil || v.Gregorian != nil || v.Funeral != nil
+	return v.Delete != nil || v.Clear != nil || v.Feast != nil || v.Calendar != nil || v.PaymentsDialog != nil || v.Gregorian != nil || v.Funeral != nil || v.Notices != nil
 }
 
 func (v weekView) urlFor(start time.Time) string {
@@ -204,6 +228,42 @@ func forEachIntention(days []dayView, fn func(intention *intentionView)) {
 			}
 		}
 	}
+}
+
+type weekTotals struct {
+	Masses     int
+	Days       int
+	Intentions int
+	Outside    int
+	Free       int
+}
+
+func (v weekView) Totals() weekTotals {
+	var t weekTotals
+	for _, day := range v.Days {
+		stats := day.Stats()
+		t.Masses += stats.Masses
+		t.Intentions += stats.Intentions + stats.Outside
+		t.Outside += stats.Outside
+		t.Free += stats.Free
+		if stats.Masses > 0 {
+			t.Days++
+		}
+	}
+
+	return t
+}
+
+func (t weekTotals) DaysLabel() string {
+	return "w " + countOf(t.Days, "dniu", "dniach", "dniach")
+}
+
+func (t weekTotals) OutsideLabel() string {
+	if t.Outside == 0 {
+		return "wszystkie w parafii"
+	}
+
+	return "w tym " + strconv.Itoa(t.Outside) + " poza parafią"
 }
 
 type emptyMassesNotice struct {

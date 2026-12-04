@@ -15,144 +15,127 @@
 	{{template "draftbar" .Topbar.Draft}}
 	{{- end}}
 	<nav class="toolbar" aria-label="Wybór tygodnia"{{if .HasDialog}} inert{{end}}>
-		<div class="week-pager">
-			<a class="button button-icon" href="{{.PrevURL}}" aria-label="Poprzedni tydzień" title="Poprzedni tydzień">
-				<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
-			</a>
-			<a class="button upcoming" href="{{.UpcomingURL}}"{{if .IsUpcoming}} aria-current="true"{{end}}>Nadchodzący tydzień</a>
-			<a class="button button-icon" href="{{.NextURL}}" aria-label="Następny tydzień" title="Następny tydzień">
-				<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
-			</a>
-		</div>
-		<div class="toolbar-views" role="group" aria-label="Widoki">
-			<a class="button toolbar-search" href="{{.SearchURL}}" title="{{if .SearchRemembered}}Wróć do wyszukiwania{{else}}Szukaj Mszy{{end}}">
-				<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg>
-				<span class="toolbar-label">Szukaj Mszy</span>
-			</a>
-			<a class="button toolbar-calendar{{if .Calendar}} is-open{{end}}" href="{{.CalendarURL}}" title="Kalendarz">
-				<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false">
-					<rect x="3.5" y="5" width="17" height="15.5" rx="2"/>
-					<path d="M3.5 10h17M8 3v4M16 3v4M8 14h2M14 14h2M8 17.5h2"/>
-				</svg>
-				<span class="toolbar-label">Kalendarz</span>
-			</a>
-			<a class="button toolbar-payments{{if .PaymentsDialog}} is-open{{end}}" href="{{.PaymentsURL}}" title="Wpłaty">
-				<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 10v4M18 10v4"/></svg>
-				<span class="toolbar-label">Wpłaty</span>
-			</a>
-			<a class="button toolbar-gregorian{{if .Gregorian}} is-open{{end}}" href="{{.GregorianURL}}" title="Msze gregoriańskie{{with .ActiveSeries}} – w trakcie: {{.}}{{end}}">
-				<svg width="15" height="20" viewBox="0 0 12 16" aria-hidden="true" focusable="false"><path d="M6 .5C7.9 2.6 8.3 4.3 6 6.1 3.7 4.3 4.1 2.6 6 .5z" fill="#D9921E"/><path d="M6 2.6c.8 1 .9 1.8 0 2.6-.9-.8-.8-1.6 0-2.6z" fill="#F6D27A"/><rect x="5.6" y="5.9" width=".8" height="1.4" fill="#5A4636"/><rect x="3.3" y="7.2" width="5.4" height="8.3" rx="1" fill="currentColor"/><rect x="4.2" y="8.2" width="1.1" height="6" rx=".5" fill="#fff" opacity=".35"/></svg>
-				<span class="toolbar-label">Msze gregoriańskie{{with .ActiveSeries}}, w trakcie: {{.}}{{end}}</span>
-				{{- with .ActiveSeries}}
-				<span class="count-badge" aria-hidden="true">{{.}}</span>
+		<div class="toolbar-row">
+			<div class="week-pager">
+				<a class="button button-icon" href="{{.PrevURL}}" aria-label="Poprzedni tydzień" title="Poprzedni tydzień">
+					<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
+				</a>
+				<a class="button button-icon" href="{{.NextURL}}" aria-label="Następny tydzień" title="Następny tydzień">
+					<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+				</a>
+				<h1 class="week-title"><a class="week-title-link" href="{{.CalendarURL}}" title="Otwórz kalendarz"><span class="week-title-label">Tydzień</span> {{.InWords}}</a></h1>
+				{{- with .Relation}}
+				<span class="week-relation is-{{.Kind}}">
+					{{- if eq .Kind "current"}}
+					<svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true" focusable="false"><circle cx="5" cy="5" r="4" fill="currentColor"/></svg>
+					{{- else if eq .Kind "past"}}
+					<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
+					{{- else}}
+					<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+					{{- end}}
+					{{.Text}}
+				</span>
 				{{- end}}
-			</a>
-			<a class="button toolbar-funeral{{if .Funeral}} is-open{{end}}" href="{{.FuneralURL}}" title="Po pogrzebie – Msze zamówione za zmarłych">
-				<svg width="18" height="20" viewBox="0 0 18 20" aria-hidden="true" focusable="false"><path d="M9 1.5v17M3.5 6.5h11" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
-				<span class="toolbar-label">Po pogrzebie</span>
-			</a>
+			</div>
+			<div class="toolbar-actions">
+				<details class="week-menu">
+					<summary class="button week-menu-button">Tydzień
+						<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6"/></svg>
+					</summary>
+					<div class="week-actions">
+						{{- if .Schedules}}
+						<form class="schedule-load" method="post" action="/slots">
+							<input type="hidden" name="week" value="{{.Week}}">
+							<label for="schedule">Porządek mszy</label>
+							<select class="select" id="schedule" name="schedule">
+								{{- range .Schedules}}
+								<option value="{{.ID}}"{{if eq .ID $.SelectedScheduleID}} selected{{end}}>{{.Name}}</option>
+								{{- end}}
+							</select>
+							<button class="bar-action" type="submit" title="Wczytaj godziny Mszy i stałe intencje z wybranego porządku na ten tydzień">
+								<span class="bar-action-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg></span>
+								<span class="bar-action-text">Wczytaj godziny Mszy</span>
+							</button>
+						</form>
+						{{- end}}
+						<form method="post" action="/feasts/import" data-busy="Pobieram święta…">
+							<input type="hidden" name="week" value="{{.Week}}">
+							{{- with .FeastImport}}
+							<button class="bar-action feast-done" type="submit" title="{{.Title}}">
+								<span class="bar-action-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4M8.5 15l2.5 2.5 4.5-4.5"/></svg></span>
+								<span class="bar-action-text">Święta pobrane <span class="bar-action-note">{{.When}}</span></span>
+							</button>
+							{{- else}}
+							<button class="bar-action" type="submit" title="Pobierz wspomnienia i święta z GCatholic.org (wymaga internetu)">
+								<span class="bar-action-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4M12 12.5v5M9.5 15l2.5 2.5 2.5-2.5"/></svg></span>
+								<span class="bar-action-text">Pobierz święta i wspomnienia</span>
+							</button>
+							{{- end}}
+						</form>
+						{{- if not .IsEmpty}}
+						<a class="button button-soft-danger week-clear" href="{{.ClearURL}}">
+							<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 6.5h16M9.5 6.5V4h5v2.5M6.5 6.5l.9 12.6A1.5 1.5 0 0 0 8.9 20.5h6.2a1.5 1.5 0 0 0 1.5-1.4l.9-12.6M10 10.5v6M14 10.5v6"/></svg>
+							Wyczyść tydzień
+						</a>
+						{{- end}}
+					</div>
+				</details>
+				<a class="button toolbar-print" href="{{.PrintURL}}" title="Wydruk tego tygodnia">
+					<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 8.5v-5h10v5M7 17H5a2 2 0 0 1-2-2v-4.5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2V15a2 2 0 0 1-2 2h-2"/><rect x="7" y="13.5" width="10" height="7" rx="1"/></svg>
+					<span class="toolbar-print-label">Drukuj</span>
+				</a>
+				<a class="button button-primary toolbar-add" href="{{.NewURL}}" title="Dodaj intencję">+ Intencja</a>
+			</div>
+			{{- with .Return}}
+			<div class="toolbar-return">
+				<a class="button button-primary button-return" href="{{.URL}}" title="{{.Title}}"{{if .Discard}} data-discard{{end}}>
+					<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
+					Wróć do wyszukiwania
+				</a>
+			</div>
+			{{- end}}
 		</div>
-		<a class="button toolbar-print" href="{{.PrintURL}}" title="Wydruk tego tygodnia">
-			<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 8.5v-5h10v5M7 17H5a2 2 0 0 1-2-2v-4.5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2V15a2 2 0 0 1-2 2h-2"/><rect x="7" y="13.5" width="10" height="7" rx="1"/></svg>
-			<span class="toolbar-print-label">Drukuj</span>
-		</a>
-		<a class="button button-primary toolbar-add" href="{{.NewURL}}" title="Dodaj intencję">+ Intencja</a>
-		<a class="button button-icon" href="{{.SettingsURL}}" aria-label="Ustawienia" title="Ustawienia">
-			<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-				<g fill="currentColor">
-				<rect x="10.25" y="1" width="3.5" height="6" rx="1"/>
-				<rect x="10.25" y="1" width="3.5" height="6" rx="1" transform="rotate(45 12 12)"/>
-				<rect x="10.25" y="1" width="3.5" height="6" rx="1" transform="rotate(90 12 12)"/>
-				<rect x="10.25" y="1" width="3.5" height="6" rx="1" transform="rotate(135 12 12)"/>
-				<rect x="10.25" y="1" width="3.5" height="6" rx="1" transform="rotate(180 12 12)"/>
-				<rect x="10.25" y="1" width="3.5" height="6" rx="1" transform="rotate(225 12 12)"/>
-				<rect x="10.25" y="1" width="3.5" height="6" rx="1" transform="rotate(270 12 12)"/>
-				<rect x="10.25" y="1" width="3.5" height="6" rx="1" transform="rotate(315 12 12)"/>
-				</g>
-				<circle cx="12" cy="12" r="6.25" fill="none" stroke="currentColor" stroke-width="3.5"/>
-			</svg>
-		</a>
-		{{- with .Return}}
-		<div class="toolbar-return">
-			<a class="button button-primary button-return" href="{{.URL}}" title="{{.Title}}"{{if .Discard}} data-discard{{end}}>
-				<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
-				Wróć do wyszukiwania
-			</a>
-		</div>
-		{{- end}}
+		<ol class="day-strip">
+			{{- range .Days}}
+			<li><a class="day-chip{{if .IsSelected}} is-selected{{end}}{{if .Stats.Free}} has-free{{end}}" href="#d-{{.Date}}" data-day="{{.Date}}"><span class="day-chip-name">{{.ShortName}} {{.DayNumber}}</span><span class="day-chip-status">{{.StripStatus}}</span></a></li>
+			{{- end}}
+		</ol>
 	</nav>
 
 	<main{{if .HasDialog}} inert{{end}}>
-		<div class="week-heading">
-			<span class="week-heading-icon" aria-hidden="true">
-				<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" focusable="false">
-					<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/>
-					<path d="M3.5 10h17M8 3v4M16 3v4"/>
-					<rect x="6.5" y="13" width="11" height="3.5" rx="1" fill="currentColor" stroke="none"/>
-				</svg>
-			</span>
-			<h1 class="week-title"><span class="week-title-label">Tydzień</span> {{.InWords}}</h1>
-			{{- with .Relation}}
-			<span class="week-relation is-{{.Kind}}">
-				{{- if eq .Kind "current"}}
-				<svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true" focusable="false"><circle cx="5" cy="5" r="4" fill="currentColor"/></svg>
-				{{- else if eq .Kind "past"}}
-				<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
-				{{- else}}
-				<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
-				{{- end}}
-				{{.Text}}
-			</span>
-			{{- end}}
+		{{- if not .IsEmpty}}
+		{{- $totals := .Totals}}
+		<dl class="week-tiles">
+			<div class="week-tile">
+				<dt>Msze w tygodniu</dt>
+				<dd class="week-tile-value">{{$totals.Masses}}</dd>
+				<dd class="week-tile-note">{{$totals.DaysLabel}}</dd>
+			</div>
+			<div class="week-tile">
+				<dt>Intencje</dt>
+				<dd class="week-tile-value">{{$totals.Intentions}}</dd>
+				<dd class="week-tile-note">{{$totals.OutsideLabel}}</dd>
+			</div>
+			<div class="week-tile{{if $totals.Free}} is-alert{{end}}">
+				<dt>Msze bez intencji</dt>
+				<dd class="week-tile-value">{{$totals.Free}}</dd>
+				<dd class="week-tile-note">{{with .EmptyMasses}}<a href="{{.URL}}">Pokaż w tygodniu</a>{{else}}wszystkie uzupełnione{{end}}</dd>
+			</div>
 			{{- with .WeekPayments}}
-			<a class="week-payments" href="{{.URL}}" title="{{.Title}}">
-				<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/></svg>
-				Wpłaty <strong>{{.Total}}</strong>
-				<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 6l6 6-6 6"/></svg>
-			</a>
-			{{- if .Unpaid}}
-			<a class="week-unpaid{{if .ShowUnpaid}} is-active{{end}}" href="{{.UnpaidURL}}" title="{{if .ShowUnpaid}}Wyłącz zaznaczenie intencji bez kwoty{{else}}Zaznacz w tygodniu intencje bez wpisanej kwoty{{end}}">{{.UnpaidLabel}}</a>
-			{{- end}}
-			{{- end}}
-		</div>
-
-		<div class="week-actions">
-			{{- if .Schedules}}
-			<form class="schedule-load" method="post" action="/slots">
-				<input type="hidden" name="week" value="{{.Week}}">
-				<label for="schedule">Porządek mszy</label>
-				<select class="select" id="schedule" name="schedule">
-					{{- range .Schedules}}
-					<option value="{{.ID}}"{{if eq .ID $.SelectedScheduleID}} selected{{end}}>{{.Name}}</option>
+			<div class="week-tile">
+				<dt>Wpłaty</dt>
+				<dd class="week-tile-value"><a class="week-payments" href="{{.URL}}" title="{{.Title}}">{{.Total}}</a></dd>
+				<dd class="week-tile-note">
+					{{- if .Unpaid}}
+					<a class="week-unpaid{{if .ShowUnpaid}} is-active{{end}}" href="{{.UnpaidURL}}" title="{{if .ShowUnpaid}}Wyłącz zaznaczenie intencji bez kwoty{{else}}Zaznacz w tygodniu intencje bez wpisanej kwoty{{end}}">{{.UnpaidLabel}}</a>
+					{{- else}}
+					przy każdej intencji
 					{{- end}}
-				</select>
-				<button class="bar-action" type="submit" title="Wczytaj godziny Mszy i stałe intencje z wybranego porządku na ten tydzień">
-					<span class="bar-action-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg></span>
-					<span class="bar-action-text">Wczytaj<br>godziny Mszy</span>
-				</button>
-			</form>
+				</dd>
+			</div>
 			{{- end}}
-			<form method="post" action="/feasts/import" data-busy="Pobieram święta…">
-				<input type="hidden" name="week" value="{{.Week}}">
-				{{- with .FeastImport}}
-				<button class="bar-action feast-done" type="submit" title="{{.Title}}">
-					<span class="bar-action-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4M8.5 15l2.5 2.5 4.5-4.5"/></svg></span>
-					<span class="bar-action-text">Święta pobrane<br><span class="bar-action-note">{{.When}}</span></span>
-				</button>
-				{{- else}}
-				<button class="bar-action" type="submit" title="Pobierz wspomnienia i święta z GCatholic.org (wymaga internetu)">
-					<span class="bar-action-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4M12 12.5v5M9.5 15l2.5 2.5 2.5-2.5"/></svg></span>
-					<span class="bar-action-text">Pobierz święta<br>i wspomnienia</span>
-				</button>
-				{{- end}}
-			</form>
-			{{- if not .IsEmpty}}
-			<a class="button button-soft-danger week-clear" href="{{.ClearURL}}">
-				<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 6.5h16M9.5 6.5V4h5v2.5M6.5 6.5l.9 12.6A1.5 1.5 0 0 0 8.9 20.5h6.2a1.5 1.5 0 0 0 1.5-1.4l.9-12.6M10 10.5v6M14 10.5v6"/></svg>
-				Wyczyść tydzień
-			</a>
-			{{- end}}
-		</div>
+		</dl>
+		{{- end}}
 
 		{{- with .Undo}}
 		<form class="week-notice undo-bar" method="post" action="{{.Action}}" role="status">
@@ -162,9 +145,6 @@
 		</form>
 		{{- end}}
 
-		{{- with .EmptyMasses}}
-		<p class="week-notice" role="status"><span>{{.Text}}</span> <a href="{{.URL}}">Pokaż</a></p>
-		{{- end}}
 
 		{{- range .SeriesNotices}}
 		<p class="week-notice is-series" role="status"><span>Seria gregoriańska <strong>{{.Name}}</strong> {{.Text}}</span> <a href="{{.URL}}">Pokaż serię</a></p>
@@ -188,9 +168,11 @@
 		<div class="week">
 			{{- range .Days}}
 			<section class="day{{if .IsSelected}} is-selected{{end}}" id="d-{{.Date}}">
+				<div class="day-date" aria-hidden="true"><span class="day-date-short">{{.ShortName}}</span><span class="day-date-num">{{.DayNumber}}</span><span class="day-date-month">{{.Month}}</span></div>
+				<div class="day-body">
 				<div class="day-header">
 					<div class="day-title">
-						<h2 class="day-name">{{.Label}}</h2>
+						<h2 class="day-name">{{.Weekday}}<span class="visually-hidden"> {{.ShortDate}}</span></h2>
 						{{- if .Feast}}
 						<span class="feast">{{.Feast}}</span>
 						<a class="feast-link" href="{{.FeastURL}}" aria-label="Zmień wspomnienie lub święto – {{.Label}}">Zmień</a>
@@ -233,9 +215,9 @@
 								<span class="placeholder">do uzupełnienia</span>
 								<span class="amount"></span>
 								<span class="intention-actions">
-									<a class="action" href="{{.EditURL}}" aria-label="Uzupełnij intencję z godz. {{$time}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>Uzupełnij</a>
+									<a class="action" href="{{.EditURL}}" aria-label="Uzupełnij intencję z godz. {{$time}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg><span class="action-label">Uzupełnij</span></a>
 									{{- if .ID}}
-									<a class="action action-delete" href="{{.DeleteURL}}" aria-label="Usuń nieuzupełnioną intencję z godz. {{$time}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 6.5h16M9.5 6.5V4h5v2.5M6.5 6.5l.9 12.6A1.5 1.5 0 0 0 8.9 20.5h6.2a1.5 1.5 0 0 0 1.5-1.4l.9-12.6M10 10.5v6M14 10.5v6"/></svg>Usuń</a>
+									<a class="action action-delete" href="{{.DeleteURL}}" aria-label="Usuń nieuzupełnioną intencję z godz. {{$time}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 6.5h16M9.5 6.5V4h5v2.5M6.5 6.5l.9 12.6A1.5 1.5 0 0 0 8.9 20.5h6.2a1.5 1.5 0 0 0 1.5-1.4l.9-12.6M10 10.5v6M14 10.5v6"/></svg><span class="action-label">Usuń</span></a>
 									{{- end}}
 								</span>
 								{{- else}}
@@ -243,8 +225,8 @@
 								<span>{{.Content}}{{with .OrderedBy}} <span class="ordered-by">– {{.}}</span>{{end}}{{template "badges" .}}</span>
 								{{template "amount" .}}
 								<span class="intention-actions">
-									<a class="action" href="{{.EditURL}}" aria-label="Edytuj intencję {{.Number}}. z godz. {{$time}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>Edytuj</a>
-									<a class="action action-delete" href="{{.DeleteURL}}" aria-label="Usuń intencję {{.Number}}. z godz. {{$time}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 6.5h16M9.5 6.5V4h5v2.5M6.5 6.5l.9 12.6A1.5 1.5 0 0 0 8.9 20.5h6.2a1.5 1.5 0 0 0 1.5-1.4l.9-12.6M10 10.5v6M14 10.5v6"/></svg>Usuń</a>
+									<a class="action" href="{{.EditURL}}" aria-label="Edytuj intencję {{.Number}}. z godz. {{$time}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg><span class="action-label">Edytuj</span></a>
+									<a class="action action-delete" href="{{.DeleteURL}}" aria-label="Usuń intencję {{.Number}}. z godz. {{$time}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 6.5h16M9.5 6.5V4h5v2.5M6.5 6.5l.9 12.6A1.5 1.5 0 0 0 8.9 20.5h6.2a1.5 1.5 0 0 0 1.5-1.4l.9-12.6M10 10.5v6M14 10.5v6"/></svg><span class="action-label">Usuń</span></a>
 								</span>
 								{{- end}}
 							</li>
@@ -260,8 +242,8 @@
 								<span>{{.Content}}{{with .OrderedBy}} <span class="ordered-by">– {{.}}</span>{{end}}{{template "badges" .}}</span>
 								{{template "amount" .}}
 								<span class="intention-actions">
-									<a class="action" href="{{.EditURL}}" aria-label="Edytuj intencję poza parafią {{.Number}}. z godz. {{$time}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>Edytuj</a>
-									<a class="action action-delete" href="{{.DeleteURL}}" aria-label="Usuń intencję poza parafią {{.Number}}. z godz. {{$time}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 6.5h16M9.5 6.5V4h5v2.5M6.5 6.5l.9 12.6A1.5 1.5 0 0 0 8.9 20.5h6.2a1.5 1.5 0 0 0 1.5-1.4l.9-12.6M10 10.5v6M14 10.5v6"/></svg>Usuń</a>
+									<a class="action" href="{{.EditURL}}" aria-label="Edytuj intencję poza parafią {{.Number}}. z godz. {{$time}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg><span class="action-label">Edytuj</span></a>
+									<a class="action action-delete" href="{{.DeleteURL}}" aria-label="Usuń intencję poza parafią {{.Number}}. z godz. {{$time}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 6.5h16M9.5 6.5V4h5v2.5M6.5 6.5l.9 12.6A1.5 1.5 0 0 0 8.9 20.5h6.2a1.5 1.5 0 0 0 1.5-1.4l.9-12.6M10 10.5v6M14 10.5v6"/></svg><span class="action-label">Usuń</span></a>
 								</span>
 							</li>
 							{{- end}}
@@ -275,6 +257,7 @@
 				{{- else}}
 				<p class="empty">brak intencji</p>
 				{{- end}}
+				</div>
 			</section>
 			{{- end}}
 		</div>
@@ -432,6 +415,47 @@
 				</a>
 			</div>
 			{{- end}}
+		</div>
+	</div>
+	{{- end}}
+
+	{{- with .Notices}}
+	<div class="dialog-backdrop">
+		<div class="dialog dialog-notices" role="dialog" aria-modal="true" aria-labelledby="notices-title">
+			<div class="notices-header">
+				<h2 class="dialog-title" id="notices-title">Powiadomienia</h2>
+				<a class="panel-close" href="{{.CloseURL}}" aria-label="Zamknij powiadomienia" data-close>×</a>
+			</div>
+			{{- range .List}}
+			<section class="notice-card is-{{.Kind}}{{if .Urgent}} is-urgent{{end}}">
+				<span class="notice-icon" aria-hidden="true">
+					{{- if eq .Kind "gregorian"}}
+					<svg width="16" height="22" viewBox="0 0 12 16" focusable="false"><path d="M6 .5C7.9 2.6 8.3 4.3 6 6.1 3.7 4.3 4.1 2.6 6 .5z" fill="#F08A00"/><rect x="3.3" y="7.2" width="5.4" height="8.3" rx="1" fill="currentColor"/></svg>
+					{{- else}}
+					<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M9 2.5h6v5H9z"/><rect x="6" y="7.5" width="12" height="14" rx="2.5"/><path d="M10 12h4"/></svg>
+					{{- end}}
+				</span>
+				<div class="notice-body">
+					<h3 class="notice-title">{{.Title}}</h3>
+					<p class="notice-text">{{.Text}}</p>
+					<div class="notice-actions">
+						{{- range .Actions}}
+						{{- if .Post}}
+						<form method="post" action="{{.URL}}">
+							<input type="hidden" name="week" value="{{$.Week}}">
+							<button class="button{{if .Primary}} button-primary{{end}}" type="submit">{{.Label}}</button>
+						</form>
+						{{- else}}
+						<a class="button{{if .Primary}} button-primary{{end}}" href="{{.URL}}">{{.Label}}</a>
+						{{- end}}
+						{{- end}}
+					</div>
+				</div>
+			</section>
+			{{- else}}
+			<p class="notices-empty">Brak powiadomień – wszystko w porządku.</p>
+			{{- end}}
+			<p class="notices-settings"><a href="{{.SettingsURL}}">Ustawienia powiadomień</a></p>
 		</div>
 	</div>
 	{{- end}}

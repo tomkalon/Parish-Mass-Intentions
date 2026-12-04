@@ -81,6 +81,37 @@ if (draftForm) {
 	}
 }
 
+const railToggle = document.querySelector("[data-rail-toggle]");
+if (railToggle) {
+	const setRail = (open) => {
+		document.documentElement.classList.toggle("rail-open", open);
+		railToggle.setAttribute("aria-expanded", String(open));
+		railToggle.title = open ? "Zwiń menu" : "Rozwiń menu";
+	};
+	setRail(localStorage.getItem("rail-open") === "1");
+	railToggle.addEventListener("click", () => {
+		const open = !document.documentElement.classList.contains("rail-open");
+		localStorage.setItem("rail-open", open ? "1" : "0");
+		setRail(open);
+	});
+}
+
+const weekMenu = document.querySelector(".week-menu");
+if (weekMenu) {
+	document.addEventListener("click", (event) => {
+		if (weekMenu.open && !weekMenu.contains(event.target)) {
+			weekMenu.open = false;
+		}
+	});
+	weekMenu.addEventListener("keydown", (event) => {
+		if (event.key === "Escape" && weekMenu.open) {
+			event.stopPropagation();
+			weekMenu.open = false;
+			weekMenu.querySelector("summary").focus();
+		}
+	});
+}
+
 const selectedDay = document.querySelector(".day.is-selected");
 if (selectedDay) {
 	selectedDay.scrollIntoView({ block: "start" });
@@ -108,6 +139,9 @@ if (form) {
 			for (const mass of section.querySelectorAll(".mass")) {
 				mass.classList.toggle("is-selected", selected && mass.dataset.time === time);
 			}
+		}
+		for (const chip of document.querySelectorAll(".day-chip")) {
+			chip.classList.toggle("is-selected", chip.dataset.day === day);
 		}
 
 		if (event.target.name === "day") {

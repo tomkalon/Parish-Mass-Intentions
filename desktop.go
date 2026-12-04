@@ -95,7 +95,7 @@ func run(router http.Handler, dataDir string, backups *backup.Backups) error {
 		Height:           800,
 		MinWidth:         1024,
 		MinHeight:        700,
-		BackgroundColour: &options.RGBA{R: 0xF6, G: 0xF1, B: 0xE9, A: 0xFF},
+		BackgroundColour: &options.RGBA{R: 0x0B, G: 0x24, B: 0x47, A: 0xFF},
 		AssetServer:      &assetserver.Options{Handler: router},
 		Windows:          &windows.Options{WebviewUserDataPath: filepath.Join(dataDir, "webview")},
 		OnStartup:        window.startup,

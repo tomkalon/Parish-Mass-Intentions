@@ -44,7 +44,7 @@
 					{{- range .Days}}
 					<div class="day-tile">
 						<input type="radio" id="day-{{.Value}}" name="day" value="{{.Value}}"{{if .Checked}} checked{{end}} required>
-						<label for="day-{{.Value}}"><span class="short">{{.Short}}</span><span class="date">{{.Date}}</span></label>
+						<label for="day-{{.Value}}"><span class="short">{{.Short}}</span><span class="date">{{.Day}}</span><span class="month">{{.Month}}</span></label>
 					</div>
 					{{- end}}
 				</div>

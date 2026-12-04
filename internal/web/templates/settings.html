@@ -26,6 +26,7 @@
 					<li><a href="#parafia">Parafia</a></li>
 					<li><a href="#wplaty">Wpłaty</a></li>
 					<li><a href="#swieta">Święta z GCatholic</a></li>
+					<li><a href="#powiadomienia">Powiadomienia</a></li>
 					<li><a href="#porzadki">Porządki Mszy</a></li>
 					<li><a href="#kosz">Kosz</a></li>
 					<li><a href="#kopia">Kopia danych</a></li>
@@ -132,6 +133,44 @@
 						{{- range .Kinds}}
 						<label class="checkbox"><input type="checkbox" name="import" value="{{.Value}}"{{if .Checked}} checked{{end}}> <span>{{.Label}}{{with .Hint}}<span class="checkbox-hint">{{.}}</span>{{end}}</span></label>
 						{{- end}}
+						</div>
+
+						<div class="settings-section-actions">
+							<button class="button button-primary" type="submit">Zapisz</button>
+						</div>
+					</section>
+
+					<section class="settings-section" id="powiadomienia" aria-labelledby="notices-title">
+						<header class="settings-section-head">
+							<h2 class="settings-heading" id="notices-title">Powiadomienia</h2>
+							<p class="hint">Przypomnienia pod dzwonkiem w menu po lewej. Znikają same, gdy sprawa jest załatwiona.</p>
+						</header>
+						<input type="hidden" name="notices" value="1">
+
+						<div class="notice-setting">
+							<label class="checkbox"><input type="checkbox" name="notice_gregorian"{{if .GregorianNotice}} checked{{end}}> <span>Kończące się Msze gregoriańskie</span></label>
+							<div class="notice-days">
+								<label for="gregorian_days">Uprzedzaj na</label>
+								<input class="input input-days{{if .Errors.gregorian_days}} is-invalid{{end}}" type="number" id="gregorian_days" name="gregorian_days" value="{{.GregorianDays}}" min="1" max="{{.GregorianMax}}"{{if .Errors.gregorian_days}} aria-invalid="true" aria-describedby="gregorian_days-error"{{end}}>
+								<span>dni przed ostatnią zapisaną Mszą serii</span>
+							</div>
+							{{- with .Errors.gregorian_days}}
+							<p class="field-error" id="gregorian_days-error">{{.}}</p>
+							{{- end}}
+							<p class="hint">Gdy seria nie ma jeszcze 30 Mszy, a zapisane wkrótce się skończą – żeby nie powstała przerwa.</p>
+						</div>
+
+						<div class="notice-setting">
+							<label class="checkbox"><input type="checkbox" name="notice_export"{{if .ExportReminder}} checked{{end}}> <span>Kopia danych na pendrive</span></label>
+							<div class="notice-days">
+								<label for="export_days">Przypominaj co</label>
+								<input class="input input-days{{if .Errors.export_days}} is-invalid{{end}}" type="number" id="export_days" name="export_days" value="{{.ExportDays}}" min="1" max="{{.ExportMax}}"{{if .Errors.export_days}} aria-invalid="true" aria-describedby="export_days-error"{{end}}>
+								<span>dni</span>
+							</div>
+							{{- with .Errors.export_days}}
+							<p class="field-error" id="export_days-error">{{.}}</p>
+							{{- end}}
+							<p class="hint">Kopią jest każde „Eksportuj dane” w sekcji Kopia danych. Ostatnia: {{.LastExport}}.</p>
 						</div>
 
 						<div class="settings-section-actions">

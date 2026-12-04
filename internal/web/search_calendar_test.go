@@ -43,7 +43,7 @@ func TestSearchCalendarView(t *testing.T) {
 		`<span class="search-preview-status is-planned">planowana</span>`,
 		`<span class="search-preview-note">pasuje do filtrów</span>`,
 		`<a class="scal-cell has-tip is-match" href="/search?day=2026-11-23&amp;n=0&amp;period=m1&amp;planned=1&amp;schedule=1&amp;skipgreg=1&amp;view=calendar&amp;week=2026-11-23#podglad" aria-label="Poniedziałek 23.11: 2 Msze, pasuje 1">`,
-		`<span class="scal-bars" aria-hidden="true"><span class="scal-bar is-free"></span><span class="scal-bar is-one"></span></span>`,
+		`<span class="scal-ring" style="background: conic-gradient(#F08A00 0.0deg 170.0deg, transparent 170.0deg 180.0deg, #1E3A66 180.0deg 350.0deg, transparent 350.0deg 360.0deg)" aria-hidden="true"></span>`,
 		`<span class="day-tip-title">Poniedziałek 23.11.</span>`,
 		`<span class="day-tip-summary">2 Msze · 1 intencja · 1 wolna <i>(&#43;1 poza parafią)</i></span>`,
 		`<span class="scal-cell is-none"><span class="scal-num">18</span></span>`,
@@ -104,4 +104,41 @@ func TestSearchFiltersResetChosenDay(t *testing.T) {
 		t.Error("removing a filter keeps the chosen day")
 	}
 	checkBody(t, body, `<a class="search-filter-chip" href="/search?period=m1&amp;planned=1&amp;schedule=1&amp;view=calendar&amp;week=2026-11-23" aria-label="Usuń filtr: Wolne">`)
+}
+
+func TestSearchCalendarDotsAreRemembered(t *testing.T) {
+	h := newTestHandler(t, searchNow)
+	seedSearchData(t, h)
+
+	body := getSearch(t, h, "/search?period=m1&n=0&view=calendar&marks=dots")
+	checkBody(t, body,
+		`<span class="scal-dots" aria-hidden="true"><span class="scal-dot is-free"></span><span class="scal-dot is-one"></span></span>`,
+		`<a class="segmented-item" href="/search?n=0&amp;period=m1&amp;schedule=1&amp;view=calendar&amp;week=2026-11-23&amp;marks=dots" aria-current="page">Kropki</a>`,
+	)
+	if strings.Contains(body, "scal-ring") {
+		t.Error("rings are shown after choosing dots")
+	}
+
+	later := getSearch(t, h, "/search?period=m1&n=0&view=calendar")
+	if !strings.Contains(later, `class="scal-dots"`) || strings.Contains(later, "scal-ring") {
+		t.Error("the choice of dots is not remembered for the next search")
+	}
+
+	back := getSearch(t, h, "/search?period=m1&n=0&view=calendar&marks=rings")
+	if !strings.Contains(back, "scal-ring") {
+		t.Error("switching back to rings does not show rings")
+	}
+}
+
+func TestRingStyle(t *testing.T) {
+	if got := ringStyle(nil); got != "" {
+		t.Errorf("ringStyle(nil) = %q, want empty", got)
+	}
+	if got, want := ringStyle([]searchBar{{Kind: "one"}}), "background: conic-gradient(#1E3A66 0.0deg 360.0deg, transparent 360.0deg 360.0deg)"; string(got) != want {
+		t.Errorf("one Mass: %q, want %q", got, want)
+	}
+	six := ringStyle([]searchBar{{Kind: "one"}, {Kind: "one"}, {Kind: "two"}, {Kind: "free"}, {Kind: "free"}, {Kind: "planned"}})
+	if got := strings.Count(string(six), "transparent"); got != 6 {
+		t.Errorf("six Masses give %d gaps, want 6: %s", got, six)
+	}
 }

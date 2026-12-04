@@ -103,17 +103,17 @@ func TestWeekDefaultsToUpcomingWeek(t *testing.T) {
 		{
 			name:        "thursday shows the week from next monday",
 			now:         time.Date(2026, 10, 29, 10, 0, 0, 0, intentions.TimeZone),
-			wantHeading: `<h1 class="week-title"><span class="week-title-label">Tydzień</span> 2 – 8 listopada 2026</h1>`,
+			wantHeading: `<span class="week-title-label">Tydzień</span> 2 – 8 listopada 2026</a></h1>`,
 		},
 		{
 			name:        "monday shows the week from next monday",
 			now:         time.Date(2026, 11, 2, 7, 0, 0, 0, intentions.TimeZone),
-			wantHeading: `<h1 class="week-title"><span class="week-title-label">Tydzień</span> 9 – 15 listopada 2026</h1>`,
+			wantHeading: `<span class="week-title-label">Tydzień</span> 9 – 15 listopada 2026</a></h1>`,
 		},
 		{
 			name:        "sunday shows the week from the next day",
 			now:         time.Date(2026, 11, 8, 20, 0, 0, 0, intentions.TimeZone),
-			wantHeading: `<h1 class="week-title"><span class="week-title-label">Tydzień</span> 9 – 15 listopada 2026</h1>`,
+			wantHeading: `<span class="week-title-label">Tydzień</span> 9 – 15 listopada 2026</a></h1>`,
 		},
 	}
 
@@ -152,7 +152,7 @@ func TestWeekSelectedByQuery(t *testing.T) {
 	for _, want := range []string{
 		`<link rel="stylesheet" href="/static/app.css">`,
 		`<script src="/static/app.js" defer></script>`,
-		`<h1 class="week-title"><span class="week-title-label">Tydzień</span> 9 – 15 listopada 2026</h1>`,
+		`<span class="week-title-label">Tydzień</span> 9 – 15 listopada 2026</a></h1>`,
 		`href="/?week=2026-11-02"`,
 		`href="/?week=2026-11-16"`,
 		`id="d-2026-11-09"`,
@@ -323,11 +323,29 @@ func TestStaticFiles(t *testing.T) {
 	if got, want := rec.Header().Get("Content-Type"), "text/css; charset=utf-8"; got != want {
 		t.Errorf("Content-Type = %q, want %q", got, want)
 	}
-	if !strings.Contains(rec.Body.String(), "--accent: #7A1F2B;") {
+	if !strings.Contains(rec.Body.String(), "--accent: #1E5FD0;") {
 		t.Error("app.css does not contain the --accent token")
 	}
 	if !strings.Contains(rec.Body.String(), "flex: none;\n\twhite-space: nowrap;") {
 		t.Error("app.css does not keep buttons on one line (flex: none, white-space: nowrap)")
+	}
+}
+
+func TestFontFilesAreEmbedded(t *testing.T) {
+	router := chi.NewRouter()
+	RegisterRoutes(router, nil, Options{})
+
+	for _, name := range []string{"plus-jakarta-sans-latin.woff2", "plus-jakarta-sans-latin-ext.woff2", "OFL.txt"} {
+		req := httptest.NewRequest(http.MethodGet, "/static/fonts/"+name, nil)
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+
+		if rec.Code != http.StatusOK {
+			t.Errorf("%s: status = %d, want %d", name, rec.Code, http.StatusOK)
+		}
+		if strings.HasSuffix(name, ".woff2") && !strings.HasPrefix(rec.Body.String(), "wOF2") {
+			t.Errorf("%s is not a WOFF2 file", name)
+		}
 	}
 }
 
@@ -472,7 +490,7 @@ func TestCreateIntentionInvalid(t *testing.T) {
 			body := rec.Body.String()
 			want := append([]string{
 				`<div class="form-alert" role="alert">`,
-				`<h1 class="week-title"><span class="week-title-label">Tydzień</span> 2 – 8 listopada 2026</h1>`,
+				`<span class="week-title-label">Tydzień</span> 2 – 8 listopada 2026</a></h1>`,
 			}, tt.want...)
 			for _, w := range want {
 				if !strings.Contains(body, w) {
@@ -1337,7 +1355,7 @@ func TestWeekWithCalendarDialog(t *testing.T) {
 	body := rec.Body.String()
 	for _, want := range []string{
 		`<main inert>`,
-		`<a class="button toolbar-calendar is-open" href="/?week=2026-11-09&amp;calendar=2026" title="Kalendarz">`,
+		`<a class="rail-link toolbar-calendar is-active" href="/?week=2026-11-09&amp;calendar=2026" title="Kalendarz">`,
 		`<h2 class="calendar-year" id="calendar-title">2026</h2>`,
 		`<a class="button button-icon" href="/?week=2026-11-09&amp;calendar=2025" aria-label="Poprzedni rok">`,
 		`<a class="button button-icon" href="/?week=2026-11-09&amp;calendar=2027" aria-label="Następny rok">`,
@@ -1405,7 +1423,7 @@ func TestWeekToolbarLinksToCalendar(t *testing.T) {
 
 	body := getWeek(t, h, "/?week=2026-12-28").Body.String()
 
-	if want := `<a class="button toolbar-calendar" href="/?week=2026-12-28&amp;calendar=2026" title="Kalendarz">`; !strings.Contains(body, want) {
+	if want := `<a class="rail-link toolbar-calendar" href="/?week=2026-12-28&amp;calendar=2026" title="Kalendarz">`; !strings.Contains(body, want) {
 		t.Errorf("body does not contain %q", want)
 	}
 	if strings.Contains(body, "inert") || strings.Contains(body, "calendar-months") {
@@ -1502,7 +1520,7 @@ func TestWeekShowsFeast(t *testing.T) {
 
 	body := getWeek(t, h, "/").Body.String()
 
-	want := `<h2 class="day-name">Środa 4.11.</h2>
+	want := `<h2 class="day-name">Środa<span class="visually-hidden"> 4.11.</span></h2>
 						<span class="feast">wspomnienie św. Karola Boromeusza</span>`
 	if !strings.Contains(body, want) {
 		t.Errorf("body does not contain %q", want)
@@ -1800,7 +1818,7 @@ func TestImportFeastsFetchError(t *testing.T) {
 	for _, want := range []string{
 		`<div class="form-alert week-alert" role="alert">`,
 		"<p>Nie udało się pobrać kalendarza z GCatholic. Sprawdź połączenie z internetem i spróbuj ponownie.</p>",
-		`<h1 class="week-title"><span class="week-title-label">Tydzień</span> 2 – 8 listopada 2026</h1>`,
+		`<span class="week-title-label">Tydzień</span> 2 – 8 listopada 2026</a></h1>`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("body does not contain %q", want)
@@ -1859,11 +1877,11 @@ func TestWeekShowsImportButton(t *testing.T) {
 
 	checkBody(t, body,
 		`<form method="post" action="/feasts/import" data-busy="Pobieram święta…">
-				<input type="hidden" name="week" value="2026-11-02">
-				<button class="bar-action" type="submit" title="Pobierz wspomnienia i święta z GCatholic.org (wymaga internetu)">`,
-		`<span class="bar-action-text">Pobierz święta<br>i wspomnienia</span>`,
+							<input type="hidden" name="week" value="2026-11-02">
+							<button class="bar-action" type="submit" title="Pobierz wspomnienia i święta z GCatholic.org (wymaga internetu)">`,
+		`<span class="bar-action-text">Pobierz święta i wspomnienia</span>`,
 		`<button class="bar-action" type="submit" title="Wczytaj godziny Mszy i stałe intencje z wybranego porządku na ten tydzień">`,
-		`<span class="bar-action-text">Wczytaj<br>godziny Mszy</span>`,
+		`<span class="bar-action-text">Wczytaj godziny Mszy</span>`,
 	)
 	if strings.Contains(body, "week-alert") {
 		t.Error("week view shows the import error without an import")
@@ -1894,7 +1912,7 @@ func postSettings(t *testing.T, h *handler, form url.Values) *httptest.ResponseR
 func TestWeekShowsSettingsLink(t *testing.T) {
 	body := getWeek(t, newTestHandler(t, time.Date(2026, 10, 29, 10, 0, 0, 0, intentions.TimeZone)), "/").Body.String()
 
-	want := `<a class="button button-icon" href="/settings?week=2026-11-02" aria-label="Ustawienia" title="Ustawienia">`
+	want := `<a class="rail-link toolbar-settings" href="/settings?week=2026-11-02" aria-label="Ustawienia" title="Ustawienia">`
 	if !strings.Contains(body, want) {
 		t.Errorf("body does not contain %q", want)
 	}
@@ -2345,10 +2363,12 @@ func TestWeekShowsEmptyMassesNotice(t *testing.T) {
 
 	body := getWeek(t, h, "/").Body.String()
 
-	want := `<p class="week-notice" role="status"><span>1 msza nie ma uzupełnionej intencji.</span> <a href="#d-2026-11-03">Pokaż</a></p>`
-	if !strings.Contains(body, want) {
-		t.Errorf("body does not contain %q", want)
-	}
+	checkBody(t, body,
+		`<div class="week-tile is-alert">
+				<dt>Msze bez intencji</dt>
+				<dd class="week-tile-value">1</dd>
+				<dd class="week-tile-note"><a href="#d-2026-11-03">Pokaż w tygodniu</a></dd>`,
+	)
 }
 
 func TestWeekShowsOutsideOnlyMassAsEmpty(t *testing.T) {
@@ -2358,7 +2378,7 @@ func TestWeekShowsOutsideOnlyMassAsEmpty(t *testing.T) {
 	body := getWeek(t, h, "/?week=2026-11-02").Body.String()
 
 	checkBody(t, body,
-		`<p class="week-notice" role="status"><span>1 msza nie ma uzupełnionej intencji.</span> <a href="#d-2026-11-03">Pokaż</a></p>`,
+		`<dd class="week-tile-note"><a href="#d-2026-11-03">Pokaż w tygodniu</a></dd>`,
 		`<li class="intention">`,
 		`<span class="placeholder">do uzupełnienia</span>`,
 		`<a class="action" href="/?day=2026-11-03&amp;new=1&amp;time=18%3A00&amp;week=2026-11-02" aria-label="Uzupełnij intencję z godz. 18:00"><svg`,
@@ -2705,7 +2725,7 @@ func TestWeekUpcomingLink(t *testing.T) {
 
 	body := getWeek(t, h, "/?week=2026-11-16").Body.String()
 
-	if want := `<a class="button upcoming" href="/?week=2026-11-02">Nadchodzący tydzień</a>`; !strings.Contains(body, want) {
+	if want := `<a class="rail-link upcoming is-active" href="/?week=2026-11-02" title="Nadchodzący tydzień">`; !strings.Contains(body, want) {
 		t.Errorf("week view does not contain %q", want)
 	}
 }
@@ -2821,8 +2841,8 @@ func TestLogo(t *testing.T) {
 	if got, want := rec.Header().Get("Content-Type"), "image/svg+xml"; got != want {
 		t.Errorf("Content-Type = %q, want %q", got, want)
 	}
-	if !strings.Contains(rec.Body.String(), `fill="#7A1F2B"`) {
-		t.Error("logo does not use the accent colour of the app icon")
+	if !strings.Contains(rec.Body.String(), `fill="#8CCBFF"`) {
+		t.Error("logo does not use the sky colour of the app icon")
 	}
 }
 
@@ -3019,7 +3039,7 @@ func TestImportFeastsMarksTheWeek(t *testing.T) {
 	body = getWeek(t, h, "/?week=2026-11-02").Body.String()
 	checkBody(t, body,
 		`<button class="bar-action feast-done" type="submit" title="Święta pobrane z GCatholic dziś, 14:32. Dopisano opisy do 2 dni. Kliknij, aby pobrać ponownie – uzupełni tylko puste dni.">`,
-		`<span class="bar-action-text">Święta pobrane<br><span class="bar-action-note">dziś, 14:32</span></span>`,
+		`<span class="bar-action-text">Święta pobrane <span class="bar-action-note">dziś, 14:32</span></span>`,
 	)
 	if other := getWeek(t, h, "/?week=2026-11-09").Body.String(); strings.Contains(other, "feast-done") {
 		t.Error("the marker leaks into another week")

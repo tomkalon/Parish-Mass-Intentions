@@ -509,7 +509,7 @@ func TestGregorianDialog(t *testing.T) {
 	body := rec.Body.String()
 	checkBody(t, body,
 		`<main inert>`,
-		`<a class="button toolbar-gregorian is-open" href="/?week=2026-11-09&amp;gregorian=active" title="Msze gregoriańskie – w trakcie: 2">`,
+		`<a class="rail-link toolbar-gregorian is-active" href="/?week=2026-11-09&amp;gregorian=active" title="Msze gregoriańskie – w trakcie: 2">`,
 		`<a class="segmented-item" href="/?week=2026-11-09&amp;gregorian=active" aria-current="page" autofocus>W trakcie · 2</a>`,
 		`<a class="segmented-item" href="/?week=2026-11-09&amp;gregorian=done">Zakończone · 1</a>`,
 		`<li class="series-row is-open" id="s-1">`,

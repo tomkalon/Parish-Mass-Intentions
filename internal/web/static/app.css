@@ -46,6 +46,14 @@
 	--amber-ink: #7A4A00;
 	--amber-hover: #D97C00;
 	--alert-ring: #4FAEFF;
+	--relation-current: #13804A;
+	--relation-current-ink: #FFFFFF;
+	--relation-upcoming: #F08A00;
+	--relation-upcoming-ink: #2B1D00;
+	--relation-future: #0E6F78;
+	--relation-future-ink: #FFFFFF;
+	--relation-past: #DDE4EE;
+	--relation-past-ink: #33435C;
 	--alert-ring-soft: #CDE8FF;
 	--warn-bg: #FFF4E5;
 	--warn-line: #F5D3A3;
@@ -646,35 +654,39 @@ h1 {
 	color: var(--accent);
 }
 
-.week-relation {
-	display: inline-flex;
+/* How far the week is from today, in the sheet's bottom band: a colour for each kind of week. */
+.week-sheet-relation {
+	display: flex;
 	align-items: center;
+	justify-content: center;
 	gap: 6px;
-	padding: 3px 10px 3px 8px;
-	border-radius: var(--radius-pill);
-	background: var(--hover);
-	color: var(--ink-2);
-	font-size: 12px;
-	font-weight: 700;
-	white-space: nowrap;
+	padding: 2px 14px;
+	background: var(--relation-past);
+	color: var(--relation-past-ink);
+	font-size: 11px;
+	font-weight: 800;
+	letter-spacing: .12em;
+	text-transform: uppercase;
 }
 
-.week-relation svg {
+.week-sheet-relation svg {
 	display: block;
+	flex: none;
 }
 
-.week-relation.is-current {
-	background: var(--accent-strong);
-	color: #fff;
+.week-sheet-relation.is-current {
+	background: var(--relation-current);
+	color: var(--relation-current-ink);
 }
 
-.week-relation.is-upcoming {
-	background: var(--accent-soft);
-	color: var(--accent);
+.week-sheet-relation.is-upcoming {
+	background: var(--relation-upcoming);
+	color: var(--relation-upcoming-ink);
 }
 
-.week-relation.is-past {
-	color: var(--muted);
+.week-sheet-relation.is-future {
+	background: var(--relation-future);
+	color: var(--relation-future-ink);
 }
 
 /* Three round swatches, each painted in its theme's own colours. */
@@ -6579,4 +6591,171 @@ a.scal-cell.is-selected:hover {
 	.mass-columns {
 		display: none;
 	}
+}
+
+/* Planning a Mass from the funeral pool: the pluses turn purple and place the order. */
+.placing-bar {
+	align-items: center;
+	gap: 12px;
+	margin-top: 8px;
+	padding: 8px 10px 8px 12px;
+	border: 1px solid var(--funeral-line);
+	border-radius: 14px;
+	background: var(--funeral-bg);
+	color: var(--funeral-ink);
+}
+
+.placing-icon {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	width: 30px;
+	height: 30px;
+	border-radius: var(--radius-pill);
+	background: var(--funeral-solid);
+	color: var(--funeral-solid-ink);
+}
+
+.placing-text {
+	flex: 1;
+	margin: 0;
+	font-size: 14px;
+	line-height: 1.4;
+}
+
+.placing-more {
+	font-weight: 700;
+}
+
+.placing-end {
+	flex: none;
+}
+
+.place-form {
+	display: inline-flex;
+	margin: 0;
+}
+
+.add-mass.is-placing {
+	padding: 0;
+	border: 0;
+	background: var(--funeral-solid);
+	color: var(--funeral-solid-ink);
+	box-shadow: 0 0 0 3px var(--funeral-bg);
+	cursor: pointer;
+}
+
+.add-mass.is-placing:hover {
+	box-shadow: 0 0 0 3px var(--funeral-line);
+}
+
+.add-mass.is-placing:focus-visible {
+	outline: 3px solid var(--funeral-ink);
+	outline-offset: 2px;
+}
+
+.add-mass.is-blocked {
+	opacity: .35;
+	cursor: not-allowed;
+}
+
+.funeral-placed {
+	margin: 0 0 12px;
+	padding: 10px 14px;
+	border-radius: var(--radius);
+	background: var(--ok-bg);
+	color: var(--ok-ink);
+	font-weight: 600;
+}
+
+/* Finding a deceased among many, and choosing an order from the pool. */
+.search-field {
+	position: relative;
+	margin-bottom: 8px;
+}
+
+.search-field svg {
+	position: absolute;
+	top: 50%;
+	left: 14px;
+	color: var(--muted);
+	transform: translateY(-50%);
+	pointer-events: none;
+}
+
+.search-field .input {
+	width: 100%;
+	padding-left: 42px;
+}
+
+.series-name mark {
+	border-radius: 3px;
+	background: var(--funeral-bg);
+	box-shadow: 0 0 0 1px var(--funeral-line);
+	color: inherit;
+}
+
+.deceased-status {
+	display: inline-block;
+	padding: 0 8px;
+	border: 1px solid var(--line-strong);
+	border-radius: var(--radius-pill);
+	color: var(--muted);
+	font-size: 11px;
+	font-weight: 700;
+	letter-spacing: 0;
+	line-height: 18px;
+	white-space: nowrap;
+}
+
+.deceased-none {
+	margin: 2px 4px;
+}
+
+.pool-choice {
+	margin: 10px 0 0;
+	padding: 0;
+	border: 0;
+}
+
+.pool-choice > legend {
+	margin-bottom: 6px;
+	padding: 0;
+}
+
+.pool-options .series-step-big.pool-amount {
+	color: var(--ink);
+	font-size: 15px;
+	font-variant-numeric: tabular-nums;
+	font-weight: 700;
+}
+
+.pool-options .series-option input:checked + label {
+	border-color: var(--funeral-ink);
+	background: var(--surface);
+	box-shadow: inset 0 0 0 1px var(--funeral-ink);
+}
+
+.pool-options .series-option input:checked + label .series-radio {
+	border-color: var(--funeral-ink);
+}
+
+.series-more {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px 12px;
+	padding: 2px 2px 4px;
+}
+
+.series-more .series-search {
+	flex: 1;
+	min-width: 160px;
+}
+
+.pool-options .series-step-big.pool-amount.is-missing {
+	color: var(--muted);
+	font-size: 13px;
+	font-weight: 600;
 }

@@ -69,6 +69,28 @@ func Orders(db *gorm.DB, deceasedID int) ([]Order, error) {
 	return list, err
 }
 
+func LoadOrders(db *gorm.DB, ids []int) ([]Order, error) {
+	ids = uniqueIDs(ids)
+	if len(ids) == 0 {
+		return nil, nil
+	}
+
+	var found []Order
+	err := db.Where("id IN ?", ids).Find(&found).Error
+	if err != nil {
+		return nil, err
+	}
+
+	list := make([]Order, 0, len(found))
+	for _, id := range ids {
+		if i := slices.IndexFunc(found, func(o Order) bool { return o.ID == id }); i >= 0 {
+			list = append(list, found[i])
+		}
+	}
+
+	return list, nil
+}
+
 func FindOrder(db *gorm.DB, deceasedID, id int) (Order, error) {
 	var list []Order
 	err := db.Where("id = ? AND deceased_id = ?", id, deceasedID).Limit(1).Find(&list).Error

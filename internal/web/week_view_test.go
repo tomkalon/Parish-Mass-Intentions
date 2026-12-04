@@ -292,6 +292,15 @@ func TestNewWeekRelation(t *testing.T) {
 		{start: "2026-10-19", want: weekRelation{Text: "2 tygodnie temu", Kind: "past"}},
 		{start: "2026-08-03", want: weekRelation{Text: "13 tygodni temu", Kind: "past"}},
 		{start: "2027-04-05", want: weekRelation{Text: "za 22 tygodnie", Kind: "future"}},
+		{start: "2027-11-01", want: weekRelation{Text: "za 52 tygodnie", Kind: "future"}},
+		{start: "2027-11-08", want: weekRelation{Text: "za rok", Kind: "future"}},
+		{start: "2028-11-06", want: weekRelation{Text: "za 2 lata", Kind: "future"}},
+		{start: "2030-09-30", want: weekRelation{Text: "za 3 lata", Kind: "future"}},
+		{start: "2025-11-03", want: weekRelation{Text: "52 tygodnie temu", Kind: "past"}},
+		{start: "2025-10-27", want: weekRelation{Text: "rok temu", Kind: "past"}},
+		{start: "2021-11-01", want: weekRelation{Text: "5 lat temu", Kind: "past"}},
+		{start: "2007-10-01", want: weekRelation{Text: "19 lat temu", Kind: "past"}},
+		{start: "1914-11-02", want: weekRelation{Text: "112 lat temu", Kind: "past"}},
 	}
 
 	for _, tt := range tests {
@@ -402,5 +411,29 @@ func TestWeekSheet(t *testing.T) {
 		if v.WeekNumber() != tt.number || v.SheetDays() != tt.days || v.SheetMonth() != tt.month || v.SheetYear() != tt.year {
 			t.Errorf("%s: %d, %q, %q, %q; want %d, %q, %q, %q", tt.start, v.WeekNumber(), v.SheetDays(), v.SheetMonth(), v.SheetYear(), tt.number, tt.days, tt.month, tt.year)
 		}
+	}
+}
+
+func TestWeekSheetCarriesHowFarTheWeekIs(t *testing.T) {
+	h := newTestHandler(t, time.Date(2026, 12, 4, 10, 0, 0, 0, intentions.TimeZone))
+
+	for week, want := range map[string]string{
+		"2026-11-30": `<span class="week-sheet-relation is-current">`,
+		"2026-12-07": `<span class="week-sheet-relation is-upcoming">`,
+		"2030-09-30": `<span class="week-sheet-relation is-future">`,
+		"2025-12-01": `<span class="week-sheet-relation is-past">`,
+	} {
+		body := getWeek(t, h, "/?week="+week).Body.String()
+		sheet := body[strings.Index(body, `<a class="week-sheet"`):]
+		sheet = sheet[:strings.Index(sheet, "</a>")]
+		if !strings.Contains(sheet, want) {
+			t.Errorf("%s: the sheet has no %s band", week, want)
+		}
+		if strings.Contains(body, `class="week-relation`) {
+			t.Errorf("%s: the old pill beside the sheet is still there", week)
+		}
+	}
+	if body := getWeek(t, h, "/?week=2030-09-30").Body.String(); !strings.Contains(body, `za 3 lata</span>`) {
+		t.Error("a week years ahead does not say „za 3 lata”")
 	}
 }

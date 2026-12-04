@@ -70,7 +70,7 @@ func TestQuickTableAddsOrders(t *testing.T) {
 		`<span class="funeral-counts">3 bez terminu</span>`,
 		`Zamówienia bez terminu <span>· 3 zamówienia · razem 150`,
 		`<input type="checkbox" name="order" value="`+strconv.Itoa(list[0].ID)+`" data-amount="10000" aria-label="Zaznacz: od rodziny Bielów">`,
-		`href="/?new=1&amp;week=2026-12-07&amp;deceased_id=`+id+`&amp;order=`+strconv.Itoa(list[0].ID)+`">Zaplanuj</a>`,
+		`href="/?place=`+strconv.Itoa(list[0].ID)+`&amp;week=2026-12-07">Zaplanuj</a>`,
 	)
 }
 
@@ -169,8 +169,12 @@ func TestPlanOrderFromPool(t *testing.T) {
 
 	panel := getWeek(t, h, "/?week=2026-12-07&new=1&deceased_id="+id+"&order="+second).Body.String()
 	checkBody(t, panel,
-		`<div class="pool-choice" data-pool-for="`+id+`">`,
-		`<option value="`+second+`" data-ordered-by="od sąsiadów" data-amount="50" data-accepted="2026-11-30" selected>od sąsiadów · 50`+nbsp+`zł · przyjęto 30.11.2026</option>`,
+		`<fieldset class="pool-choice" data-pool-for="`+id+`">`,
+		`<input type="radio" id="order-`+id+`-new" name="order" value="">`,
+		`<input type="radio" id="order-`+id+`-`+second+`" name="order" value="`+second+`" data-ordered-by="od sąsiadów" data-amount="50" data-accepted="2026-11-30" checked>`,
+		`<span class="series-name">od sąsiadów</span>`,
+		`<span class="series-step-big pool-amount">50`+nbsp+`zł</span>`,
+		`<span class="series-meta">przyjęto 30.11.2026</span>`,
 		`id="ordered_by" name="ordered_by" value="od sąsiadów"`,
 		`>&#43; Jan Kowalski</textarea>`,
 		`name="amount"`, `value="50"`,

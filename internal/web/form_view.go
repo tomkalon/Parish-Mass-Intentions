@@ -35,6 +35,7 @@ type formView struct {
 
 	IsFuneral       bool
 	FuneralLocked   bool
+	DeceasedSearch  bool
 	PoolLocked      bool
 	DeceasedID      int
 	NewDeceased     bool

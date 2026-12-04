@@ -45,7 +45,9 @@ type funeralQuery struct {
 	selected []int
 	hand     bool
 	compose  bool
+	plan     bool
 	add      bool
+	placed   int
 
 	editOrder      int
 	deleteOrder    int
@@ -92,6 +94,14 @@ func parseFuneralQuery(query url.Values) (funeralQuery, error) {
 	}
 	q.hand = query.Get("hand") == "1" && len(q.selected) > 0
 	q.compose = query.Get("compose") == "1" && len(q.selected) > 0
+	q.plan = query.Get("plan") == "1" && len(q.selected) > 0
+	if param := query.Get("placed"); param != "" {
+		id, err := strconv.Atoi(param)
+		if err != nil || id <= 0 {
+			return funeralQuery{}, errInvalidFuneral
+		}
+		q.placed = id
+	}
 	q.add = query.Get("add") == "1"
 	q.deleteDeceased = query.Get("deldeceased") == "1"
 	for param, target := range map[string]*int{"editorder": &q.editOrder, "delorder": &q.deleteOrder} {
@@ -103,7 +113,7 @@ func parseFuneralQuery(query url.Values) (funeralQuery, error) {
 			*target = id
 		}
 	}
-	if (q.hand || q.compose || q.undo != "" || q.add || q.deleteDeceased || q.editOrder > 0 || q.deleteOrder > 0) && q.open == 0 {
+	if (q.hand || q.compose || q.plan || q.undo != "" || q.add || q.deleteDeceased || q.editOrder > 0 || q.deleteOrder > 0 || q.placed > 0) && q.open == 0 {
 		return funeralQuery{}, errInvalidFuneral
 	}
 
@@ -148,6 +158,12 @@ type funeralView struct {
 	Week         string
 	QuickAmounts []quickAmount
 	Undo         *poolUndo
+	Placed       *placedNotice
+}
+
+type placedNotice struct {
+	Text string
+	URL  string
 }
 
 type poolUndo struct {
@@ -435,6 +451,17 @@ func (h *handler) funeralDialog(q funeralQuery, current time.Time) (funeralView,
 		view.Rows = append(view.Rows, row)
 	}
 
+	if q.placed > 0 {
+		var placed []intentions.Intention
+		err = h.db.Where("id = ? AND deceased_id = ?", q.placed, q.open).Limit(1).Find(&placed).Error
+		if err != nil {
+			return funeralView{}, err
+		}
+		if len(placed) > 0 {
+			week := intentions.WeekStart(placed[0].MassAt).Format(intentions.DateLayout)
+			view.Placed = &placedNotice{Text: placedText(placed[0]), URL: fmt.Sprintf("/?week=%s&saved=%d#i-%d", week, placed[0].ID, placed[0].ID)}
+		}
+	}
 	view.Undo, err = h.poolUndo(q)
 	if err != nil {
 		return funeralView{}, err
@@ -611,7 +638,7 @@ func (h *handler) addPool(row *deceasedRow, s funeral.Summary, q funeralQuery, w
 			AmountValue: int64(o.Amount),
 			Accepted:    shortDay(o.AcceptedOn),
 			Checked:     slices.Contains(q.selected, o.ID),
-			PlanURL:     newIntentionURL(upcoming, "", "") + "&deceased_id=" + strconv.Itoa(id) + "&order=" + strconv.Itoa(o.ID),
+			PlanURL:     placingURL(upcoming, []int{o.ID}),
 			EditURL:     base + "&editorder=" + strconv.Itoa(o.ID) + anchor,
 			DeleteURL:   base + "&delorder=" + strconv.Itoa(o.ID) + anchor,
 		}
@@ -874,21 +901,32 @@ func (h *handler) deceasedAction(w http.ResponseWriter, r *http.Request, action 
 	http.Redirect(w, r, target, http.StatusSeeOther)
 }
 
+const recentDeceased = 5
+
 type deceasedOption struct {
 	ID      int
 	Name    string
 	Meta    string
 	Checked bool
 	Pool    []poolChoice
+	Search  string
+	Recent  bool
+	Closed  bool
+
+	Status      string
+	StatusTitle string
+	PoolChosen  bool
 }
 
 type poolChoice struct {
-	ID        int
-	Label     string
-	OrderedBy string
-	Amount    string
-	Accepted  string
-	Selected  bool
+	ID          int
+	OrderedBy   string
+	Amount      string
+	AmountLabel string
+	Paid        bool
+	Accepted    string
+	Meta        string
+	Selected    bool
 }
 
 func (h *handler) prepareFuneralForm(form *formView) error {
@@ -898,10 +936,9 @@ func (h *handler) prepareFuneralForm(form *formView) error {
 	}
 
 	form.DeceasedOptions = form.DeceasedOptions[:0]
+	form.DeceasedSearch = len(all) > recentDeceased
+	recent := 0
 	for _, s := range all {
-		if s.Status != funeral.StatusOpen && s.Deceased.ID != form.DeceasedID {
-			continue
-		}
 		meta := deceasedSub(s.Deceased)
 		if s.Masses > 0 {
 			meta += " · " + countOf(s.Masses, "Msza", "Msze", "Mszy")
@@ -909,11 +946,26 @@ func (h *handler) prepareFuneralForm(form *formView) error {
 		if s.Pool > 0 {
 			meta += " · " + strconv.Itoa(s.Pool) + " w puli"
 		}
+		status, statusTitle := "", ""
+		switch s.Status {
+		case funeral.StatusClosed:
+			status, statusTitle = "zakończona", "Lista zakończona "+s.ClosedAt.Format("2.1.2006")+" – wybór otworzy ją ponownie"
+		case funeral.StatusArchived:
+			status, statusTitle = "archiwum", "Lista w archiwum od "+s.ClosedAt.Format("2.1.2006")+" – wybór otworzy ją ponownie"
+		}
 		option := deceasedOption{
-			ID:      s.Deceased.ID,
-			Name:    s.Deceased.Name,
-			Meta:    meta,
-			Checked: !form.NewDeceased && s.Deceased.ID == form.DeceasedID,
+			Status:      status,
+			StatusTitle: statusTitle,
+			ID:          s.Deceased.ID,
+			Name:        s.Deceased.Name,
+			Meta:        meta,
+			Checked:     !form.NewDeceased && s.Deceased.ID == form.DeceasedID,
+			Search:      s.Deceased.Name + " " + s.Deceased.Note + " " + s.Deceased.Died().Format("2.1.2006"),
+			Closed:      s.Status != funeral.StatusOpen,
+		}
+		if recent < recentDeceased {
+			option.Recent = true
+			recent++
 		}
 		if option.Checked && form.IsFuneral && form.EditID == 0 && strings.TrimSpace(form.Content) == "" {
 			form.Content = "+ " + s.Deceased.Name
@@ -928,18 +980,21 @@ func (h *handler) prepareFuneralForm(form *formView) error {
 					continue
 				}
 				choice := poolChoice{
-					ID:        o.ID,
-					Label:     o.OrderedBy,
-					OrderedBy: o.OrderedBy,
-					Amount:    o.Amount.FormValue(),
-					Accepted:  o.AcceptedOn,
-					Selected:  option.Checked && o.ID == form.OrderID,
+					ID:          o.ID,
+					OrderedBy:   o.OrderedBy,
+					Amount:      o.Amount.FormValue(),
+					AmountLabel: "bez kwoty",
+					Accepted:    o.AcceptedOn,
+					Selected:    option.Checked && o.ID == form.OrderID,
 				}
 				if o.Amount > 0 {
-					choice.Label += " · " + o.Amount.String()
+					choice.AmountLabel, choice.Paid = o.Amount.String(), true
 				}
 				if day := shortDay(o.AcceptedOn); day != "" {
-					choice.Label += " · przyjęto " + day
+					choice.Meta = "przyjęto " + day
+				}
+				if choice.Selected {
+					option.PoolChosen = true
 				}
 				if choice.Selected && form.prefillOrder {
 					form.OrderedBy, form.Amount, form.AcceptedOn = o.OrderedBy, choice.Amount, o.AcceptedOn

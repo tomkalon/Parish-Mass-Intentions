@@ -593,10 +593,13 @@ h1 {
 	font: inherit;
 }
 
-/* The week date is a wall-calendar page: week number on the band, days and month below. */
+/* The week date is a wall-calendar page: week number on the band, days and month below.
+   Its width fits the widest week ("30.9 – 6.10 | Wrzesień – Październik"), so the arrows stay put. */
 .week-sheet {
 	display: flex;
 	flex-direction: column;
+	width: 520px;
+	max-width: 100%;
 	overflow: hidden;
 	border: 1px solid var(--line-strong);
 	border-radius: 16px;
@@ -612,10 +615,10 @@ h1 {
 }
 
 .week-sheet-band {
-	padding: 3px 16px;
+	padding: 2px 14px;
 	background: var(--navy);
 	color: #fff;
-	font-size: 12px;
+	font-size: 11px;
 	font-weight: 800;
 	letter-spacing: .12em;
 	text-transform: uppercase;
@@ -625,9 +628,9 @@ h1 {
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	gap: 14px;
-	padding: 2px 18px 5px;
-	font-size: 28px;
+	gap: 12px;
+	padding: 1px 16px 4px;
+	font-size: 25px;
 	font-weight: 800;
 	letter-spacing: -.03em;
 	line-height: 1.15;
@@ -635,7 +638,7 @@ h1 {
 }
 
 .week-sheet-month {
-	padding-left: 14px;
+	padding-left: 12px;
 	border-left: 2px solid var(--line);
 }
 

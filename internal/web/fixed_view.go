@@ -338,7 +338,7 @@ func (h *handler) fixedPage(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *handler) renderFixed(w http.ResponseWriter, status int, view fixedPageView) {
-	view.Topbar = h.topbar()
+	view.Topbar = h.topbar(view.Week, railSettings)
 	render(w, status, fixedTemplate, view)
 }
 

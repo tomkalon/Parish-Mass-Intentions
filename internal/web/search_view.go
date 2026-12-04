@@ -684,6 +684,7 @@ func (h *handler) search(w http.ResponseWriter, r *http.Request) {
 	finish := func(view *searchView) {
 		view.Topbar = newTopbarView(setting, h.backups.State(), h.now())
 		view.Topbar.Draft = h.draftNotice()
+		view.Topbar.Nav = h.railNav(q.Week, railSearch)
 		view.Saved = h.searchSaved(r.URL.Query().Get("saved"))
 		if q.values().Encode() != defaults.values().Encode() {
 			view.DefaultsURL = "/search?week=" + q.Week

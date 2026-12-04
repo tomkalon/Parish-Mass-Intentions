@@ -32,6 +32,35 @@ type dayView struct {
 	IsSelected bool
 }
 
+func (d dayView) date() time.Time {
+	day, err := time.ParseInLocation(intentions.DateLayout, d.Date, intentions.TimeZone)
+	if err != nil {
+		return time.Time{}
+	}
+
+	return day
+}
+
+func (d dayView) ShortName() string {
+	return weekdayShortNames[d.date().Weekday()]
+}
+
+func (d dayView) DayNumber() int {
+	return d.date().Day()
+}
+
+func (d dayView) StripStatus() string {
+	stats := d.Stats()
+	switch {
+	case stats.Masses == 0:
+		return "brak Mszy"
+	case stats.Free > 0:
+		return stats.FreeLabel()
+	default:
+		return "zajęte"
+	}
+}
+
 func (d dayView) Stats() dayStats {
 	stats := dayStats{Masses: len(d.Masses)}
 	for _, mass := range d.Masses {

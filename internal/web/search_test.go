@@ -299,7 +299,7 @@ func TestWeekLinksToSearch(t *testing.T) {
 
 	rec := getWeek(t, h, "/?week=2026-11-30")
 
-	checkBody(t, rec.Body.String(), `<a class="button toolbar-search" href="/search?week=2026-11-30" title="Szukaj Mszy">`)
+	checkBody(t, rec.Body.String(), `<a class="rail-link toolbar-search" href="/search?week=2026-11-30" title="Szukaj Mszy">`)
 }
 
 func TestWeekDayHeaderShowsDayStats(t *testing.T) {

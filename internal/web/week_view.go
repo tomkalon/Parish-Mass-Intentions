@@ -146,6 +146,26 @@ func (v weekView) CalendarURL() string {
 	return calendarURL(v.Week(), v.Start.Year())
 }
 
+func (v weekView) railNav(now time.Time) railNav {
+	active := railWeek
+	switch {
+	case v.Calendar != nil:
+		active = railCalendar
+	case v.PaymentsDialog != nil:
+		active = railPayments
+	case v.Gregorian != nil:
+		active = railGregorian
+	case v.Funeral != nil:
+		active = railFuneral
+	}
+
+	nav := newRailNav(v.Start, now, active)
+	nav.SearchURL, nav.SearchRemembered = v.SearchURL, v.SearchRemembered
+	nav.ActiveSeries = v.ActiveSeries
+
+	return nav
+}
+
 func (v weekView) HasDialog() bool {
 	return v.Delete != nil || v.Clear != nil || v.Feast != nil || v.Calendar != nil || v.PaymentsDialog != nil || v.Gregorian != nil || v.Funeral != nil
 }

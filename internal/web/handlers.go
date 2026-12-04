@@ -784,7 +784,7 @@ func (h *handler) settingsView(w http.ResponseWriter, setting settings.Setting, 
 	}
 
 	view := newSettingsView(setting, schedules, week)
-	view.Topbar = h.topbar()
+	view.Topbar = h.topbar(view.Week, railSettings)
 
 	batches, err := trash.List(h.db, h.now())
 	if err != nil {
@@ -808,7 +808,7 @@ func (h *handler) settingsView(w http.ResponseWriter, setting settings.Setting, 
 	return view, true
 }
 
-func (h *handler) topbar() topbarView {
+func (h *handler) topbar(week, active string) topbarView {
 	setting, err := settings.Load(h.db)
 	if err != nil {
 		log.Printf("error loading settings: %v", err)
@@ -816,6 +816,7 @@ func (h *handler) topbar() topbarView {
 
 	topbar := newTopbarView(setting, h.backups.State(), h.now())
 	topbar.Draft = h.draftNotice()
+	topbar.Nav = h.railNav(week, active)
 
 	return topbar
 }
@@ -850,7 +851,7 @@ func (h *handler) scheduleForm(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *handler) renderSchedule(w http.ResponseWriter, status int, view scheduleFormView) {
-	view.Topbar = h.topbar()
+	view.Topbar = h.topbar(view.Week, railSettings)
 	render(w, status, scheduleTemplate, view)
 }
 
@@ -1825,6 +1826,7 @@ func (h *handler) renderWeek(w http.ResponseWriter, status int, start time.Time,
 	view.ImportError = state.importError
 	view.Undo = state.undo
 	markSaved(view.Days, state.saved)
+	view.Topbar.Nav = view.railNav(h.now())
 
 	render(w, status, weekTemplate, view)
 }

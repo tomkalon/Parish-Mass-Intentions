@@ -469,7 +469,7 @@ func TestTopbarShowsBackupButton(t *testing.T) {
 		for _, want := range []string{
 			`<form class="topbar-backup" method="post" action="/backup">`,
 			`<span class="backup-status">folder kopii nie jest wybrany</span>`,
-			`<button class="button-small" type="submit">Wykonaj kopię danych</button>`,
+			`<button class="rail-link rail-backup" type="submit" title="Wykonaj kopię danych – folder kopii nie jest wybrany">`,
 		} {
 			if !strings.Contains(body, want) {
 				t.Errorf("page does not contain %q", want)

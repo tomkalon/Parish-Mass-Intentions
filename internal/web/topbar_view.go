@@ -19,6 +19,9 @@ type topbarView struct {
 	BackupPending bool
 	BackupOK      bool
 
+	Themes []themeOption
+	Week   string
+
 	Draft *draftNotice
 	Nav   railNav
 }
@@ -109,6 +112,8 @@ func newTopbarView(setting settings.Setting, state backup.State, now time.Time) 
 		BackupLabel:   backupLabel(state, now),
 		BackupPending: state.Pending(),
 		BackupOK:      state.Dir != "" && !state.LastBackup.IsZero() && !state.Pending(),
+
+		Themes: themeOptions(setting.Theme),
 	}
 }
 

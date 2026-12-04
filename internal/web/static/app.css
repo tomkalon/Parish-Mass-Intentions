@@ -338,7 +338,8 @@ html:not(.rail-open) .rail-text {
 	background: var(--ok);
 }
 
-.rail-backup .rail-text {
+.rail-backup .rail-text,
+.toolbar-gregorian .rail-text {
 	white-space: normal;
 }
 
@@ -354,6 +355,67 @@ html:not(.rail-open) .rail-text {
 
 .rail-open .rail-toggle svg {
 	transform: rotate(180deg);
+}
+
+.topbar .rail-themes {
+	flex: none;
+	flex-direction: column;
+	gap: 6px;
+	margin: 4px 0;
+	padding: 4px 0;
+	border: 0;
+	background: transparent;
+}
+
+.rail-open .topbar .rail-themes {
+	flex-direction: row;
+	justify-content: flex-start;
+	gap: 8px;
+	padding: 4px 13px;
+}
+
+.rail-themes-label {
+	min-width: 72px;
+	color: var(--sky-muted);
+	font-size: 15px;
+	font-weight: 600;
+}
+
+.topbar .rail-themes .theme-swatch {
+	flex: none;
+	width: 28px;
+	height: 28px;
+	transition: height .18s ease, width .18s ease, margin .18s ease, opacity .18s ease;
+}
+
+/* Only the current colours show until they are clicked; the other two then slide out. */
+.topbar .rail-themes:not(.is-open) .theme-swatch[aria-pressed="false"] {
+	height: 0;
+	margin-top: -6px;
+	border-width: 0;
+	opacity: 0;
+	pointer-events: none;
+}
+
+.rail-open .topbar .rail-themes:not(.is-open) .theme-swatch[aria-pressed="false"] {
+	width: 0;
+	height: 28px;
+	margin: 0 0 0 -8px;
+}
+
+.topbar .rail-themes .theme-swatch:hover {
+	border-color: var(--sky-muted);
+}
+
+.topbar .rail-themes .theme-swatch[aria-pressed="true"] {
+	border-color: var(--sky);
+	box-shadow: inset 0 0 0 2px var(--navy);
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.topbar .rail-themes .theme-swatch {
+		transition: none;
+	}
 }
 
 /* Toolbar */
@@ -531,10 +593,13 @@ h1 {
 	font: inherit;
 }
 
-/* The week date is a wall-calendar page: week number on the band, days and month below. */
+/* The week date is a wall-calendar page: week number on the band, days and month below.
+   Its width fits the widest week ("30.9 – 6.10 | Wrzesień – Październik"), so the arrows stay put. */
 .week-sheet {
 	display: flex;
 	flex-direction: column;
+	width: 520px;
+	max-width: 100%;
 	overflow: hidden;
 	border: 1px solid var(--line-strong);
 	border-radius: 16px;
@@ -550,10 +615,10 @@ h1 {
 }
 
 .week-sheet-band {
-	padding: 3px 16px;
+	padding: 2px 14px;
 	background: var(--navy);
 	color: #fff;
-	font-size: 12px;
+	font-size: 11px;
 	font-weight: 800;
 	letter-spacing: .12em;
 	text-transform: uppercase;
@@ -563,9 +628,9 @@ h1 {
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	gap: 14px;
-	padding: 2px 18px 5px;
-	font-size: 28px;
+	gap: 12px;
+	padding: 1px 16px 4px;
+	font-size: 25px;
 	font-weight: 800;
 	letter-spacing: -.03em;
 	line-height: 1.15;
@@ -573,7 +638,7 @@ h1 {
 }
 
 .week-sheet-month {
-	padding-left: 14px;
+	padding-left: 12px;
 	border-left: 2px solid var(--line);
 }
 
@@ -1200,10 +1265,6 @@ body:has(.toolbar-return) .intention {
 		padding: 0 11px;
 	}
 
-	.has-panel .theme-switch {
-		display: none;
-	}
-
 	.has-panel .toolbar-print-label {
 		position: absolute;
 		width: 1px;
@@ -1595,52 +1656,6 @@ a.kind-fixed:hover {
 	display: none !important;
 }
 
-@media (max-width: 1299px) {
-	.intention,
-	.mass-columns-row {
-		grid-template-columns: 28px 160px minmax(0, 1fr) auto auto;
-	}
-
-	.intention .print-state,
-	.mass-columns .print-state {
-		display: none;
-	}
-
-	.kind-hidden {
-		display: inline-flex;
-	}
-}
-
-.has-panel .intention,
-.has-panel .mass-columns-row {
-	grid-template-columns: 28px 150px minmax(0, 1fr) auto auto;
-}
-
-.has-panel .intention .print-state,
-.has-panel .mass-columns .print-state {
-	display: none;
-}
-
-.has-panel .kind-hidden {
-	display: inline-flex;
-}
-
-@media (max-width: 760px) {
-	.intention {
-		grid-template-columns: 28px minmax(0, 1fr) auto auto;
-	}
-
-	.intention .kinds {
-		grid-row: 2;
-		grid-column: 2;
-		flex-direction: row;
-		flex-wrap: wrap;
-	}
-
-	.mass-columns {
-		display: none;
-	}
-}
 
 .intention.is-saved {
 	animation: saved-fade 1.5s ease-out;
@@ -1879,16 +1894,6 @@ a.badge-funeral:hover {
 	font-style: italic;
 }
 
-@media (max-width: 1299px) {
-	.outside .intention {
-		grid-template-columns: 28px 151px minmax(0, 1fr) auto auto;
-	}
-}
-
-.has-panel .outside .intention {
-	grid-template-columns: 28px 141px minmax(0, 1fr) auto auto;
-}
-
 /* Side panel */
 
 .has-panel {
@@ -1936,9 +1941,13 @@ a.badge-funeral:hover {
 	border-radius: var(--radius-pill);
 	background: var(--bg);
 	color: var(--ink);
-	font-size: 26px;
-	line-height: 1;
+	line-height: 0;
 	text-decoration: none;
+}
+
+.close-icon {
+	display: block;
+	flex: none;
 }
 
 .panel-close:hover {
@@ -3518,15 +3527,6 @@ body:has(> .start) {
 }
 
 @media (max-width: 1199px) {
-	.has-panel .intention,
-	.has-panel .mass-columns-row {
-		grid-template-columns: 28px 140px minmax(0, 1fr) auto;
-	}
-
-	.has-panel .outside .intention {
-		grid-template-columns: 28px 131px minmax(0, 1fr) auto;
-	}
-
 	.has-panel .amount {
 		display: none;
 	}
@@ -4091,7 +4091,8 @@ a.badge-gregorian:hover {
 	position: relative;
 }
 
-.series-option input {
+.series-option input,
+.series-option input:disabled {
 	position: absolute;
 	opacity: 0;
 }
@@ -4145,6 +4146,10 @@ a.badge-gregorian:hover {
 
 .series-option input:disabled + label .series-radio {
 	border-style: dashed;
+}
+
+.series-option input:checked:disabled + label .series-radio {
+	border-style: solid;
 }
 
 .series-name {
@@ -6527,4 +6532,51 @@ a.scal-cell.is-selected:hover {
 	margin: 6px 0 0;
 	color: var(--ink);
 	font-weight: 700;
+}
+
+/* The columns follow the room the day card really has, with or without the side panel. */
+.day-body {
+	container-type: inline-size;
+}
+
+@container (max-width: 940px) {
+	.intention,
+	.mass-columns-row {
+		grid-template-columns: 28px 160px minmax(0, 1fr) auto auto;
+	}
+
+	.outside .intention {
+		grid-template-columns: 28px 151px minmax(0, 1fr) auto auto;
+	}
+
+	.intention .print-state,
+	.mass-columns .print-state {
+		display: none;
+	}
+
+	.kind-hidden {
+		display: inline-flex;
+	}
+}
+
+@container (max-width: 700px) {
+	.intention,
+	.outside .intention {
+		grid-template-columns: 28px minmax(0, 1fr) auto auto;
+	}
+
+	.intention .kinds {
+		grid-row: 2;
+		grid-column: 2;
+		flex-direction: row;
+		flex-wrap: wrap;
+	}
+
+	.intention .kinds:empty {
+		display: none;
+	}
+
+	.mass-columns {
+		display: none;
+	}
 }

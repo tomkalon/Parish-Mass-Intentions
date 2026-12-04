@@ -162,7 +162,7 @@ func TestStopSeriesDeletingPlannedMasses(t *testing.T) {
 	checkBody(t, getWeek(t, h, location).Body.String(),
 		`<form class="series-undo" method="post" action="/trash/`+id+`/restore" role="status">
 				<span>Przerwano serię „&#43; Jan” i usunięto 6 zaplanowanych Mszy.</span>`,
-		`<a class="panel-close" href="/?week=2026-11-02&amp;deleted=`+id+`" aria-label="Zamknij msze gregoriańskie" data-close>×</a>`,
+		`<a class="panel-close" href="/?week=2026-11-02&amp;deleted=`+id+`" aria-label="Zamknij msze gregoriańskie" data-close><svg class="close-icon"`,
 	)
 
 	if _, err := trash.Restore(h.db, batch); err != nil {

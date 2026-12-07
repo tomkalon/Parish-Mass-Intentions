@@ -46,6 +46,12 @@ var weekTemplate = template.Must(template.ParseFS(templateFS, "templates/week.ht
 
 var searchTemplate = template.Must(template.ParseFS(templateFS, "templates/search.html", "templates/topbar.html", "templates/daystats.html", "templates/badges.html"))
 
+var seriesTemplate = template.Must(template.ParseFS(templateFS, "templates/series.html", "templates/topbar.html"))
+
+var paymentsTemplate = template.Must(template.ParseFS(templateFS, "templates/payments.html", "templates/topbar.html"))
+
+var funeralsTemplate = template.Must(template.ParseFS(templateFS, "templates/funerals.html", "templates/topbar.html", "templates/badges.html"))
+
 var printTemplate = template.Must(template.ParseFS(templateFS, "templates/print.html"))
 
 var settingsTemplate = template.Must(template.ParseFS(templateFS, "templates/settings.html", "templates/topbar.html", "templates/dialog.html"))
@@ -163,6 +169,9 @@ func RegisterRoutes(router chi.Router, db *gorm.DB, opts Options) {
 	router.Post("/theme", h.saveTheme)
 	router.Get("/open", h.openIntentions)
 	router.Get("/search", h.search)
+	router.Get("/series", h.seriesPage)
+	router.Get("/funerals", h.funeralsPage)
+	router.Get("/payments", h.paymentsPage)
 	router.Get("/settings", h.settingsPage)
 	router.Get("/settings/schedules/new", h.scheduleForm)
 	router.Get("/settings/schedules/{id}", h.scheduleForm)
@@ -328,6 +337,9 @@ func (h *handler) week(w http.ResponseWriter, r *http.Request) {
 		if intention.IsPlaceholder {
 			f.AcceptedOn = h.today()
 		}
+		if origin, ok := parseListOrigin(query); ok {
+			openedFromList(&f, origin)
+		}
 		state.form = &f
 	case query.Get("new") == "1":
 		f := newFormView(start, query.Get("day"), query.Get("time"))
@@ -348,9 +360,7 @@ func (h *handler) week(w http.ResponseWriter, r *http.Request) {
 				f.prefillOrder = true
 			}
 		}
-		if query.Get("from") == fromSearch {
-			h.openedFromSearch(&f)
-		}
+		h.markOrigin(&f, query)
 		state.form = &f
 	case query.Get("clear") == "1":
 		state.clear = true
@@ -378,37 +388,14 @@ func (h *handler) week(w http.ResponseWriter, r *http.Request) {
 
 		state.calendarYear = year
 	case query.Get("payments") != "":
-		payments, err := parsePaymentsQuery(query, start)
-		if err != nil {
-			http.Error(w, "nieprawidłowy okres wpłat, oczekiwano payments=week|month|year, month=RRRR-MM, year=RRRR", http.StatusBadRequest)
-			return
-		}
-
-		state.payments = &payments
+		http.Redirect(w, r, movedURL("/payments", query, "payments", paymentsWeek), http.StatusSeeOther)
+		return
 	case query.Get("gregorian") != "":
-		g, err := parseGregorianQuery(query)
-		if err != nil {
-			http.Error(w, "nieprawidłowe parametry okna mszy gregoriańskich, oczekiwano gregorian=active|done|archive[&series=ID][&page=N]", http.StatusBadRequest)
-			return
-		}
-
-		state.gregorian = &g
+		http.Redirect(w, r, movedURL("/series", query, "gregorian", seriesActive), http.StatusSeeOther)
+		return
 	case query.Get("funeral") != "":
-		f, err := parseFuneralQuery(query)
-		if err != nil {
-			http.Error(w, "nieprawidłowe parametry okna „Po pogrzebie”, oczekiwano funeral=open|done|archive[&deceased=ID][&q=…][&form=new|edit]", http.StatusBadRequest)
-			return
-		}
-
-		if f.compose {
-			http.Redirect(w, r, composeURL(intentions.NextWeekStart(h.now()).Format(intentions.DateLayout), f.open, f.selected), http.StatusSeeOther)
-			return
-		}
-		if f.plan {
-			http.Redirect(w, r, placingURL(intentions.NextWeekStart(h.now()).Format(intentions.DateLayout), f.selected), http.StatusSeeOther)
-			return
-		}
-		state.funeral = &f
+		http.Redirect(w, r, movedURL("/funerals", query, "funeral", funeralOpen), http.StatusSeeOther)
+		return
 	case query.Get("notices") == "1":
 		state.notices = true
 	case len(query["place"]) > 0:
@@ -433,6 +420,9 @@ func (h *handler) week(w http.ResponseWriter, r *http.Request) {
 
 	state.saved, _ = strconv.Atoi(query.Get("saved"))
 	state.fromSearch = query.Get("from") == fromSearch
+	if origin, ok := parseListOrigin(query); ok && state.form == nil {
+		state.fromList = &origin
+	}
 	state.undo = h.undoNotice(query.Get("deleted"))
 	state.unpaid = query.Get("unpaid") == "1"
 
@@ -688,9 +678,7 @@ func (h *handler) createEmptyMass(w http.ResponseWriter, r *http.Request) {
 		if token := r.PostForm.Get("draft_token"); len(token) <= maxDraftToken {
 			form.DraftToken = token
 		}
-		if r.PostForm.Get("from") == fromSearch {
-			h.openedFromSearch(&form)
-		}
+		h.markOrigin(&form, r.PostForm)
 
 		h.renderWeek(w, http.StatusUnprocessableEntity, start, weekState{form: &form})
 		return
@@ -707,6 +695,11 @@ func (h *handler) createEmptyMass(w http.ResponseWriter, r *http.Request) {
 	week := intentions.WeekStart(mass.MassAt).Format(intentions.DateLayout)
 	if r.PostForm.Get("from") == fromSearch {
 		http.Redirect(w, r, h.backToSearchURL(week, mass.ID), http.StatusSeeOther)
+		return
+	}
+
+	if origin, ok := parseListOrigin(r.PostForm); ok {
+		http.Redirect(w, r, shownInWeekURL(week, mass.ID, origin), http.StatusSeeOther)
 		return
 	}
 
@@ -1597,9 +1590,7 @@ func (h *handler) save(w http.ResponseWriter, r *http.Request, intention intenti
 		if token := r.PostForm.Get("draft_token"); len(token) <= maxDraftToken {
 			form.DraftToken = token
 		}
-		if r.PostForm.Get("from") == fromSearch {
-			h.openedFromSearch(&form)
-		}
+		h.markOrigin(&form, r.PostForm)
 
 		h.renderWeek(w, http.StatusUnprocessableEntity, start, weekState{form: &form})
 		return
@@ -1697,12 +1688,22 @@ func (h *handler) save(w http.ResponseWriter, r *http.Request, intention intenti
 		query.Set("week", week)
 		query.Set("edit", strconv.Itoa(intention.ID))
 		query.Set("saved", strconv.Itoa(intention.ID))
+		if origin, ok := parseListOrigin(r.PostForm); ok {
+			query.Set("from", origin.Kind)
+			if origin.ID > 0 {
+				query.Set("back", strconv.Itoa(origin.ID))
+			}
+		}
 		http.Redirect(w, r, "/?"+query.Encode(), http.StatusSeeOther)
 		return
 	}
 
 	if r.PostForm.Get("from") == fromSearch {
 		http.Redirect(w, r, h.backToSearchURL(week, intention.ID), http.StatusSeeOther)
+		return
+	}
+	if origin, ok := parseListOrigin(r.PostForm); ok {
+		http.Redirect(w, r, savedListURL(origin, week, intention.ID), http.StatusSeeOther)
 		return
 	}
 
@@ -1742,14 +1743,12 @@ type weekState struct {
 	feast        *feastView
 	clear        bool
 	calendarYear int
-	payments     *paymentsQuery
-	gregorian    *gregorianQuery
 	saved        int
 	unpaid       bool
 	importError  string
 	undo         *undoView
 	fromSearch   bool
-	funeral      *funeralQuery
+	fromList     *listOrigin
 	notices      bool
 	placing      *placingView
 }
@@ -1848,6 +1847,9 @@ func (h *handler) renderWeek(w http.ResponseWriter, status int, start time.Time,
 		h.searches.openWeek(view.Week())
 	}
 	view.Return = h.returnToSearch(view.Week(), state.form)
+	if state.fromList != nil {
+		view.Return = listReturn(*state.fromList, view.Week())
+	}
 	view.Delete = state.delete
 	if state.clear && len(list) > 0 {
 		c := newClearView(list)
@@ -1876,46 +1878,9 @@ func (h *handler) renderWeek(w http.ResponseWriter, status int, start time.Time,
 		}
 		view.Calendar = &c
 	}
-	if state.payments != nil {
-		from, to := state.payments.span(start)
-		counts, err := intentions.CountByDay(h.db, from, to)
-		if err != nil {
-			log.Printf("error summing payments from %s to %s: %v", from.Format(intentions.DateLayout), to.Format(intentions.DateLayout), err)
-			serverError(w)
-			return
-		}
-
-		p := newPaymentsView(*state.payments, start, h.now(), counts)
-		if week := view.WeekPayments(); p.Tab == paymentsWeek && week != nil && week.Unpaid > 0 {
-			p.UnpaidURL = unpaidURL(view.Week(), week.firstUnpaid)
-		}
-		view.PaymentsDialog = &p
-	}
 	if state.unpaid {
 		view.ShowUnpaid = true
 		markUnpaid(view.Days)
-	}
-	if state.gregorian != nil {
-		g, err := h.gregorianDialog(*state.gregorian, start, active)
-		if err != nil {
-			log.Printf("error loading closed gregorian series: %v", err)
-			serverError(w)
-			return
-		}
-		if state.undo != nil {
-			g.CloseURL = deletedURL(start, state.undo.Batch)
-		}
-		view.Gregorian = &g
-	}
-	if state.funeral != nil {
-		f, err := h.funeralDialog(*state.funeral, start)
-		if err != nil {
-			log.Printf("error loading the deceased lists: %v", err)
-			serverError(w)
-			return
-		}
-		f.QuickAmounts = quickAmountOptions(setting.QuickAmounts, "")
-		view.Funeral = &f
 	}
 	view.ImportError = state.importError
 	view.Undo = state.undo
@@ -1928,6 +1893,7 @@ func (h *handler) renderWeek(w http.ResponseWriter, status int, start time.Time,
 			CloseURL:    view.WeekURL(),
 			SettingsURL: settingsURL(view.Week(), false) + "#powiadomienia",
 			Week:        view.Week(),
+			Saved:       h.savedNotice(state.saved, listOrigin{Kind: fromNotices}),
 		}
 	}
 	view.Topbar.Nav = view.railNav(h.now())

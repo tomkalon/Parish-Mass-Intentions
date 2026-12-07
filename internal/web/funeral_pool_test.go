@@ -30,7 +30,7 @@ func TestQuickTableAddsOrders(t *testing.T) {
 	jan := seedDeceased(t, h, "Jan Kowalski", "2026-11-28", "", funeralNow)
 	id := strconv.Itoa(jan.ID)
 
-	form := getWeek(t, h, "/?week=2026-12-07&funeral=open&deceased="+id+"&add=1").Body.String()
+	form := getFunerals(t, h, "/funerals?week=2026-12-07&deceased="+id+"&add=1").Body.String()
 	checkBody(t, form, `<form class="orders-form" method="post" action="/funerals/`+id+`/orders" data-orders>`, `value="2026-12-03" max="2026-12-03"`, `<datalist id="quick-amounts">`)
 	if got := strings.Count(form, `name="ordered_by"`); got != 5 {
 		t.Errorf("quick table rows = %d, want 5", got)
@@ -57,7 +57,7 @@ func TestQuickTableAddsOrders(t *testing.T) {
 		"ordered_by": {"od rodziny Bielów", " od sąsiadów ", "", "od kolegów z pracy"},
 		"amount":     {"100", "50 zł", "", ""},
 	})
-	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/?week=2026-12-07&funeral=open&deceased="+id+"#z-"+id {
+	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/funerals?week=2026-12-07&deceased="+id+"#z-"+id {
 		t.Fatalf("save: %d %q", rec.Code, rec.Header().Get("Location"))
 	}
 	list, _ := funeral.Orders(h.db, jan.ID)
@@ -65,7 +65,7 @@ func TestQuickTableAddsOrders(t *testing.T) {
 		t.Fatalf("orders = %+v", list)
 	}
 
-	window := getWeek(t, h, "/?week=2026-12-07&funeral=open&deceased="+id).Body.String()
+	window := getFunerals(t, h, "/funerals?week=2026-12-07&deceased="+id).Body.String()
 	checkBody(t, window,
 		`<span class="funeral-counts">3 bez terminu</span>`,
 		`Zamówienia bez terminu <span>· 3 zamówienia · razem 150`,
@@ -89,7 +89,7 @@ func TestHandOverAndReturnOrders(t *testing.T) {
 		return postRoute(t, pattern, target, fn, form)
 	}
 
-	form := getWeek(t, h, "/?week=2026-12-07&funeral=open&deceased="+id+"&order="+first+"&order="+second+"&hand=1").Body.String()
+	form := getFunerals(t, h, "/funerals?week=2026-12-07&deceased="+id+"&order="+first+"&order="+second+"&hand=1").Body.String()
 	checkBody(t, form, `<p class="hand-title">Przekazać poza parafię: 2 zamówienia</p>`, `<input type="hidden" name="order" value="`+second+`">`, `name="order" value="`+first+`" data-amount="10000" checked`)
 
 	bad := post("/funerals/{id}/orders/handover", "/funerals/"+id+"/orders/handover", h.handOverOrders, url.Values{"order": {first, second}, "to": {""}, "on": {"2026-12-03"}})
@@ -102,7 +102,7 @@ func TestHandOverAndReturnOrders(t *testing.T) {
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("hand over: %d", rec.Code)
 	}
-	handed := getWeek(t, h, strings.Split(rec.Header().Get("Location"), "#")[0]).Body.String()
+	handed := getPage(t, h, strings.Split(rec.Header().Get("Location"), "#")[0]).Body.String()
 	checkBody(t, handed,
 		`<form class="series-undo" method="post" action="/funerals/`+id+`/orders/return" role="status">`,
 		`<span>Przekazano poza parafię: 1 zamówienie (o. Paweł, Kraków).</span>`,
@@ -127,7 +127,7 @@ func TestHandOverAndReturnOrders(t *testing.T) {
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("return: %d", rec.Code)
 	}
-	returned := getWeek(t, h, strings.Split(rec.Header().Get("Location"), "#")[0]).Body.String()
+	returned := getPage(t, h, strings.Split(rec.Header().Get("Location"), "#")[0]).Body.String()
 	checkBody(t, returned,
 		`<span>Zamówienie „od sąsiadów” wróciło do puli.</span>`,
 		`<input type="hidden" name="to" value="o. Paweł, Kraków">`,
@@ -141,7 +141,7 @@ func TestHandOverAndReturnOrders(t *testing.T) {
 	if list, _ := funeral.Orders(h.db, jan.ID); len(list) != 1 {
 		t.Errorf("orders after delete = %d, want 1", len(list))
 	}
-	deleted := getWeek(t, h, strings.Split(rec.Header().Get("Location"), "#")[0]).Body.String()
+	deleted := getPage(t, h, strings.Split(rec.Header().Get("Location"), "#")[0]).Body.String()
 	checkBody(t, deleted, `action="/funerals/`+id+`/orders/`+first+`/restore"`, `<span>Usunięto z puli zamówienie „od rodziny Bielów”.</span>`)
 	if rec := post("/funerals/{id}/orders/{order}/restore", "/funerals/"+id+"/orders/"+first+"/restore", h.restoreOrder, url.Values{}); rec.Code != http.StatusSeeOther {
 		t.Fatalf("restore: %d", rec.Code)
@@ -150,8 +150,8 @@ func TestHandOverAndReturnOrders(t *testing.T) {
 		t.Errorf("orders after restore = %d, want 2", len(list))
 	}
 
-	window := getWeek(t, h, "/?week=2026-12-07&funeral=open&deceased="+id).Body.String()
-	checkBody(t, window, `<a class="link-action is-danger" href="/?week=2026-12-07&amp;funeral=open&amp;deceased=`+id+`&amp;delorder=`+first+`#z-`+id+`" aria-label="Usuń z puli: od rodziny Bielów">Usuń…</a>`)
+	window := getFunerals(t, h, "/funerals?week=2026-12-07&deceased="+id).Body.String()
+	checkBody(t, window, `<a class="link-action is-danger" href="/funerals?week=2026-12-07&amp;deceased=`+id+`&amp;delorder=`+first+`#z-`+id+`" aria-label="Usuń z puli: od rodziny Bielów">Usuń…</a>`)
 	if strings.Contains(window, `formaction="/funerals/`+id+`/orders/`+first+`/delete"`) {
 		t.Error("the pool still deletes an order with one click")
 	}
@@ -254,11 +254,11 @@ func TestComposeGregorianFromPool(t *testing.T) {
 	)
 	a, b, c := strconv.Itoa(list[0].ID), strconv.Itoa(list[1].ID), strconv.Itoa(list[2].ID)
 
-	window := getWeek(t, h, "/?week=2026-12-07&funeral=open&deceased="+id).Body.String()
+	window := getFunerals(t, h, "/funerals?week=2026-12-07&deceased="+id).Body.String()
 	checkBody(t, window, `<button class="button-small button-compose" type="submit" name="compose" value="1">Złóż gregoriankę z zaznaczonych</button>`)
 
-	jump := getWeek(t, h, "/?week=2026-12-07&funeral=open&deceased="+id+"&order="+a+"&order="+b+"&order="+c+"&compose=1")
-	want := "/?new=1&week=2026-12-07&deceased_id=" + id + "&gregorian=1&orders=" + a + "&orders=" + b + "&orders=" + c
+	jump := getFunerals(t, h, "/funerals?week=2026-12-07&deceased="+id+"&order="+a+"&order="+b+"&order="+c+"&compose=1")
+	want := "/?new=1&week=2026-12-07&deceased_id=" + id + "&gregorian=1&orders=" + a + "&orders=" + b + "&orders=" + c + "&from=funerals&back=" + id
 	if jump.Code != http.StatusSeeOther || jump.Header().Get("Location") != want {
 		t.Fatalf("compose: %d %q, want %q", jump.Code, jump.Header().Get("Location"), want)
 	}
@@ -304,7 +304,7 @@ func TestComposeGregorianFromPool(t *testing.T) {
 		t.Fatalf("2/30: %d", rec.Code)
 	}
 
-	listView := getWeek(t, h, "/?week=2026-12-07&funeral=open&deceased="+id).Body.String()
+	listView := getFunerals(t, h, "/funerals?week=2026-12-07&deceased="+id).Body.String()
 	checkBody(t, listView, `<th scope="row">Msze gregoriańskie (2/30) · 8.12 – 9.12.2026</th><td>od rodzin Bielów, sąsiadów i kolegów</td><td class="num">2`+nbsp+`100`+nbsp+`zł</td>`, `>Pokaż serię</a>`)
 
 	masses, _ := funeral.Masses(h.db, jan.ID)

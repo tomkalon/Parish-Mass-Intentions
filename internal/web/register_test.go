@@ -148,9 +148,9 @@ func TestRegisterPDF(t *testing.T) {
 		target       string
 		wantFilename string
 	}{
-		{name: "week", target: "/register.pdf?week=2026-11-11&payments=week", wantFilename: "ksiega-intencji-2026-11-09.pdf"},
-		{name: "month", target: "/register.pdf?week=2026-11-09&payments=month&month=2026-12", wantFilename: "ksiega-intencji-2026-12.pdf"},
-		{name: "year", target: "/register.pdf?week=2026-11-09&payments=year&year=2026", wantFilename: "ksiega-intencji-2026.pdf"},
+		{name: "week", target: "/register.pdf?week=2026-11-11", wantFilename: "ksiega-intencji-2026-11-09.pdf"},
+		{name: "month", target: "/register.pdf?week=2026-11-09&tab=month&month=2026-12", wantFilename: "ksiega-intencji-2026-12.pdf"},
+		{name: "year", target: "/register.pdf?week=2026-11-09&tab=year&year=2026", wantFilename: "ksiega-intencji-2026.pdf"},
 	}
 
 	for _, tt := range tests {
@@ -181,10 +181,10 @@ func TestRegisterRejectsInvalidPeriod(t *testing.T) {
 	h := newTestHandler(t, time.Date(2026, 10, 29, 10, 0, 0, 0, intentions.TimeZone))
 
 	for _, target := range []string{
-		"/register.pdf?week=2026-11-09",
-		"/register.pdf?week=2026-11-09&payments=month&month=13",
-		"/register.pdf?week=zly&payments=week",
-		"/register?week=2026-11-09&payments=day",
+		"/register.pdf?week=2026-11-09&tab=decade",
+		"/register.pdf?week=2026-11-09&tab=month&month=13",
+		"/register.pdf?week=zly",
+		"/register?week=2026-11-09&tab=day",
 	} {
 		rec := getRegister(t, h, target, strings.HasPrefix(target, "/register.pdf"))
 		if rec.Code != http.StatusBadRequest {
@@ -196,7 +196,7 @@ func TestRegisterRejectsInvalidPeriod(t *testing.T) {
 func TestRegisterPreviewPage(t *testing.T) {
 	h := newTestHandler(t, time.Date(2026, 10, 29, 10, 0, 0, 0, intentions.TimeZone))
 
-	rec := getRegister(t, h, "/register?week=2026-11-09&payments=month&month=2026-12", false)
+	rec := getRegister(t, h, "/register?week=2026-11-09&tab=month&month=2026-12", false)
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
@@ -204,9 +204,9 @@ func TestRegisterPreviewPage(t *testing.T) {
 	body := rec.Body.String()
 	for _, want := range []string{
 		`<title>Księga intencji – grudzień 2026 – Go Parafia</title>`,
-		`<a class="button" href="/?week=2026-11-09&amp;payments=month&amp;month=2026-12" data-close>← Wróć do wpłat</a>`,
+		`<a class="button" href="/payments?week=2026-11-09&amp;tab=month&amp;month=2026-12" data-close>← Wróć do wpłat</a>`,
 		`KSIĘGA INTENCJI MSZALNYCH – grudzień 2026 · A4 poziomo`,
-		`<iframe class="print-preview" src="/register.pdf?week=2026-11-09&amp;payments=month&amp;month=2026-12"`,
+		`<iframe class="print-preview" src="/register.pdf?week=2026-11-09&amp;tab=month&amp;month=2026-12"`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("body does not contain %q", want)
@@ -218,11 +218,11 @@ func TestPaymentsDialogLinksToRegister(t *testing.T) {
 	h := newTestHandler(t, time.Date(2026, 10, 29, 10, 0, 0, 0, intentions.TimeZone))
 
 	for target, want := range map[string]string{
-		"/?week=2026-11-09&payments=week":                `href="/register?week=2026-11-09&amp;payments=week"`,
-		"/?week=2026-11-09&payments=month&month=2026-12": `href="/register?week=2026-11-09&amp;payments=month&amp;month=2026-12"`,
-		"/?week=2026-11-09&payments=year":                `href="/register?week=2026-11-09&amp;payments=year&amp;year=2026"`,
+		"/payments?week=2026-11-09":                         `href="/register?week=2026-11-09"`,
+		"/payments?week=2026-11-09&tab=month&month=2026-12": `href="/register?week=2026-11-09&amp;tab=month&amp;month=2026-12"`,
+		"/payments?week=2026-11-09&tab=year":                `href="/register?week=2026-11-09&amp;tab=year&amp;year=2026"`,
 	} {
-		body := getWeek(t, h, target).Body.String()
+		body := getPayments(t, h, target).Body.String()
 		if !strings.Contains(body, want) {
 			t.Errorf("%s: body does not contain %q", target, want)
 		}

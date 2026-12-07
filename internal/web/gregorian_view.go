@@ -1,8 +1,11 @@
 package web
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
+	"log"
+	"net/http"
 	"net/url"
 	"slices"
 	"strconv"
@@ -11,6 +14,7 @@ import (
 
 	"go-parafia/internal/gregorian"
 	"go-parafia/internal/intentions"
+	"go-parafia/internal/settings"
 )
 
 const (
@@ -24,14 +28,15 @@ const (
 var errInvalidGregorian = errors.New("invalid gregorian query")
 
 type gregorianQuery struct {
-	tab  string
-	open int
-	stop bool
-	page int
+	tab   string
+	open  int
+	stop  bool
+	page  int
+	saved int
 }
 
 func parseGregorianQuery(query url.Values) (gregorianQuery, error) {
-	q := gregorianQuery{tab: query.Get("gregorian"), stop: query.Get("stop") == "1", page: 1}
+	q := gregorianQuery{tab: cmp.Or(query.Get("tab"), seriesActive), stop: query.Get("stop") == "1", page: 1}
 	if q.tab != seriesActive && q.tab != seriesClosed && q.tab != seriesArchive {
 		return gregorianQuery{}, errInvalidGregorian
 	}
@@ -52,6 +57,7 @@ func parseGregorianQuery(query url.Values) (gregorianQuery, error) {
 		}
 		q.page = page
 	}
+	q.saved, _ = strconv.Atoi(query.Get("saved"))
 
 	return q, nil
 }
@@ -91,7 +97,80 @@ func closingIndex(list []gregorian.Closing, id int) int {
 	return slices.IndexFunc(list, func(c gregorian.Closing) bool { return c.ID == id })
 }
 
-func (h *handler) gregorianDialog(q gregorianQuery, current time.Time, active []gregorian.Summary) (gregorianView, error) {
+func (h *handler) seriesPage(w http.ResponseWriter, r *http.Request) {
+	query := r.URL.Query()
+
+	start, err := h.weekStart(query)
+	if err != nil {
+		http.Error(w, "nieprawidłowa data tygodnia, oczekiwano RRRR-MM-DD", http.StatusBadRequest)
+		return
+	}
+	q, err := parseGregorianQuery(query)
+	if err != nil {
+		http.Error(w, "nieprawidłowe parametry listy mszy gregoriańskich, oczekiwano tab=active|done|archive[&series=ID][&page=N]", http.StatusBadRequest)
+		return
+	}
+
+	active, err := gregorian.Active(h.db, h.now())
+	if err != nil {
+		log.Printf("error loading gregorian series: %v", err)
+		serverError(w)
+		return
+	}
+	view, err := h.gregorianList(q, start, active)
+	if err != nil {
+		log.Printf("error loading closed gregorian series: %v", err)
+		serverError(w)
+		return
+	}
+
+	view.Undo = h.undoNotice(query.Get("deleted"))
+	if view.Undo != nil {
+		view.BackURL = deletedURL(start, view.Undo.Batch)
+	}
+	view.Saved = h.savedNotice(q.saved, listOrigin{Kind: fromSeries, ID: q.open})
+	if origin, ok := parseListOrigin(query); ok && origin.Kind != fromSeries {
+		view.keepOrigin(origin)
+	}
+
+	setting, err := settings.Load(h.db)
+	if err != nil {
+		log.Printf("error loading settings: %v", err)
+	}
+	view.Topbar = newTopbarView(setting, h.backups.State(), h.now())
+	view.Topbar.Week = view.Week
+	view.Topbar.Draft = h.draftNotice()
+	view.Topbar.Nav = h.railNav(view.Week, railGregorian)
+
+	render(w, http.StatusOK, seriesTemplate, view)
+}
+
+func (v *gregorianView) keepOrigin(origin listOrigin) {
+	v.Return = &searchReturn{URL: origin.url(v.Week, ""), Title: origin.ReturnLabel(), Label: origin.ReturnLabel()}
+
+	param := origin.param()
+	for _, link := range []*string{&v.ActiveURL, &v.ClosedURL, &v.ArchiveURL} {
+		*link += param
+	}
+	for i := range v.Rows {
+		v.Rows[i].ToggleURL += param
+		if v.Rows[i].StopURL != "" {
+			v.Rows[i].StopURL += param
+		}
+	}
+	if v.Pager != nil {
+		for _, link := range []*string{&v.Pager.NewerURL, &v.Pager.OlderURL} {
+			if *link != "" {
+				*link += param
+			}
+		}
+	}
+	if v.Stop != nil {
+		v.Stop.CloseURL += param
+	}
+}
+
+func (h *handler) gregorianList(q gregorianQuery, current time.Time, active []gregorian.Summary) (gregorianView, error) {
 	now := h.now()
 	closings, err := gregorian.Closings(h.db, now)
 	if err != nil {
@@ -158,7 +237,10 @@ func shortDate(day time.Time) string {
 }
 
 func gregorianURL(week, tab string, open int) string {
-	target := "/?week=" + week + "&gregorian=" + tab
+	target := "/series?week=" + week
+	if tab != seriesActive {
+		target += "&tab=" + tab
+	}
 	if open > 0 {
 		target += "&series=" + strconv.Itoa(open)
 	}
@@ -331,11 +413,16 @@ func paidLabel(s gregorian.Summary) string {
 }
 
 type gregorianView struct {
+	Topbar topbarView
+	Undo   *undoView
+	Saved  *savedNotice
+	Return *searchReturn
+
 	Tab          string
 	ActiveURL    string
 	ClosedURL    string
 	ArchiveURL   string
-	CloseURL     string
+	BackURL      string
 	ActiveCount  int
 	ClosedCount  int
 	ArchiveCount int
@@ -424,7 +511,7 @@ func newGregorianView(q gregorianQuery, current, now time.Time, active []gregori
 		ActiveURL:    gregorianURL(week, seriesActive, 0),
 		ClosedURL:    gregorianURL(week, seriesClosed, 0),
 		ArchiveURL:   gregorianURL(week, seriesArchive, 0),
-		CloseURL:     weekURL(current),
+		BackURL:      weekURL(current),
 		ActiveCount:  len(active),
 		ClosedCount:  closed.Recent,
 		ArchiveCount: closed.Archived,
@@ -484,6 +571,7 @@ func newSeriesRow(s gregorian.Summary, q gregorianQuery, week string, now time.T
 		Count: s.Count(),
 		Paid:  paidLabel(s),
 	}
+	back := listOrigin{Kind: fromSeries, ID: s.Series.ID}.param()
 	row.IsOpen = q.open == s.Series.ID
 	row.ToggleURL = q.url(week, s.Series.ID)
 	if row.IsOpen {
@@ -526,7 +614,7 @@ func newSeriesRow(s gregorian.Summary, q gregorianQuery, week string, now time.T
 		if !s.NextDay.IsZero() {
 			step := s.Count() + 1
 			row.Next = fmt.Sprintf("%s %s (%d/30)", weekdayShortNames[s.NextDay.Weekday()], shortDate(s.NextDay), step)
-			row.AddURL = seriesIntentionURL(intentions.WeekStart(s.NextDay).Format(intentions.DateLayout), s.NextDay.Format(intentions.DateLayout), s.NextTime(), s.Series.ID)
+			row.AddURL = seriesIntentionURL(intentions.WeekStart(s.NextDay).Format(intentions.DateLayout), s.NextDay.Format(intentions.DateLayout), s.NextTime(), s.Series.ID) + back
 			row.AddLabel = fmt.Sprintf("Dodaj %d/30", step)
 		} else {
 			row.Plan = "Wszystkie 30 Mszy zapisane · koniec " + shortDate(s.End)
@@ -548,7 +636,7 @@ func newSeriesRow(s gregorian.Summary, q gregorianQuery, week string, now time.T
 	}
 
 	if first := s.FirstID(); first > 0 {
-		row.EditURL = editURL(intentions.WeekStart(s.First()).Format(intentions.DateLayout), first)
+		row.EditURL = editURL(intentions.WeekStart(s.First()).Format(intentions.DateLayout), first) + back
 	}
 
 	today := now.In(intentions.TimeZone).Format(intentions.DateLayout)
@@ -569,7 +657,7 @@ func newSeriesRow(s gregorian.Summary, q gregorianQuery, week string, now time.T
 			Date:  shortDate(m.MassAt),
 			Class: class,
 			Title: fmt.Sprintf("%d/30 · %s %s · %s – kliknij, aby edytować", i+1, shortDate(m.MassAt), clockLabel(m.MassAt), what),
-			URL:   editURL(intentions.WeekStart(m.MassAt).Format(intentions.DateLayout), m.ID),
+			URL:   editURL(intentions.WeekStart(m.MassAt).Format(intentions.DateLayout), m.ID) + back,
 		})
 	}
 	if s.Status == gregorian.StatusActive {
@@ -585,10 +673,6 @@ func newSeriesRow(s gregorian.Summary, q gregorianQuery, week string, now time.T
 	}
 
 	return row
-}
-
-func (v weekView) GregorianURL() string {
-	return gregorianURL(v.Week(), seriesActive, 0)
 }
 
 func containsSeries(list []gregorian.Summary, id int) bool {

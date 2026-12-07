@@ -60,6 +60,7 @@ type formView struct {
 	Restored   string
 	OtherDraft *draftNotice
 	FromSearch bool
+	FromList   *listOrigin
 
 	dayIndex    int
 	placeholder bool

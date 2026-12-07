@@ -3691,30 +3691,6 @@ body:has(> .start) {
 	font-size: 13px;
 }
 
-.dialog-payments {
-	width: 820px;
-	max-height: 100%;
-	overflow-y: auto;
-	padding: 16px 24px 20px;
-}
-
-.payments-header {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: 12px 20px;
-	margin-bottom: 14px;
-}
-
-.payments-header .dialog-title {
-	margin: 0;
-	font-size: 25px;
-}
-
-.payments-header .panel-close {
-	margin-left: auto;
-}
-
 .segmented-item {
 	display: inline-flex;
 	align-items: center;
@@ -4237,13 +4213,6 @@ a.badge-gregorian:hover {
 	color: var(--ink-2);
 }
 
-.dialog-series {
-	width: 820px;
-	max-height: 100%;
-	overflow-y: auto;
-	padding: 16px 24px 20px;
-}
-
 .series-legend {
 	display: flex;
 	flex-wrap: wrap;
@@ -4515,19 +4484,6 @@ a.series-day:hover {
 
 .series-pager .button-small {
 	margin-left: 0;
-}
-
-.funeral-tools {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: 10px;
-	margin: 0 0 14px;
-}
-
-.funeral-tools > .button-small {
-	margin-left: auto;
-	background: var(--surface);
 }
 
 .funeral-search {
@@ -4943,7 +4899,8 @@ a.series-day:hover {
 	gap: 12px 16px;
 }
 
-.search-title {
+.search-title,
+.list-title {
 	margin: 0;
 	font: 800 26px/1.2 var(--font-serif);
 }
@@ -6758,4 +6715,39 @@ a.scal-cell.is-selected:hover {
 	color: var(--muted);
 	font-size: 13px;
 	font-weight: 600;
+}
+
+/* Gregorian and funeral list pages */
+
+.list-toolbar {
+	gap: 8px 16px;
+}
+
+.list-toolbar-action {
+	margin-left: auto;
+}
+
+.list-page {
+	padding-bottom: 48px;
+}
+
+.list-page .series-row {
+	scroll-margin-top: 84px;
+}
+
+.list-page .series-undo {
+	border: 1px solid var(--line);
+	background: var(--surface);
+}
+
+.list-page .funeral-search {
+	margin: 0 0 14px;
+}
+
+.list-page .pool-selection {
+	flex-basis: 100%;
+}
+
+.list-page .pool-actions .button-small {
+	margin-left: 0;
 }

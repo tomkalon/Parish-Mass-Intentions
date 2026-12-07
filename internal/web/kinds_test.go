@@ -117,13 +117,13 @@ func TestRowKindsMatrix(t *testing.T) {
 		}, class: `class="intention is-gregorian is-deceased"`, kinds: "gregorian deceased", chips: []string{`<span class="kind kind-gregorian" title="Msza gregoriańska">`}, notChips: []string{deceasedChip}, print: printed},
 		{name: "gregorianka 1/30 z ofiarą", build: func(t *testing.T, h *handler) intentions.Intention {
 			return series(t, h, false, 150000, 0)[0]
-		}, class: `class="intention is-gregorian is-deceased"`, kinds: "gregorian deceased", chips: []string{`<a class="kind kind-gregorian" href="/?week=2026-11-02&amp;gregorian=active&amp;series=1#s-1" title="Msza gregoriańska 1 z 30 – pokaż serię">`, `Gregoriańska 1/30</a>`}, notChips: []string{deceasedChip}, print: printed, amount: `title="Ofiara za całą serię (30 Mszy)"`},
+		}, class: `class="intention is-gregorian is-deceased"`, kinds: "gregorian deceased", chips: []string{`<a class="kind kind-gregorian" href="/series?week=2026-11-02&amp;series=1#s-1" title="Msza gregoriańska 1 z 30 – pokaż serię">`, `Gregoriańska 1/30</a>`}, notChips: []string{deceasedChip}, print: printed, amount: `title="Ofiara za całą serię (30 Mszy)"`},
 		{name: "gregorianka 2/30", build: func(t *testing.T, h *handler) intentions.Intention {
 			return series(t, h, false, 150000, 0)[1]
 		}, class: `class="intention is-gregorian is-deceased"`, kinds: "gregorian deceased", chips: []string{`Gregoriańska 2/30</a>`}, print: printed, amount: `<span class="amount is-missing" title="Ofiara wpisana przy pierwszej Mszy serii">w serii</span>`},
 		{name: "po pogrzebie", build: func(t *testing.T, h *handler) intentions.Intention {
 			return saveRow(t, h, intentions.Intention{MassAt: at(t, monday), IsDeceased: true, DeceasedID: jan(t, h), OrderedBy: "od sąsiadów", Amount: 5000})
-		}, class: `class="intention is-funeral is-deceased"`, kinds: "funeral deceased", chips: []string{`<a class="kind kind-funeral" href="/?week=2026-11-02&amp;funeral=open&amp;deceased=1#z-1"`, `Po pogrzebie</a>`, `<span class="ordered-by">– od sąsiadów</span>`}, notChips: []string{deceasedChip, gregorianAny}, print: printed},
+		}, class: `class="intention is-funeral is-deceased"`, kinds: "funeral deceased", chips: []string{`<a class="kind kind-funeral" href="/funerals?week=2026-11-02&amp;deceased=1#z-1"`, `Po pogrzebie</a>`, `<span class="ordered-by">– od sąsiadów</span>`}, notChips: []string{deceasedChip, gregorianAny}, print: printed},
 		{name: "gregorianka po pogrzebie", build: func(t *testing.T, h *handler) intentions.Intention {
 			return series(t, h, false, 30000, jan(t, h))[0]
 		}, class: `class="intention is-gregorian is-funeral is-deceased"`, kinds: "gregorian funeral deceased", chips: []string{`Gregoriańska 1/30</a>`, `Po pogrzebie</a>`}, notChips: []string{deceasedChip}, print: printed},

@@ -31,11 +31,11 @@ func TestParsePaymentsQuery(t *testing.T) {
 		wantMonth string
 		wantYear  int
 	}{
-		{query: "payments=week", wantTab: paymentsWeek, wantMonth: "2026-11", wantYear: 2026},
-		{query: "payments=month", wantTab: paymentsMonth, wantMonth: "2026-11", wantYear: 2026},
-		{query: "payments=month&month=2025-02", wantTab: paymentsMonth, wantMonth: "2025-02", wantYear: 2026},
-		{query: "payments=year", wantTab: paymentsYear, wantMonth: "2026-11", wantYear: 2026},
-		{query: "payments=year&year=2024", wantTab: paymentsYear, wantMonth: "2026-11", wantYear: 2024},
+		{query: "tab=week", wantTab: paymentsWeek, wantMonth: "2026-11", wantYear: 2026},
+		{query: "tab=month", wantTab: paymentsMonth, wantMonth: "2026-11", wantYear: 2026},
+		{query: "tab=month&month=2025-02", wantTab: paymentsMonth, wantMonth: "2025-02", wantYear: 2026},
+		{query: "tab=year", wantTab: paymentsYear, wantMonth: "2026-11", wantYear: 2026},
+		{query: "tab=year&year=2024", wantTab: paymentsYear, wantMonth: "2026-11", wantYear: 2024},
 	}
 
 	for _, tt := range tests {
@@ -61,15 +61,15 @@ func TestParsePaymentsQuery(t *testing.T) {
 
 func TestParsePaymentsQueryInvalid(t *testing.T) {
 	for _, raw := range []string{
-		"payments=decade",
-		"payments=1",
-		"payments=month&month=2026-13",
-		"payments=month&month=11-2026",
-		"payments=month&month=2026-11-01",
-		"payments=month&month=0999-01",
-		"payments=year&year=abc",
-		"payments=year&year=999",
-		"payments=year&year=10000",
+		"tab=decade",
+		"tab=1",
+		"tab=month&month=2026-13",
+		"tab=month&month=11-2026",
+		"tab=month&month=2026-11-01",
+		"tab=month&month=0999-01",
+		"tab=year&year=abc",
+		"tab=year&year=999",
+		"tab=year&year=10000",
 	} {
 		query, err := url.ParseQuery(raw)
 		if err != nil {
@@ -146,14 +146,14 @@ func TestNewPaymentsViewWeek(t *testing.T) {
 	checks := []struct{ name, got, want string }{
 		{"Title", view.Title, "9 – 15 listopada 2026"},
 		{"FirstColumn", view.FirstColumn, "Dzień"},
-		{"PrevURL", view.PrevURL, "/?week=2026-11-02&payments=week"},
-		{"NextURL", view.NextURL, "/?week=2026-11-16&payments=week"},
+		{"PrevURL", view.PrevURL, "/payments?week=2026-11-02"},
+		{"NextURL", view.NextURL, "/payments?week=2026-11-16"},
 		{"PrevLabel", view.PrevLabel, "Poprzedni tydzień"},
-		{"WeekTabURL", view.WeekTabURL, "/?week=2026-11-09&payments=week"},
-		{"MonthTabURL", view.MonthTabURL, "/?week=2026-11-09&payments=month"},
-		{"YearTabURL", view.YearTabURL, "/?week=2026-11-09&payments=year"},
-		{"CloseURL", view.CloseURL, "/?week=2026-11-09"},
-		{"OpenWeekURL", view.OpenWeekURL, "/?week=2026-11-09"},
+		{"WeekTabURL", view.WeekTabURL, "/payments?week=2026-11-09"},
+		{"MonthTabURL", view.MonthTabURL, "/payments?week=2026-11-09&tab=month"},
+		{"YearTabURL", view.YearTabURL, "/payments?week=2026-11-09&tab=year"},
+		{"BackURL", view.BackURL, "/?week=2026-11-09"},
+		{"OpenWeekURL", view.OpenWeekURL, "/?week=2026-11-09&from=payments"},
 	}
 	for _, c := range checks {
 		if c.got != c.want {
@@ -198,7 +198,7 @@ func TestNewPaymentsViewMonth(t *testing.T) {
 	if view.Title != "Listopad 2026" || view.FirstColumn != "Tydzień" || view.OpenWeekURL != "" {
 		t.Errorf("title, first column, open week = %q, %q, %q; want Listopad 2026, Tydzień and no week link", view.Title, view.FirstColumn, view.OpenWeekURL)
 	}
-	if view.PrevURL != "/?week=2026-11-09&payments=month&month=2026-10" || view.NextURL != "/?week=2026-11-09&payments=month&month=2026-12" {
+	if view.PrevURL != "/payments?week=2026-11-09&tab=month&month=2026-10" || view.NextURL != "/payments?week=2026-11-09&tab=month&month=2026-12" {
 		t.Errorf("prev, next = %q, %q", view.PrevURL, view.NextURL)
 	}
 	if view.Total != 125000 || view.Count != 14 || view.Unpaid != 3 {
@@ -206,12 +206,12 @@ func TestNewPaymentsViewMonth(t *testing.T) {
 	}
 
 	want := []paymentsRowSummary{
-		{Label: "1.11", URL: "/?week=2026-10-26&payments=week", Amount: 65000, Count: 6, Unpaid: 1, Width: "100.0%"},
-		{Label: "2 – 8.11", URL: "/?week=2026-11-02&payments=week", Amount: 50000, Count: 5, Width: "76.9%"},
-		{Label: "9 – 15.11", URL: "/?week=2026-11-09&payments=week", Count: 2, Unpaid: 2, Width: "0%", IsCurrent: true},
-		{Label: "16 – 22.11", URL: "/?week=2026-11-16&payments=week", Width: "0%"},
-		{Label: "23 – 29.11", URL: "/?week=2026-11-23&payments=week", Width: "0%"},
-		{Label: "30.11", URL: "/?week=2026-11-30&payments=week", Amount: 10000, Count: 1, Width: "15.4%"},
+		{Label: "1.11", URL: "/payments?week=2026-10-26", Amount: 65000, Count: 6, Unpaid: 1, Width: "100.0%"},
+		{Label: "2 – 8.11", URL: "/payments?week=2026-11-02", Amount: 50000, Count: 5, Width: "76.9%"},
+		{Label: "9 – 15.11", URL: "/payments?week=2026-11-09", Count: 2, Unpaid: 2, Width: "0%", IsCurrent: true},
+		{Label: "16 – 22.11", URL: "/payments?week=2026-11-16", Width: "0%"},
+		{Label: "23 – 29.11", URL: "/payments?week=2026-11-23", Width: "0%"},
+		{Label: "30.11", URL: "/payments?week=2026-11-30", Amount: 10000, Count: 1, Width: "15.4%"},
 	}
 	if got := summarizeRows(view.Rows); !slices.Equal(got, want) {
 		t.Errorf("rows =\n%+v\nwant\n%+v", got, want)
@@ -231,7 +231,7 @@ func TestNewPaymentsViewMonthStartingMidWeek(t *testing.T) {
 	if !slices.Equal(labels, want) {
 		t.Errorf("labels = %q, want %q", labels, want)
 	}
-	if view.Rows[0].URL != "/?week=2026-09-28&payments=week" {
+	if view.Rows[0].URL != "/payments?week=2026-09-28" {
 		t.Errorf("first row URL = %q, want the whole week from 28.09", view.Rows[0].URL)
 	}
 	for _, row := range view.Rows {
@@ -258,7 +258,7 @@ func TestNewPaymentsViewYear(t *testing.T) {
 	if view.Title != "2026" || view.FirstColumn != "Miesiąc" {
 		t.Errorf("title, first column = %q, %q", view.Title, view.FirstColumn)
 	}
-	if view.PrevURL != "/?week=2026-11-09&payments=year&year=2025" || view.NextURL != "/?week=2026-11-09&payments=year&year=2027" {
+	if view.PrevURL != "/payments?week=2026-11-09&tab=year&year=2025" || view.NextURL != "/payments?week=2026-11-09&tab=year&year=2027" {
 		t.Errorf("prev, next = %q, %q", view.PrevURL, view.NextURL)
 	}
 	if view.Total != 65050 || view.Count != 10 || view.Unpaid != 3 {
@@ -269,10 +269,10 @@ func TestNewPaymentsViewYear(t *testing.T) {
 	}
 
 	checks := []paymentsRowSummary{
-		{Label: "Styczeń", URL: "/?week=2026-11-09&payments=month&month=2026-01", Amount: 20000, Count: 2, Width: "50.0%"},
-		{Label: "Marzec", URL: "/?week=2026-11-09&payments=month&month=2026-03", Amount: 40000, Count: 5, Unpaid: 1, Width: "100.0%"},
-		{Label: "Listopad", URL: "/?week=2026-11-09&payments=month&month=2026-11", Count: 2, Unpaid: 2, Width: "0%", IsCurrent: true},
-		{Label: "Grudzień", URL: "/?week=2026-11-09&payments=month&month=2026-12", Amount: 5050, Count: 1, Width: "12.6%"},
+		{Label: "Styczeń", URL: "/payments?week=2026-11-09&tab=month&month=2026-01", Amount: 20000, Count: 2, Width: "50.0%"},
+		{Label: "Marzec", URL: "/payments?week=2026-11-09&tab=month&month=2026-03", Amount: 40000, Count: 5, Unpaid: 1, Width: "100.0%"},
+		{Label: "Listopad", URL: "/payments?week=2026-11-09&tab=month&month=2026-11", Count: 2, Unpaid: 2, Width: "0%", IsCurrent: true},
+		{Label: "Grudzień", URL: "/payments?week=2026-11-09&tab=month&month=2026-12", Amount: 5050, Count: 1, Width: "12.6%"},
 	}
 	got := summarizeRows(view.Rows)
 	for _, want := range checks {
@@ -343,7 +343,7 @@ func TestGregorianLabel(t *testing.T) {
 }
 
 func TestPaymentsViewKeepsGregorianOption(t *testing.T) {
-	query, err := url.ParseQuery("payments=month&greg=1")
+	query, err := url.ParseQuery("tab=month&greg=1")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -369,8 +369,8 @@ func TestPaymentsViewKeepsGregorianOption(t *testing.T) {
 	if view.Month != "2026-11" || view.Week != "2026-11-09" || view.Year != "" {
 		t.Errorf("form values = %q %q %q", view.Week, view.Month, view.Year)
 	}
-	if view.CloseURL != "/?week=2026-11-09" {
-		t.Errorf("CloseURL = %q, want the plain week", view.CloseURL)
+	if view.BackURL != "/?week=2026-11-09" {
+		t.Errorf("BackURL = %q, want the plain week", view.BackURL)
 	}
 }
 
@@ -413,7 +413,7 @@ func TestWeekPayments(t *testing.T) {
 	if got.Total != 25050 || got.Count != 4 || got.Unpaid != 2 {
 		t.Errorf("payments = %d / %d / %d unpaid, want 25050 / 4 / 2 (placeholders do not count)", got.Total, got.Count, got.Unpaid)
 	}
-	if got.URL != "/?week=2026-11-09&payments=week" {
+	if got.URL != "/payments?week=2026-11-09" {
 		t.Errorf("URL = %q", got.URL)
 	}
 	if got.UnpaidURL != "/?week=2026-11-09&unpaid=1#i-2" {

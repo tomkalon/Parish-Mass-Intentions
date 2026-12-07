@@ -77,6 +77,7 @@ func (h *handler) openedFromSearch(f *formView) {
 type searchReturn struct {
 	URL     string
 	Title   string
+	Label   string
 	Discard bool
 }
 
@@ -84,9 +85,11 @@ func (h *handler) returnToSearch(week string, form *formView) *searchReturn {
 	target, returning := h.searches.returnURL(week)
 	switch {
 	case form != nil && form.FromSearch:
-		return &searchReturn{URL: form.CloseURL, Title: "Wróć do wyników wyszukiwania bez zapisywania", Discard: true}
+		return &searchReturn{URL: form.CloseURL, Title: "Wróć do wyników wyszukiwania bez zapisywania", Label: "Wróć do wyszukiwania", Discard: true}
+	case form != nil && form.FromList != nil:
+		return &searchReturn{URL: form.CloseURL, Title: form.FromList.ReturnLabel() + " bez zapisywania", Label: form.FromList.ReturnLabel(), Discard: true}
 	case returning:
-		return &searchReturn{URL: target, Title: "Wróć do wyników wyszukiwania"}
+		return &searchReturn{URL: target, Title: "Wróć do wyników wyszukiwania", Label: "Wróć do wyszukiwania"}
 	default:
 		return nil
 	}

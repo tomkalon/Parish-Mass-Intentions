@@ -37,11 +37,8 @@ type weekView struct {
 	Feast       *feastView
 	Calendar    *calendarView
 
-	PaymentsDialog *paymentsView
-	ShowUnpaid     bool
+	ShowUnpaid bool
 
-	Gregorian     *gregorianView
-	Funeral       *funeralView
 	Placing       *placingView
 	Notices       *noticesView
 	ActiveSeries  int
@@ -228,12 +225,6 @@ func (v weekView) railNav(now time.Time) railNav {
 	switch {
 	case v.Calendar != nil:
 		active = railCalendar
-	case v.PaymentsDialog != nil:
-		active = railPayments
-	case v.Gregorian != nil:
-		active = railGregorian
-	case v.Funeral != nil:
-		active = railFuneral
 	case v.Notices != nil:
 		active = railNotices
 	}
@@ -246,7 +237,7 @@ func (v weekView) railNav(now time.Time) railNav {
 }
 
 func (v weekView) HasDialog() bool {
-	return v.Delete != nil || v.Clear != nil || v.Feast != nil || v.Calendar != nil || v.PaymentsDialog != nil || v.Gregorian != nil || v.Funeral != nil || v.Notices != nil
+	return v.Delete != nil || v.Clear != nil || v.Feast != nil || v.Calendar != nil || v.Notices != nil
 }
 
 func (v weekView) urlFor(start time.Time) string {

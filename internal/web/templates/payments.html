@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="pl">
+<head>
+	<meta charset="utf-8">
+	<title>Wpłaty – Go Parafia</title>
+	<link rel="icon" href="/static/logo.svg" type="image/svg+xml">
+	<link rel="stylesheet" href="/static/app.css">
+	<link rel="stylesheet" href="/theme.css" id="theme-css">
+	<script src="/static/app.js" defer></script>
+</head>
+<body>
+	<header class="topbar">
+		{{template "topbar" .Topbar}}
+	</header>
+	{{- with .Topbar.Draft}}
+	{{template "draftbar" .}}
+	{{- end}}
+	<div class="toolbar list-toolbar">
+		<a class="button" href="{{.BackURL}}" data-close>← Wróć do tygodnia</a>
+		<h1 class="list-title">Wpłaty</h1>
+		<nav class="segmented" aria-label="Okres podsumowania">
+			<a class="segmented-item" href="{{.WeekTabURL}}"{{if eq .Tab "week"}} aria-current="page"{{end}}>Tydzień</a>
+			<a class="segmented-item" href="{{.MonthTabURL}}"{{if eq .Tab "month"}} aria-current="page"{{end}}>Miesiąc</a>
+			<a class="segmented-item" href="{{.YearTabURL}}"{{if eq .Tab "year"}} aria-current="page"{{end}}>Rok</a>
+		</nav>
+	</div>
+
+	<main class="list-page payments-page">
+		<div class="payments-period">
+			<a class="button button-icon" href="{{.PrevURL}}" aria-label="{{.PrevLabel}}" title="{{.PrevLabel}}">
+				<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M15 5l-7 7 7 7"/></svg>
+			</a>
+			<h2 class="payments-period-name">{{.Title}}</h2>
+			<a class="button button-icon" href="{{.NextURL}}" aria-label="{{.NextLabel}}" title="{{.NextLabel}}">
+				<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 5l7 7-7 7"/></svg>
+			</a>
+			{{- with .OpenWeekURL}}
+			<a class="payments-period-link" href="{{.}}">Otwórz ten tydzień →</a>
+			{{- end}}
+		</div>
+		<div class="payments-stats">
+			<div class="stat stat-total">
+				<span class="stat-label">Razem</span>
+				<span class="stat-value">{{.Total}}</span>
+			</div>
+			<div class="stat">
+				<span class="stat-label">Intencje</span>
+				<span class="stat-value">{{.Count}}</span>
+			</div>
+			<div class="stat">
+				<span class="stat-label">Bez kwoty</span>
+				<span class="stat-value{{if .Unpaid}} is-alert{{end}}">{{.Unpaid}}</span>
+				{{- with .UnpaidURL}}
+				<a class="stat-link" href="{{.}}" title="Zaznacz w tygodniu intencje bez wpisanej kwoty">Pokaż</a>
+				{{- end}}
+			</div>
+			<div class="stat">
+				<span class="stat-label" title="Średnia kwota na intencję z wpisaną kwotą">Średnia wpłata</span>
+				<span class="stat-value">{{with .Average}}{{.}}{{else}}—{{end}}</span>
+				{{- if .GregorianPaid}}
+				<span class="stat-note">{{if .WithGregorian}}z gregoriankami{{else}}bez gregorianek{{end}}</span>
+				{{- end}}
+			</div>
+			<div class="stat">
+				<span class="stat-label">Gregorianki</span>
+				<span class="stat-value">{{if .GregorianAmount}}<svg class="amount-icon" width="10" height="14" viewBox="0 0 12 16" aria-hidden="true" focusable="false"><path d="M6 .5C7.9 2.6 8.3 4.3 6 6.1 3.7 4.3 4.1 2.6 6 .5z" fill="#D9921E"/><rect x="3.3" y="7.2" width="5.4" height="8.3" rx="1" fill="currentColor"/></svg>{{.GregorianAmount}}{{else}}—{{end}}</span>
+				{{- if .GregorianPaid}}
+				<span class="stat-note">{{.GregorianLabel}}</span>
+				{{- end}}
+			</div>
+		</div>
+		{{- if .GregorianPaid}}
+		<form class="payments-options" method="get" action="/payments">
+			<input type="hidden" name="week" value="{{.Week}}">
+			{{- if ne .Tab "week"}}
+			<input type="hidden" name="tab" value="{{.Tab}}">
+			{{- end}}
+			{{- with .Month}}
+			<input type="hidden" name="month" value="{{.}}">
+			{{- end}}
+			{{- with .Year}}
+			<input type="hidden" name="year" value="{{.}}">
+			{{- end}}
+			<label class="checkbox"><input type="checkbox" name="greg" value="1"{{if .WithGregorian}} checked{{end}} data-autosubmit> Wliczaj gregorianki do średniej</label>
+			<span class="payments-options-note">({{if .WithGregorian}}bez gregorianek{{else}}z gregoriankami{{end}}: {{with .OtherAverage}}{{.}}{{else}}—{{end}})</span>
+			<noscript><button class="button" type="submit">Odśwież</button></noscript>
+		</form>
+		{{- end}}
+		<table class="payments-table">
+			<thead>
+				<tr>
+					<th scope="col">{{.FirstColumn}}</th>
+					<th scope="col"><span class="visually-hidden">Udział w sumie</span></th>
+					<th scope="col" class="num">Kwota</th>
+					<th scope="col" class="num">Intencje</th>
+					<th scope="col" class="num">Bez kwoty</th>
+				</tr>
+			</thead>
+			<tbody>
+				{{- range .Rows}}
+				<tr{{if .IsCurrent}} class="is-current"{{end}}>
+					<th scope="row">{{if .URL}}<a class="row-link" href="{{.URL}}">{{.Label}}</a>{{else}}{{.Label}}{{end}}</th>
+					<td class="bar-cell">{{if .Amount}}<span class="bar" style="width: {{.Width}}" title="{{.Title}}"></span>{{end}}</td>
+					<td class="num{{if not .Amount}} zero{{end}}">{{if .Amount}}{{if .GregorianAmount}}<span class="greg-mark" title="w tym gregorianki: {{.GregorianAmount}}"><svg class="amount-icon" width="10" height="14" viewBox="0 0 12 16" aria-hidden="true" focusable="false"><path d="M6 .5C7.9 2.6 8.3 4.3 6 6.1 3.7 4.3 4.1 2.6 6 .5z" fill="#D9921E"/><rect x="3.3" y="7.2" width="5.4" height="8.3" rx="1" fill="currentColor"/></svg><span class="visually-hidden">w tym gregorianki: {{.GregorianAmount}}, razem </span></span>{{end}}{{.Amount}}{{else}}—{{end}}</td>
+					<td class="num">{{.Count}}</td>
+					<td class="num{{if .Unpaid}} missing{{end}}">{{if .Unpaid}}{{.Unpaid}}{{end}}</td>
+				</tr>
+				{{- end}}
+			</tbody>
+		</table>
+		<p class="payments-note"><svg width="15" height="12" viewBox="0 0 15 12" aria-hidden="true" focusable="false"><path d="M1.2 6S3.6 1.8 7.5 1.8 13.8 6 13.8 6 11.4 10.2 7.5 10.2 1.2 6 1.2 6z" fill="none" stroke="currentColor" stroke-width="1.3"/><circle cx="7.5" cy="6" r="1.9" fill="currentColor"/><path d="M2.5 11.2 12.5.8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>Kwoty liczone według dnia mszy. Wpłaty nie trafiają na wydruk.</p>
+		<div class="payments-register">
+			<a class="button" href="{{.RegisterURL}}" title="Wszystkie intencje okresu z datą przyjęcia, ofiarą i miejscem na podpis celebransa">
+				<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H20v17H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M4 21.5A2.5 2.5 0 0 1 6.5 19H20v3H6.5"/><path d="M12 6v6M9 9h6"/></svg>
+				Księga intencji (PDF)
+			</a>
+		</div>
+	</main>
+</body>
+</html>

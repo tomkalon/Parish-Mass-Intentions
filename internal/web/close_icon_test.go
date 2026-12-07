@@ -13,9 +13,6 @@ func TestEveryCloseButtonDrawsItsCross(t *testing.T) {
 		"panel":         getWeek(t, h, "/?week=2026-11-02&new=1").Body.String(),
 		"kalendarz":     getWeek(t, h, "/?week=2026-11-02&calendar=2026").Body.String(),
 		"powiadomienia": getWeek(t, h, "/?week=2026-11-02&notices=1").Body.String(),
-		"wpłaty":        getWeek(t, h, "/?week=2026-11-02&payments=week").Body.String(),
-		"gregorianki":   getWeek(t, h, "/?week=2026-11-02&gregorian=active").Body.String(),
-		"po pogrzebie":  getWeek(t, h, "/?week=2026-11-02&funeral=open").Body.String(),
 		"kosz":          getSettings(t, h, "/settings?trash=1").Body.String(),
 	}
 	for name, body := range pages {

@@ -3097,3 +3097,46 @@ func TestOpenIntentionsFillsTheScreen(t *testing.T) {
 		t.Errorf("open in the browser: %d", rec.Code)
 	}
 }
+
+func getSeries(t *testing.T, h *handler, target string) *httptest.ResponseRecorder {
+	t.Helper()
+
+	req := httptest.NewRequest(http.MethodGet, target, nil)
+	rec := httptest.NewRecorder()
+	h.seriesPage(rec, req)
+
+	return rec
+}
+
+func getFunerals(t *testing.T, h *handler, target string) *httptest.ResponseRecorder {
+	t.Helper()
+
+	req := httptest.NewRequest(http.MethodGet, target, nil)
+	rec := httptest.NewRecorder()
+	h.funeralsPage(rec, req)
+
+	return rec
+}
+
+func getPage(t *testing.T, h *handler, target string) *httptest.ResponseRecorder {
+	t.Helper()
+
+	switch {
+	case strings.HasPrefix(target, "/series?"):
+		return getSeries(t, h, target)
+	case strings.HasPrefix(target, "/funerals?"):
+		return getFunerals(t, h, target)
+	default:
+		return getWeek(t, h, target)
+	}
+}
+
+func getPayments(t *testing.T, h *handler, target string) *httptest.ResponseRecorder {
+	t.Helper()
+
+	req := httptest.NewRequest(http.MethodGet, target, nil)
+	rec := httptest.NewRecorder()
+	h.paymentsPage(rec, req)
+
+	return rec
+}

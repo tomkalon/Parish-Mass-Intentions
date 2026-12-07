@@ -1,7 +1,6 @@
 package web
 
 import (
-	"strings"
 	"testing"
 	"time"
 
@@ -81,7 +80,7 @@ func TestSeriesNoticesListGaps(t *testing.T) {
 	if len(notices) != 1 || notices[0].Text != "ma przerwy: 3.11, 5.11 – zakończy się ok. 2.12." {
 		t.Errorf("notices = %+v", notices)
 	}
-	if !strings.HasSuffix(notices[0].URL, "gregorian=active&series=7") {
+	if notices[0].URL != "/series?week=2026-11-02&series=7" {
 		t.Errorf("URL = %q", notices[0].URL)
 	}
 

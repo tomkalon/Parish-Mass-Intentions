@@ -476,7 +476,7 @@ func TestPoolOrdersThroughALongAdvent(t *testing.T) {
 	w.check("pool tidied")
 	w.expectPool(jan, "od wnuków")
 
-	stale := getWeek(t, w.h, "/?week=2026-12-07&funeral=open&deceased="+strconv.Itoa(jan.ID)+"&undo=delete&u="+strconv.Itoa(sasiedzi.ID)).Body.String()
+	stale := getFunerals(t, w.h, "/funerals?week=2026-12-07&deceased="+strconv.Itoa(jan.ID)+"&undo=delete&u="+strconv.Itoa(sasiedzi.ID)).Body.String()
 	if strings.Contains(stale, "Usunięto z puli zamówienie") {
 		t.Error("an old „Cofnij” link offers to put an order of a running series back into the pool")
 	}

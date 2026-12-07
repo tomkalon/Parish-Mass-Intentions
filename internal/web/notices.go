@@ -33,6 +33,7 @@ type noticeAction struct {
 }
 
 type noticesView struct {
+	Saved       *savedNotice
 	List        []notice
 	CloseURL    string
 	SettingsURL string
@@ -42,6 +43,7 @@ type noticesView struct {
 // gregorianNotices warns about series whose planned Masses run out within days,
 // so the next Masses are added before the series would have a gap.
 func gregorianNotices(series []gregorian.Summary, today time.Time, days int, week string) []notice {
+	back := listOrigin{Kind: fromNotices}.param()
 	var list []notice
 	for _, s := range series {
 		if s.Status != gregorian.StatusActive || s.Count() >= gregorian.Length || s.Count() == 0 {
@@ -65,11 +67,11 @@ func gregorianNotices(series []gregorian.Summary, today time.Time, days int, wee
 		if !s.NextDay.IsZero() {
 			n.Actions = append(n.Actions, noticeAction{
 				Label:   fmt.Sprintf("Dodaj %d/30", s.Count()+1),
-				URL:     seriesIntentionURL(intentions.WeekStart(s.NextDay).Format(intentions.DateLayout), s.NextDay.Format(intentions.DateLayout), s.NextTime(), s.Series.ID),
+				URL:     seriesIntentionURL(intentions.WeekStart(s.NextDay).Format(intentions.DateLayout), s.NextDay.Format(intentions.DateLayout), s.NextTime(), s.Series.ID) + back,
 				Primary: true,
 			})
 		}
-		n.Actions = append(n.Actions, noticeAction{Label: "Pokaż serię", URL: gregorianURL(week, seriesActive, s.Series.ID)})
+		n.Actions = append(n.Actions, noticeAction{Label: "Pokaż serię", URL: gregorianURL(week, seriesActive, s.Series.ID) + back})
 		list = append(list, n)
 	}
 

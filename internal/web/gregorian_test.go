@@ -96,7 +96,7 @@ func TestCreateGregorianStartsSeries(t *testing.T) {
 
 	body := getWeek(t, h, "/?week=2026-11-09").Body.String()
 	checkBody(t, body,
-		`<a class="kind kind-gregorian" href="/?week=2026-11-09&amp;gregorian=active&amp;series=1#s-1" title="Msza gregoriańska 1 z 30 – pokaż serię">`,
+		`<a class="kind kind-gregorian" href="/series?week=2026-11-09&amp;series=1#s-1" title="Msza gregoriańska 1 z 30 – pokaż serię">`,
 		`Gregoriańska 1/30</a>`,
 		`<span class="amount" title="Ofiara za całą serię (30 Mszy)"><svg class="amount-icon"`,
 		`</svg>1`+nbsp+`500`+nbsp+`zł</span>`,
@@ -470,7 +470,7 @@ func TestWeekShowsSeriesGapNotice(t *testing.T) {
 	body := getWeek(t, h, "/?week=2026-11-09").Body.String()
 
 	checkBody(t, body,
-		`<p class="week-notice is-series" role="status"><span>Seria gregoriańska <strong>&#43; Henryk Zieliński</strong> ma przerwę 5.11 (po 17/30) – zakończy się ok. 18.11.</span> <a href="/?week=2026-11-09&amp;gregorian=active&amp;series=1">Pokaż serię</a></p>`,
+		`<p class="week-notice is-series" role="status"><span>Seria gregoriańska <strong>&#43; Henryk Zieliński</strong> ma przerwę 5.11 (po 17/30) – zakończy się ok. 18.11.</span> <a href="/series?week=2026-11-09&amp;series=1">Pokaż serię</a></p>`,
 		`&#43; Henryk Zieliński <span class="series-due-step">21/30</span></a>`,
 	)
 	if got := getWeek(t, h, "/?week=2026-12-07").Body.String(); strings.Contains(got, "week-notice is-series") {
@@ -502,28 +502,29 @@ func TestGregorianDialog(t *testing.T) {
 	seedSeries(t, h.db, "+ Henryk", "2026-10-19 18:00", 20, 0, "2026-11-05")
 	seedSeries(t, h.db, "+ Maria", "2026-10-02 18:00", 30, 150000)
 
-	rec := getWeek(t, h, "/?week=2026-11-09&gregorian=active&series=1")
+	rec := getSeries(t, h, "/series?week=2026-11-09&series=1")
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
 	}
 	body := rec.Body.String()
 	checkBody(t, body,
-		`<main inert>`,
-		`<a class="rail-link toolbar-gregorian is-active" href="/?week=2026-11-09&amp;gregorian=active" title="Msze gregoriańskie – w trakcie: 2">`,
-		`<a class="segmented-item" href="/?week=2026-11-09&amp;gregorian=active" aria-current="page" autofocus>W trakcie · 2</a>`,
-		`<a class="segmented-item" href="/?week=2026-11-09&amp;gregorian=done">Zakończone · 1</a>`,
+		`<a class="button" href="/?week=2026-11-09" data-close>← Wróć do tygodnia</a>`,
+		`<h1 class="list-title">Msze gregoriańskie</h1>`,
+		`<a class="rail-link toolbar-gregorian is-active" href="/series?week=2026-11-09" title="Msze gregoriańskie – w trakcie: 2">`,
+		`<a class="segmented-item" href="/series?week=2026-11-09" aria-current="page">W trakcie · 2</a>`,
+		`<a class="segmented-item" href="/series?week=2026-11-09&amp;tab=done">Zakończone · 1</a>`,
 		`<li class="series-row is-open" id="s-1">`,
 		`<span class="series-sub">od 27.10.2026 · zwykle 18:00 · ofiara 1`+nbsp+`500`+nbsp+`zł</span>`,
 		`<span class="series-count"><strong>7</strong>/30<span>odprawionych</span></span>`,
 		`<span class="series-bar" role="img" aria-label="7 odprawionych, 10 zaplanowanych, 13 do dodania">`,
 		`<span class="series-next">17 zapisanych · koniec ok. 25.11 · następna: <strong>Pt 13.11 (18/30)</strong></span>`,
-		`<a class="button-small" href="/?day=2026-11-13&amp;new=1&amp;time=18%3A00&amp;week=2026-11-09&amp;series=1">Dodaj 18/30</a>`,
-		`<a class="series-day done" href="/?edit=1&amp;week=2026-10-26" title="1/30 · 27.10 18:00 · odprawiona – kliknij, aby edytować"><b>1</b><span>27.10</span></a>`,
+		`<a class="button-small" href="/?day=2026-11-13&amp;new=1&amp;time=18%3A00&amp;week=2026-11-09&amp;series=1&amp;from=series&amp;back=1">Dodaj 18/30</a>`,
+		`<a class="series-day done" href="/?edit=1&amp;week=2026-10-26&amp;from=series&amp;back=1" title="1/30 · 27.10 18:00 · odprawiona – kliknij, aby edytować"><b>1</b><span>27.10</span></a>`,
 		`<span class="series-day todo" title="18/30 · 13.11 · do dodania (przewidywana data)"><b>18</b><span>13.11</span></span>`,
-		`<a class="button-small" href="/?edit=1&amp;week=2026-10-26" title="Otwórz tydzień pierwszej Mszy i jej edycję – treść, ofiara, poza parafią">Edytuj 1/30</a>`,
-		`<a class="button-small is-danger" href="/?week=2026-11-09&amp;gregorian=active&amp;series=1&amp;stop=1">Przerwij…</a>`,
-		`<a class="button-small" href="/?edit=18&amp;week=2026-10-19" title="Otwórz tydzień pierwszej Mszy i jej edycję – treść, ofiara, poza parafią">Edytuj 1/30</a>`,
-		`<a class="button-small is-danger" href="/?week=2026-11-09&amp;gregorian=active&amp;series=2&amp;stop=1">Przerwij…</a>`,
+		`<a class="button-small" href="/?edit=1&amp;week=2026-10-26&amp;from=series&amp;back=1" title="Otwórz tydzień pierwszej Mszy i jej edycję – treść, ofiara, poza parafią">Edytuj 1/30</a>`,
+		`<a class="button-small is-danger" href="/series?week=2026-11-09&amp;series=1&amp;stop=1">Przerwij…</a>`,
+		`<a class="button-small" href="/?edit=18&amp;week=2026-10-19&amp;from=series&amp;back=2" title="Otwórz tydzień pierwszej Mszy i jej edycję – treść, ofiara, poza parafią">Edytuj 1/30</a>`,
+		`<a class="button-small is-danger" href="/series?week=2026-11-09&amp;series=2&amp;stop=1">Przerwij…</a>`,
 		`<span class="series-gap">`,
 		`Przerwa 5.11 (po 17/30) – seria się wydłuża</span>`,
 		`<i class="seg planned gap-before"></i>`,
@@ -532,16 +533,16 @@ func TestGregorianDialog(t *testing.T) {
 		t.Errorf("segments = %d, want 60 (30 per series)", got)
 	}
 
-	closed := getWeek(t, h, "/?week=2026-11-09&gregorian=done").Body.String()
+	closed := getSeries(t, h, "/series?week=2026-11-09&tab=done").Body.String()
 	checkBody(t, closed,
 		`<span class="series-title">&#43; Maria<span class="series-status">zakończona 31.10</span></span>`,
 		`Odprawiono wszystkie 30 Mszy.`,
 	)
 
-	jump := getWeek(t, h, "/?week=2026-11-09&gregorian=active&series=3").Body.String()
-	checkBody(t, jump, `<li class="series-row is-open" id="s-3">`, `aria-current="page" autofocus>Zakończone · 1</a>`)
+	jump := getSeries(t, h, "/series?week=2026-11-09&series=3").Body.String()
+	checkBody(t, jump, `<li class="series-row is-open" id="s-3">`, `aria-current="page">Zakończone · 1</a>`)
 
-	stop := getWeek(t, h, "/?week=2026-11-09&gregorian=active&series=1&stop=1").Body.String()
+	stop := getSeries(t, h, "/series?week=2026-11-09&series=1&stop=1").Body.String()
 	checkBody(t, stop,
 		`<h2 class="dialog-title" id="dialog-title">Przerwać serię gregoriańską?</h2>`,
 		`<form class="dialog-actions dialog-actions-stack" method="post" action="/series/1/stop">`,
@@ -554,15 +555,15 @@ func TestGregorianDialog(t *testing.T) {
 func TestGregorianDialogEmptyAndInvalid(t *testing.T) {
 	h := newTestHandler(t, seriesNow)
 
-	checkBody(t, getWeek(t, h, "/?week=2026-11-09&gregorian=active").Body.String(), `<p class="series-empty">Nie ma serii w trakcie.`)
+	checkBody(t, getSeries(t, h, "/series?week=2026-11-09").Body.String(), `<p class="series-empty">Nie ma serii w trakcie.`)
 
 	for _, target := range []string{
-		"/?week=2026-11-09&gregorian=all",
-		"/?week=2026-11-09&gregorian=active&series=abc",
-		"/?week=2026-11-09&gregorian=active&series=0",
-		"/?week=2026-11-09&gregorian=active&stop=1",
+		"/series?week=2026-11-09&tab=all",
+		"/series?week=2026-11-09&series=abc",
+		"/series?week=2026-11-09&series=0",
+		"/series?week=2026-11-09&stop=1",
 	} {
-		if rec := getWeek(t, h, target); rec.Code != http.StatusBadRequest {
+		if rec := getSeries(t, h, target); rec.Code != http.StatusBadRequest {
 			t.Errorf("%s: status = %d, want %d", target, rec.Code, http.StatusBadRequest)
 		}
 	}
@@ -577,14 +578,14 @@ func TestStopSeries(t *testing.T) {
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusSeeOther)
 	}
-	if got, want := rec.Header().Get("Location"), "/?week=2026-11-09&gregorian=done&series=1"; got != want {
+	if got, want := rec.Header().Get("Location"), "/series?week=2026-11-09&tab=done&series=1"; got != want {
 		t.Errorf("Location = %q, want %q", got, want)
 	}
 	series, err := gregorian.Find(h.db, 1)
 	if err != nil || series.StoppedAt == nil {
 		t.Errorf("series = %+v, %v, want it stopped", series, err)
 	}
-	checkBody(t, getWeek(t, h, "/?week=2026-11-09&gregorian=done").Body.String(), `<span class="series-status is-stopped">przerwana po 5/30</span>`)
+	checkBody(t, getSeries(t, h, "/series?week=2026-11-09&tab=done").Body.String(), `<span class="series-status is-stopped">przerwana po 5/30</span>`)
 
 	if rec := postToRouter(t, h.db, "/series/9/stop", url.Values{"week": {"2026-11-09"}}); rec.Code != http.StatusNotFound {
 		t.Errorf("missing series: status = %d, want %d", rec.Code, http.StatusNotFound)
@@ -658,7 +659,7 @@ func TestPaymentsDialogWithGregorianOffering(t *testing.T) {
 	seedPaid(t, h.db, "2026-11-10 06:30", false, "+ Anna", 10000)
 	seedPaid(t, h.db, "2026-11-11 06:30", false, "+ Józef", 15000)
 
-	body := getWeek(t, h, "/?week=2026-11-09&payments=week").Body.String()
+	body := getPayments(t, h, "/payments?week=2026-11-09").Body.String()
 	checkBody(t, body,
 		`<span class="stat-value">1`+nbsp+`750`+nbsp+`zł</span>`,
 		`<span class="stat-value">125`+nbsp+`zł</span>`,
@@ -666,8 +667,7 @@ func TestPaymentsDialogWithGregorianOffering(t *testing.T) {
 		`<span class="stat-label">Gregorianki</span>`,
 		`</svg>1`+nbsp+`500`+nbsp+`zł</span>`,
 		`<span class="stat-note">1 seria</span>`,
-		`<form class="payments-options" method="get" action="/">`,
-		`<input type="hidden" name="payments" value="week">`,
+		`<form class="payments-options" method="get" action="/payments">`,
 		`<input type="checkbox" name="greg" value="1" data-autosubmit> Wliczaj gregorianki do średniej</label>`,
 		`<span class="payments-options-note">(z gregoriankami: 583`+nbsp+`zł)</span>`,
 		`<span class="greg-mark" title="w tym gregorianki: 1`+nbsp+`500`+nbsp+`zł">`,
@@ -676,14 +676,15 @@ func TestPaymentsDialogWithGregorianOffering(t *testing.T) {
 		t.Errorf("rows with a candle = %d, want 1 (only Monday has the offering)", got)
 	}
 
-	with := getWeek(t, h, "/?week=2026-11-09&payments=month&month=2026-11&greg=1").Body.String()
+	with := getPayments(t, h, "/payments?week=2026-11-09&tab=month&month=2026-11&greg=1").Body.String()
 	checkBody(t, with,
 		`<span class="stat-value">583`+nbsp+`zł</span>`,
 		`<span class="stat-note">z gregoriankami</span>`,
+		`<input type="hidden" name="tab" value="month">`,
 		`<input type="hidden" name="month" value="2026-11">`,
 		`<input type="checkbox" name="greg" value="1" checked data-autosubmit>`,
 		`<span class="payments-options-note">(bez gregorianek: 125`+nbsp+`zł)</span>`,
-		`href="/?week=2026-11-09&amp;payments=year&amp;greg=1">Rok</a>`,
+		`href="/payments?week=2026-11-09&amp;tab=year&amp;greg=1">Rok</a>`,
 	)
 }
 
@@ -691,10 +692,10 @@ func TestPaymentsDialogWithoutGregorianHasNoCheckbox(t *testing.T) {
 	h := newTestHandler(t, seriesNow)
 	seedPaid(t, h.db, "2026-11-10 06:30", false, "+ Anna", 10000)
 
-	body := getWeek(t, h, "/?week=2026-11-09&payments=week").Body.String()
+	body := getPayments(t, h, "/payments?week=2026-11-09").Body.String()
 
 	checkBody(t, body, `<span class="stat-label">Gregorianki</span>
-					<span class="stat-value">—</span>`)
+				<span class="stat-value">—</span>`)
 	for _, unwanted := range []string{"payments-options", "greg-mark", "bez gregorianek"} {
 		if strings.Contains(body, unwanted) {
 			t.Errorf("body contains %q without any gregorian offering", unwanted)

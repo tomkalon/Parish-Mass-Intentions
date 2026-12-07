@@ -15,24 +15,24 @@ func TestDeletingAPoolOrderAsksFirst(t *testing.T) {
 	jan := w.deceased("Jan Kowalski")
 	orders := w.addOrders(jan, funeral.Order{OrderedBy: "od rodziny Bielów", Amount: 10000}, funeral.Order{OrderedBy: "od sąsiadów"})
 	id, first := strconv.Itoa(jan.ID), strconv.Itoa(orders[0].ID)
-	window := "/?week=2026-12-07&funeral=open&deceased=" + id
+	window := "/funerals?week=2026-12-07&deceased=" + id
 
-	body := getWeek(t, w.h, window).Body.String()
-	checkBody(t, body, `href="/?week=2026-12-07&amp;funeral=open&amp;deceased=`+id+`&amp;delorder=`+first+`#z-`+id+`" aria-label="Usuń z puli: od rodziny Bielów">Usuń…</a>`)
+	body := getFunerals(t, w.h, window).Body.String()
+	checkBody(t, body, `href="/funerals?week=2026-12-07&amp;deceased=`+id+`&amp;delorder=`+first+`#z-`+id+`" aria-label="Usuń z puli: od rodziny Bielów">Usuń…</a>`)
 	if strings.Contains(body, `class="confirm-box"`) {
 		t.Error("the window opens with a confirmation already showing")
 	}
 
-	ask := getWeek(t, w.h, window+"&delorder="+first).Body.String()
+	ask := getFunerals(t, w.h, window+"&delorder="+first).Body.String()
 	checkBody(t, ask,
 		`<form class="confirm-box" method="post" action="/funerals/`+id+`/orders/`+first+`/delete" role="alertdialog" aria-label="Usunąć z puli zamówienie „od rodziny Bielów” (100`+nbsp+`zł)?">`,
 		`<p class="confirm-title">Usunąć z puli zamówienie „od rodziny Bielów” (100`+nbsp+`zł)?</p>`,
 		`<button class="button button-danger" type="submit">Tak, usuń zamówienie</button>`,
-		`<a class="button" href="/?week=2026-12-07&amp;funeral=open&amp;deceased=`+id+`#z-`+id+`" autofocus>Anuluj</a>`,
+		`<a class="button" href="/funerals?week=2026-12-07&amp;deceased=`+id+`#z-`+id+`" data-close autofocus>Anuluj</a>`,
 	)
 	w.expectPool(jan, "od rodziny Bielów", "od sąsiadów")
 
-	noAmount := getWeek(t, w.h, window+"&delorder="+strconv.Itoa(orders[1].ID)).Body.String()
+	noAmount := getFunerals(t, w.h, window+"&delorder="+strconv.Itoa(orders[1].ID)).Body.String()
 	checkBody(t, noAmount, `<p class="confirm-title">Usunąć z puli zamówienie „od sąsiadów”?</p>`)
 
 	w.removeOrder(jan, orders[0])
@@ -40,7 +40,7 @@ func TestDeletingAPoolOrderAsksFirst(t *testing.T) {
 	w.expectPool(jan, "od sąsiadów")
 
 	w.plan(jan, orders[1], "2026-12-08 18:00", false)
-	planned := getWeek(t, w.h, window+"&delorder="+strconv.Itoa(orders[1].ID)).Body.String()
+	planned := getFunerals(t, w.h, window+"&delorder="+strconv.Itoa(orders[1].ID)).Body.String()
 	if strings.Contains(planned, `class="confirm-box"`) {
 		t.Error("a planned order can be deleted from the pool")
 	}
@@ -50,11 +50,11 @@ func TestDeletingAPoolOrderAsksFirst(t *testing.T) {
 	w.check("planned order untouched")
 
 	for _, bad := range []string{"&delorder=abc", "&delorder=0", "&editorder=-3"} {
-		if rec := getWeek(t, w.h, window+bad); rec.Code != http.StatusBadRequest {
+		if rec := getFunerals(t, w.h, window+bad); rec.Code != http.StatusBadRequest {
 			t.Errorf("%s: %d, want 400", bad, rec.Code)
 		}
 	}
-	if rec := getWeek(t, w.h, "/?week=2026-12-07&funeral=open&delorder="+first); rec.Code != http.StatusBadRequest {
+	if rec := getFunerals(t, w.h, "/funerals?week=2026-12-07&delorder="+first); rec.Code != http.StatusBadRequest {
 		t.Errorf("delorder without a deceased: %d, want 400", rec.Code)
 	}
 }
@@ -73,19 +73,19 @@ func TestEditingOrders(t *testing.T) {
 	w.handOver(jan, "o. Paweł", handed)
 	w.plan(jan, planned, "2026-12-08 18:00", false)
 	id := strconv.Itoa(jan.ID)
-	window := "/?week=2026-12-07&funeral=open&deceased=" + id
+	window := "/funerals?week=2026-12-07&deceased=" + id
 	save := func(o funeral.Order, form url.Values) int {
 		form.Set("week", "2026-12-07")
 		target := "/funerals/" + id + "/orders/" + strconv.Itoa(o.ID)
 		return postRoute(t, "/funerals/{id}/orders/{order}", target, w.h.saveOrder, form).Code
 	}
 
-	body := getWeek(t, w.h, window).Body.String()
+	body := getFunerals(t, w.h, window).Body.String()
 	checkBody(t, body,
-		`<a class="link-action" href="/?week=2026-12-07&amp;funeral=open&amp;deceased=`+id+`&amp;editorder=`+strconv.Itoa(pool.ID)+`#z-`+id+`" aria-label="Edytuj zamówienie: od sasiadow">Edytuj</a>`,
+		`<a class="link-action" href="/funerals?week=2026-12-07&amp;deceased=`+id+`&amp;editorder=`+strconv.Itoa(pool.ID)+`#z-`+id+`" aria-label="Edytuj zamówienie: od sasiadow">Edytuj</a>`,
 		`aria-label="Edytuj zamówienie: od kolegow">Edytuj</a> <form class="inline-form" method="post" action="/funerals/`+id+`/orders/`+strconv.Itoa(handed.ID)+`/return">`,
 	)
-	form := getWeek(t, w.h, window+"&editorder="+strconv.Itoa(pool.ID)).Body.String()
+	form := getFunerals(t, w.h, window+"&editorder="+strconv.Itoa(pool.ID)).Body.String()
 	checkBody(t, form,
 		`<form class="order-edit" method="post" action="/funerals/`+id+`/orders/`+strconv.Itoa(pool.ID)+`">`,
 		`<p class="hand-title">Popraw zamówienie w puli</p>`,
@@ -94,7 +94,7 @@ func TestEditingOrders(t *testing.T) {
 	if strings.Contains(form, `name="to"`) {
 		t.Error("a pool order offers „Komu”")
 	}
-	handedForm := getWeek(t, w.h, window+"&editorder="+strconv.Itoa(handed.ID)).Body.String()
+	handedForm := getFunerals(t, w.h, window+"&editorder="+strconv.Itoa(handed.ID)).Body.String()
 	checkBody(t, handedForm, `<p class="hand-title">Popraw zamówienie przekazane poza parafię</p>`, `name="to" value="o. Paweł"`, `name="on" value="2026-12-03"`)
 	if strings.Index(handedForm, `class="order-edit"`) < strings.Index(handedForm, `Przekazane poza parafię</h3>`) {
 		t.Error("the form for a handed order is not shown under „Przekazane poza parafię”")
@@ -208,13 +208,13 @@ func TestDeletingAnEmptyDeceasedAsksFirst(t *testing.T) {
 	seedFuneralMass(t, h, busy, "2026-12-08 18:00", "od syna", 0)
 	id := strconv.Itoa(empty.ID)
 
-	list := getWeek(t, h, "/?week=2026-12-07&funeral=open").Body.String()
-	checkBody(t, list, `<a class="button-small is-danger" href="/?week=2026-12-07&amp;funeral=open&amp;deceased=`+id+`&amp;deldeceased=1#z-`+id+`">Usuń…</a>`)
+	list := getFunerals(t, h, "/funerals?week=2026-12-07").Body.String()
+	checkBody(t, list, `<a class="button-small is-danger" href="/funerals?week=2026-12-07&amp;deceased=`+id+`&amp;deldeceased=1#z-`+id+`">Usuń…</a>`)
 	if strings.Contains(list, `action="/funerals/`+id+`/delete"`) {
 		t.Error("the deceased can still be deleted with one click")
 	}
 
-	ask := getWeek(t, h, "/?week=2026-12-07&funeral=open&deceased="+id+"&deldeceased=1").Body.String()
+	ask := getFunerals(t, h, "/funerals?week=2026-12-07&deceased="+id+"&deldeceased=1").Body.String()
 	checkBody(t, ask,
 		`<form class="confirm-box" method="post" action="/funerals/`+id+`/delete"`,
 		`<p class="confirm-title">Usunąć zmarłego „Jan Kowalski” z listy?</p>`,
@@ -225,7 +225,7 @@ func TestDeletingAnEmptyDeceasedAsksFirst(t *testing.T) {
 		t.Fatalf("showing the question deleted the deceased: %v", err)
 	}
 
-	busyAsk := getWeek(t, h, "/?week=2026-12-07&funeral=open&deceased="+strconv.Itoa(busy.ID)+"&deldeceased=1").Body.String()
+	busyAsk := getFunerals(t, h, "/funerals?week=2026-12-07&deceased="+strconv.Itoa(busy.ID)+"&deldeceased=1").Body.String()
 	if strings.Contains(busyAsk, `class="confirm-box"`) {
 		t.Error("a deceased with Masses is offered for deletion")
 	}
@@ -279,7 +279,7 @@ func TestFuneralListsAreNumbered(t *testing.T) {
 	w.handOver(jan, "o. Paweł", orders[4])
 	id := strconv.Itoa(jan.ID)
 
-	body := getWeek(t, w.h, "/?week=2026-12-07&funeral=open&deceased="+id).Body.String()
+	body := getFunerals(t, w.h, "/funerals?week=2026-12-07&deceased="+id).Body.String()
 	masses := body[strings.Index(body, `class="payments-table funeral-masses"`):strings.Index(body, `class="funeral-pool"`)]
 	if got := strings.Count(masses, `<td class="num list-nr">`); got != 2 {
 		t.Errorf("numbered Mass rows = %d, want 2 (one Mass and one gregorian)", got)
@@ -290,7 +290,7 @@ func TestFuneralListsAreNumbered(t *testing.T) {
 		`<tr><td class="num list-nr">1.</td><th scope="row">od wnuków</th>`,
 	)
 
-	quick := getWeek(t, w.h, "/?week=2026-12-07&funeral=open&deceased="+id+"&add=1").Body.String()
+	quick := getFunerals(t, w.h, "/funerals?week=2026-12-07&deceased="+id+"&add=1").Body.String()
 	for n := 1; n <= 5; n++ {
 		num := strconv.Itoa(n)
 		checkBody(t, quick, `<td class="orders-nr">`+num+`.</td>`, `aria-label="Od kogo, wiersz `+num+`"`, `aria-label="Ofiara, wiersz `+num+`"`)

@@ -146,7 +146,7 @@ func TestStopSeriesDeletingPlannedMasses(t *testing.T) {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusSeeOther)
 	}
 	location := rec.Header().Get("Location")
-	if !strings.HasPrefix(location, "/?week=2026-11-02&gregorian=done&series=1&deleted=") {
+	if !strings.HasPrefix(location, "/series?week=2026-11-02&tab=done&series=1&deleted=") {
 		t.Errorf("Location = %q, want the closed tab with the undo bar", location)
 	}
 	batch := deletedBatch(t, location)
@@ -159,10 +159,10 @@ func TestStopSeriesDeletingPlannedMasses(t *testing.T) {
 		t.Errorf("amounts = %v, want the two celebrated masses (1.11, 2.11) with the offering on 1/30", got)
 	}
 	id := strconv.FormatInt(batch, 10)
-	checkBody(t, getWeek(t, h, location).Body.String(),
+	checkBody(t, getPage(t, h, location).Body.String(),
 		`<form class="series-undo" method="post" action="/trash/`+id+`/restore" role="status">
-				<span>Przerwano serię „&#43; Jan” i usunięto 6 zaplanowanych Mszy.</span>`,
-		`<a class="panel-close" href="/?week=2026-11-02&amp;deleted=`+id+`" aria-label="Zamknij msze gregoriańskie" data-close><svg class="close-icon"`,
+			<span>Przerwano serię „&#43; Jan” i usunięto 6 zaplanowanych Mszy.</span>`,
+		`<a class="button" href="/?week=2026-11-02&amp;deleted=`+id+`" data-close>← Wróć do tygodnia</a>`,
 	)
 
 	if _, err := trash.Restore(h.db, batch); err != nil {
@@ -182,12 +182,12 @@ func TestStopSeriesWithoutCelebratedMassesRemovesIt(t *testing.T) {
 	h := newTestHandler(t, seriesNow)
 	seedSeries(t, h.db, "+ Jan", "2026-11-05 18:00", 3, 150000)
 
-	body := getWeek(t, h, "/?week=2026-11-02&gregorian=active&series=1&stop=1").Body.String()
+	body := getSeries(t, h, "/series?week=2026-11-02&series=1&stop=1").Body.String()
 	checkBody(t, body, `value="delete">Przerwij i usuń wszystkie Msze (3)</button>`, `Żadna Msza nie jest jeszcze odprawiona`)
 
 	rec := postRoute(t, "/series/{id}/stop", "/series/1/stop", h.stopSeries, url.Values{"week": {"2026-11-02"}, "future": {"delete"}})
 	location := rec.Header().Get("Location")
-	if !strings.HasPrefix(location, "/?week=2026-11-02&gregorian=active&deleted=") {
+	if !strings.HasPrefix(location, "/series?week=2026-11-02&deleted=") {
 		t.Errorf("Location = %q, want the active tab with the undo bar", location)
 	}
 	if _, err := gregorian.Find(h.db, 1); err == nil {
@@ -251,26 +251,26 @@ func TestClosedSeriesPagesAndArchive(t *testing.T) {
 	}
 	old := seedSeries(t, h.db, "+ Stara", "2024-03-01 18:00", 30, 150000)
 
-	page1 := getWeek(t, h, "/?week=2026-11-02&gregorian=done").Body.String()
+	page1 := getSeries(t, h, "/series?week=2026-11-02&tab=done").Body.String()
 	checkBody(t, page1,
-		`aria-current="page" autofocus>Zakończone · 23</a>`,
+		`aria-current="page">Zakończone · 23</a>`,
 		`>Archiwum · 1</a>`,
 		`<span>strona 1 z 2</span>`,
-		`<a class="button-small" href="/?week=2026-11-02&amp;gregorian=done&amp;page=2">Starsze ›</a>`,
+		`<a class="button-small" href="/series?week=2026-11-02&amp;tab=done&amp;page=2">Starsze ›</a>`,
 		`<li class="series-row" id="s-1">`,
 	)
 	if got := strings.Count(page1, `<li class="series-row`); got != 20 {
 		t.Errorf("rows on page 1 = %d, want 20", got)
 	}
 
-	jump := getWeek(t, h, "/?week=2026-11-02&gregorian=active&series=23").Body.String()
+	jump := getSeries(t, h, "/series?week=2026-11-02&series=23").Body.String()
 	checkBody(t, jump,
 		`<li class="series-row is-open" id="s-23">`,
 		`<span>strona 2 z 2</span>`,
-		`<a class="series-summary" href="/?week=2026-11-02&amp;gregorian=done&amp;page=2" aria-expanded="true">`,
+		`<a class="series-summary" href="/series?week=2026-11-02&amp;tab=done&amp;page=2" aria-expanded="true">`,
 	)
 
-	archive := getWeek(t, h, "/?week=2026-11-02&gregorian=archive").Body.String()
+	archive := getSeries(t, h, "/series?week=2026-11-02&tab=archive").Body.String()
 	checkBody(t, archive,
 		`<tr><th scope="row">2024</th><td class="num">1</td><td class="num">1</td><td class="num">0</td><td class="num">30</td><td class="num">1`+nbsp+`500`+nbsp+`zł</td></tr>`,
 		`Serie zakończone ponad rok temu.`,
@@ -279,15 +279,15 @@ func TestClosedSeriesPagesAndArchive(t *testing.T) {
 		t.Error("the archive lists series without being asked")
 	}
 
-	pinned := getWeek(t, h, "/?week=2026-11-02&gregorian=active&series="+strconv.Itoa(old.ID)).Body.String()
+	pinned := getSeries(t, h, "/series?week=2026-11-02&series="+strconv.Itoa(old.ID)).Body.String()
 	checkBody(t, pinned,
-		`aria-current="page" autofocus>Archiwum · 1</a>`,
+		`aria-current="page">Archiwum · 1</a>`,
 		`<p class="series-pinned">Seria z archiwum</p>`,
 		`<li class="series-row is-open" id="s-`+strconv.Itoa(old.ID)+`">`,
 	)
 
-	if rec := getWeek(t, h, "/?week=2026-11-02&gregorian=done&page=0"); rec.Code != http.StatusBadRequest {
+	if rec := getSeries(t, h, "/series?week=2026-11-02&tab=done&page=0"); rec.Code != http.StatusBadRequest {
 		t.Errorf("page=0: status = %d, want %d", rec.Code, http.StatusBadRequest)
 	}
-	checkBody(t, getWeek(t, h, "/?week=2026-11-02&gregorian=done&page=9").Body.String(), `<span>strona 2 z 2</span>`)
+	checkBody(t, getSeries(t, h, "/series?week=2026-11-02&tab=done&page=9").Body.String(), `<span>strona 2 z 2</span>`)
 }

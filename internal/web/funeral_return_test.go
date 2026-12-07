@@ -114,7 +114,7 @@ func TestDeletingAPlannedOrderReturnsItToThePool(t *testing.T) {
 		t.Fatalf("plan: %d", rec.Code)
 	}
 
-	stale := getWeek(t, h, "/?week=2026-12-07&funeral=open&deceased="+id+"&undo=delete&u="+order).Body.String()
+	stale := getFunerals(t, h, "/funerals?week=2026-12-07&deceased="+id+"&undo=delete&u="+order).Body.String()
 	if strings.Contains(stale, "Usunięto z puli zamówienie") {
 		t.Error("an old „Cofnij” link offers to put a planned order back into the pool")
 	}

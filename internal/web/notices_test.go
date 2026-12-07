@@ -238,7 +238,7 @@ func TestStartPageLinksToNotices(t *testing.T) {
 	checkBody(t, getStart(t, h), `<p class="start-notices"><a href="/open?notices=1">1 powiadomienie – zobacz</a></p>`)
 
 	rec := serveRouter(t, h.db, http.MethodGet, "/open?notices=1", nil)
-	if got, want := rec.Header().Get("Location"), "/?week=2026-12-07&notices=1"; rec.Code != http.StatusSeeOther || got != want {
+	if got, want := rec.Header().Get("Location"), weekURL(intentions.NextWeekStart(time.Now()))+"&notices=1"; rec.Code != http.StatusSeeOther || got != want {
 		t.Errorf("GET /open?notices=1: %d %q, want 303 %q", rec.Code, got, want)
 	}
 }

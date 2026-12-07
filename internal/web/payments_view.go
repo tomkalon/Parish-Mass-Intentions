@@ -1,13 +1,18 @@
 package web
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
+	"log"
+	"net/http"
 	"net/url"
 	"strconv"
 	"time"
 
+	"go-parafia/internal/gregorian"
 	"go-parafia/internal/intentions"
+	"go-parafia/internal/settings"
 )
 
 const (
@@ -29,7 +34,7 @@ type paymentsQuery struct {
 
 func parsePaymentsQuery(query url.Values, start time.Time) (paymentsQuery, error) {
 	p := paymentsQuery{
-		tab:   query.Get("payments"),
+		tab:   cmp.Or(query.Get("tab"), paymentsWeek),
 		month: time.Date(start.Year(), start.Month(), 1, 0, 0, 0, 0, intentions.TimeZone),
 		year:  start.Year(),
 
@@ -74,6 +79,8 @@ func (p paymentsQuery) span(start time.Time) (time.Time, time.Time) {
 }
 
 type paymentsView struct {
+	Topbar topbarView
+
 	Tab         string
 	Title       string
 	FirstColumn string
@@ -84,7 +91,7 @@ type paymentsView struct {
 	WeekTabURL  string
 	MonthTabURL string
 	YearTabURL  string
-	CloseURL    string
+	BackURL     string
 	OpenWeekURL string
 	UnpaidURL   string
 	RegisterURL string
@@ -176,7 +183,7 @@ func newPaymentsView(p paymentsQuery, current, today time.Time, counts map[strin
 		WeekTabURL:    paymentsURL(week, paymentsWeek, ""),
 		MonthTabURL:   paymentsURL(week, paymentsMonth, ""),
 		YearTabURL:    paymentsURL(week, paymentsYear, ""),
-		CloseURL:      weekURL(current),
+		BackURL:       weekURL(current),
 		RegisterURL:   registerURL(week, p.tab, p.period()),
 		Week:          week,
 		WithGregorian: p.withGregorian,
@@ -208,7 +215,7 @@ func newPaymentsView(p paymentsQuery, current, today time.Time, counts map[strin
 		view.PrevLabel = "Poprzedni tydzień"
 		view.NextURL = paymentsURL(current.AddDate(0, 0, 7).Format(intentions.DateLayout), paymentsWeek, "")
 		view.NextLabel = "Następny tydzień"
-		view.OpenWeekURL = weekURL(current)
+		view.OpenWeekURL = weekURL(current) + listOrigin{Kind: fromPayments}.param()
 		view.Rows = weekRows(current, today, counts)
 	}
 
@@ -327,17 +334,88 @@ func barWidth(amount, top intentions.Grosze) string {
 }
 
 func paymentsURL(week, tab, period string) string {
-	target := "/?week=" + week + "&payments=" + tab
+	return "/payments?" + paymentsParams(week, tab, period)
+}
+
+func paymentsParams(week, tab, period string) string {
+	params := "week=" + week
+	if tab != paymentsWeek {
+		params += "&tab=" + tab
+	}
 	switch {
 	case period == "":
-		return target
+		return params
 	case tab == paymentsMonth:
-		return target + "&month=" + period
+		return params + "&month=" + period
 	case tab == paymentsYear:
-		return target + "&year=" + period
+		return params + "&year=" + period
 	default:
-		return target
+		return params
 	}
+}
+
+func (h *handler) paymentsPage(w http.ResponseWriter, r *http.Request) {
+	query := r.URL.Query()
+
+	start, err := h.weekStart(query)
+	if err != nil {
+		http.Error(w, "nieprawidłowa data tygodnia, oczekiwano RRRR-MM-DD", http.StatusBadRequest)
+		return
+	}
+	p, err := parsePaymentsQuery(query, start)
+	if err != nil {
+		http.Error(w, "nieprawidłowy okres wpłat, oczekiwano tab=week|month|year, month=RRRR-MM, year=RRRR", http.StatusBadRequest)
+		return
+	}
+
+	from, to := p.span(start)
+	counts, err := intentions.CountByDay(h.db, from, to)
+	if err != nil {
+		log.Printf("error summing payments from %s to %s: %v", from.Format(intentions.DateLayout), to.Format(intentions.DateLayout), err)
+		serverError(w)
+		return
+	}
+
+	view := newPaymentsView(p, start, h.now(), counts)
+	if p.tab == paymentsWeek && view.Unpaid > 0 {
+		first, err := h.firstUnpaid(start)
+		if err != nil {
+			log.Printf("error finding intentions without an offering in week %s: %v", view.Week, err)
+			serverError(w)
+			return
+		}
+		view.UnpaidURL = unpaidURL(view.Week, first, listOrigin{Kind: fromPayments}.param())
+	}
+
+	setting, err := settings.Load(h.db)
+	if err != nil {
+		log.Printf("error loading settings: %v", err)
+	}
+	view.Topbar = newTopbarView(setting, h.backups.State(), h.now())
+	view.Topbar.Week = view.Week
+	view.Topbar.Draft = h.draftNotice()
+	view.Topbar.Nav = h.railNav(view.Week, railPayments)
+
+	render(w, http.StatusOK, paymentsTemplate, view)
+}
+
+func (h *handler) firstUnpaid(start time.Time) (int, error) {
+	list, err := intentions.ForWeek(h.db, start)
+	if err != nil {
+		return 0, err
+	}
+	steps, err := gregorian.Steps(h.db, seriesIDs(list))
+	if err != nil {
+		return 0, err
+	}
+
+	week := newWeekView(start, list)
+	setSeriesSteps(week.Days, steps)
+	if p := week.WeekPayments(); p != nil {
+		return p.firstUnpaid, nil
+	}
+
+	return 0, nil
 }
 
 type weekPayments struct {
@@ -381,7 +459,7 @@ func (v weekView) WeekPayments() *weekPayments {
 		return nil
 	}
 
-	p.UnpaidURL = unpaidURL(v.Week(), p.firstUnpaid)
+	p.UnpaidURL = unpaidURL(v.Week(), p.firstUnpaid, "")
 	if v.ShowUnpaid {
 		p.UnpaidURL = v.WeekURL()
 	}
@@ -393,8 +471,8 @@ func (v weekView) PaymentsURL() string {
 	return paymentsURL(v.Week(), paymentsWeek, "")
 }
 
-func unpaidURL(week string, firstID int) string {
-	target := "/?week=" + week + "&unpaid=1"
+func unpaidURL(week string, firstID int, extra string) string {
+	target := "/?week=" + week + "&unpaid=1" + extra
 	if firstID > 0 {
 		target += "#i-" + strconv.Itoa(firstID)
 	}

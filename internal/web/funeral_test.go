@@ -95,7 +95,7 @@ func TestSaveWithNewDeceased(t *testing.T) {
 	body := getWeek(t, h, "/?week=2026-12-07").Body.String()
 	checkBody(t, body,
 		`&#43; Jan Kowalski <span class="ordered-by">– od rodziny Bielów</span>`,
-		`<a class="kind kind-funeral" href="/?week=2026-12-07&amp;funeral=open&amp;deceased=`+strconv.Itoa(d.ID)+`#z-`+strconv.Itoa(d.ID)+`"`,
+		`<a class="kind kind-funeral" href="/funerals?week=2026-12-07&amp;deceased=`+strconv.Itoa(d.ID)+`#z-`+strconv.Itoa(d.ID)+`"`,
 	)
 	if strings.Contains(body, "badge-deceased") {
 		t.Error("a Mass ordered after a funeral still shows the „za zmarłych” badge")
@@ -187,9 +187,9 @@ func TestFuneralDialog(t *testing.T) {
 	archived := seedDeceased(t, h, "Maria Wiśniewska", "2025-10-01", "", funeralNow.AddDate(-1, 0, 0))
 	seedFuneralMass(t, h, archived, "2025-12-20 18:00", "od wnuków", 0)
 
-	open := getWeek(t, h, "/?week=2026-12-07&funeral=open&deceased="+strconv.Itoa(jan.ID)).Body.String()
+	open := getFunerals(t, h, "/funerals?week=2026-12-07&deceased="+strconv.Itoa(jan.ID)).Body.String()
 	checkBody(t, open,
-		`aria-current="page" autofocus>Otwarte · 2</a>`,
+		`aria-current="page">Otwarte · 2</a>`,
 		`>Zakończone · 1</a>`,
 		`>Archiwum · 1</a>`,
 		`<span class="series-sub">zm. 28.11.2026 · lat 84</span>`,
@@ -197,30 +197,30 @@ func TestFuneralDialog(t *testing.T) {
 		`<span class="funeral-counts">2 Msze · 1 odprawiona · 1 zaplanowana · ofiary 150`,
 		`<tr class="is-done"><td class="num list-nr">1.</td><th scope="row">Wt 1.12.2026, 18:00</th><td>od rodziny Bielów</td>`,
 		`<a class="button-small" href="/funerals/`+strconv.Itoa(jan.ID)+`/print?week=2026-12-07">Drukuj listę</a>`,
-		`<a class="button-small is-danger" href="/?week=2026-12-07&amp;funeral=open&amp;deceased=`+strconv.Itoa(twin.ID)+`&amp;deldeceased=1#z-`+strconv.Itoa(twin.ID)+`">Usuń…</a>`,
+		`<a class="button-small is-danger" href="/funerals?week=2026-12-07&amp;deceased=`+strconv.Itoa(twin.ID)+`&amp;deldeceased=1#z-`+strconv.Itoa(twin.ID)+`">Usuń…</a>`,
 	)
 	if strings.Contains(open, `deceased=`+strconv.Itoa(jan.ID)+`&amp;deldeceased=1`) || strings.Contains(open, `action="/funerals/`+strconv.Itoa(twin.ID)+`/delete"`) {
 		t.Error("a deceased with masses can be deleted, or an empty one goes with one click")
 	}
 
-	closed := getWeek(t, h, "/?week=2026-12-07&funeral=done").Body.String()
+	closed := getFunerals(t, h, "/funerals?week=2026-12-07&tab=done").Body.String()
 	checkBody(t, closed, `<span class="series-status">zakończona 10.9.2026</span>`, `action="/funerals/`+strconv.Itoa(old.ID)+`/reopen"`)
 
-	archive := getWeek(t, h, "/?week=2026-12-07&funeral=archive&q=wisniewska").Body.String()
+	archive := getFunerals(t, h, "/funerals?week=2026-12-07&tab=archive&q=wisniewska").Body.String()
 	checkBody(t, archive, `Maria Wiśniewska`, `<input class="input" type="search" name="q" value="wisniewska"`)
-	if none := getWeek(t, h, "/?week=2026-12-07&funeral=archive&q=nowak").Body.String(); !strings.Contains(none, "Nie znaleziono nikogo o takim nazwisku w archiwum.") {
+	if none := getFunerals(t, h, "/funerals?week=2026-12-07&tab=archive&q=nowak").Body.String(); !strings.Contains(none, "Nie znaleziono nikogo o takim nazwisku w archiwum.") {
 		t.Error("an empty archive search has no hint")
 	}
 
-	jump := getWeek(t, h, "/?week=2026-12-07&funeral=open&deceased="+strconv.Itoa(old.ID)).Body.String()
-	checkBody(t, jump, `aria-current="page" autofocus>Zakończone · 1</a>`, `<li class="series-row funeral-row is-open" id="z-`+strconv.Itoa(old.ID)+`">`)
+	jump := getFunerals(t, h, "/funerals?week=2026-12-07&deceased="+strconv.Itoa(old.ID)).Body.String()
+	checkBody(t, jump, `aria-current="page">Zakończone · 1</a>`, `<li class="series-row funeral-row is-open" id="z-`+strconv.Itoa(old.ID)+`">`)
 
 	for _, target := range []string{
-		"/?week=2026-12-07&funeral=all",
-		"/?week=2026-12-07&funeral=open&deceased=x",
-		"/?week=2026-12-07&funeral=open&form=edit",
+		"/funerals?week=2026-12-07&tab=all",
+		"/funerals?week=2026-12-07&deceased=x",
+		"/funerals?week=2026-12-07&form=edit",
 	} {
-		if rec := getWeek(t, h, target); rec.Code != http.StatusBadRequest {
+		if rec := getFunerals(t, h, target); rec.Code != http.StatusBadRequest {
 			t.Errorf("%s: status = %d, want %d", target, rec.Code, http.StatusBadRequest)
 		}
 	}
@@ -229,7 +229,7 @@ func TestFuneralDialog(t *testing.T) {
 func TestSaveReopenAndDeleteDeceased(t *testing.T) {
 	h := newTestHandler(t, funeralNow)
 
-	form := getWeek(t, h, "/?week=2026-12-07&funeral=open&form=new").Body.String()
+	form := getFunerals(t, h, "/funerals?week=2026-12-07&form=new").Body.String()
 	checkBody(t, form, `<h2 class="dialog-title" id="dialog-title">Nowy zmarły</h2>`, `<form class="deceased-form" method="post" action="/funerals">`)
 
 	bad := postRoute(t, "/funerals", "/funerals", h.saveDeceased, url.Values{"week": {"2026-12-07"}, "name": {""}, "died": {"2026-11-28"}})
@@ -239,7 +239,7 @@ func TestSaveReopenAndDeleteDeceased(t *testing.T) {
 	checkBody(t, bad.Body.String(), `<p class="field-error" id="d-name-error">Pole jest wymagane.</p>`, `value="2026-11-28"`)
 
 	rec := postRoute(t, "/funerals", "/funerals", h.saveDeceased, url.Values{"week": {"2026-12-07"}, "name": {"Jan Kowalski"}, "died": {"2026-11-28"}, "note": {"lat 84"}})
-	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/?week=2026-12-07&funeral=open&deceased=1#z-1" {
+	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/funerals?week=2026-12-07&deceased=1#z-1" {
 		t.Fatalf("create: %d %q", rec.Code, rec.Header().Get("Location"))
 	}
 

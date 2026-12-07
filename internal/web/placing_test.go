@@ -48,14 +48,14 @@ func TestPlanningOneOrderWithThePurplePlus(t *testing.T) {
 	w.loadHours("2026-12-07")
 	id := strconv.Itoa(jan.ID)
 
-	window := getWeek(t, w.h, "/?week=2026-12-07&funeral=open&deceased="+id).Body.String()
+	window := getFunerals(t, w.h, "/funerals?week=2026-12-07&deceased="+id).Body.String()
 	checkBody(t, window, `<a class="link-action" href="/?place=`+strconv.Itoa(orders[0].ID)+`&amp;week=2026-12-07">Zaplanuj</a>`)
 
 	week := getWeek(t, w.h, placeQuery("2026-12-07", orders[0])).Body.String()
 	checkBody(t, week,
 		`<div class="toolbar-return placing-bar" role="status">`,
 		`<strong>Planujesz Mszę po pogrzebie:</strong> &#43; Jan Kowalski – od sąsiadów · 50`+nbsp+`zł.`,
-		`<a class="button placing-end" href="/?week=2026-12-07&amp;funeral=open&amp;deceased=`+id+`#z-`+id+`">Zakończ</a>`,
+		`<a class="button placing-end" href="/funerals?week=2026-12-07&amp;deceased=`+id+`#z-`+id+`">Zakończ</a>`,
 		`<form class="place-form" method="post" action="/funerals/`+id+`/orders/`+strconv.Itoa(orders[0].ID)+`/place">`,
 		`<input type="hidden" name="day" value="2026-12-07">`,
 		`<input type="hidden" name="time" value="06:30">`,
@@ -75,7 +75,7 @@ func TestPlanningOneOrderWithThePurplePlus(t *testing.T) {
 
 	rec := w.place(jan, orders[0], "2026-12-08 18:00")
 	location := rec.Header.Get("Location")
-	if rec.StatusCode != http.StatusSeeOther || !strings.HasPrefix(location, "/?week=2026-12-07&funeral=open&deceased="+id+"&placed=") {
+	if rec.StatusCode != http.StatusSeeOther || !strings.HasPrefix(location, "/funerals?week=2026-12-07&deceased="+id+"&placed=") {
 		t.Fatalf("placing: %d %q, want back to the funeral window", rec.StatusCode, location)
 	}
 	w.check("placed")
@@ -84,7 +84,7 @@ func TestPlanningOneOrderWithThePurplePlus(t *testing.T) {
 	if len(masses) != 1 || masses[0].MassAt.Format(intentions.MassAtLayout) != "2026-12-08 18:00" || masses[0].Content != "+ Jan Kowalski" || masses[0].OrderedBy != "od sąsiadów" || masses[0].Amount != 5000 || masses[0].AcceptedOn != "2026-11-30" {
 		t.Fatalf("placed Mass = %+v", masses)
 	}
-	back := getWeek(t, w.h, strings.Split(location, "#")[0]).Body.String()
+	back := getPage(t, w.h, strings.Split(location, "#")[0]).Body.String()
 	checkBody(t, back, `<p class="funeral-placed" role="status">Zaplanowano „od sąsiadów” na wt 8.12.2026, godz. 18:00. <a href="/?week=2026-12-07&amp;saved=`)
 
 	if rec := w.place(jan, orders[0], "2026-12-09 18:00"); rec.StatusCode != http.StatusConflict {
@@ -94,7 +94,7 @@ func TestPlanningOneOrderWithThePurplePlus(t *testing.T) {
 		t.Errorf("Masses after the refused second placing = %d, want 1", got)
 	}
 	gone := getWeek(t, w.h, placeQuery("2026-12-07", orders[0]))
-	if gone.Code != http.StatusSeeOther || !strings.Contains(gone.Header().Get("Location"), "funeral=open&deceased="+id) {
+	if gone.Code != http.StatusSeeOther || !strings.Contains(gone.Header().Get("Location"), "/funerals?week=2026-12-07&deceased="+id) {
 		t.Errorf("planning mode for an order no longer in the pool: %d %q, want back to the window", gone.Code, gone.Header().Get("Location"))
 	}
 }
@@ -112,11 +112,11 @@ func TestPlanningSeveralOrdersStaysInTheMode(t *testing.T) {
 	id := strconv.Itoa(jan.ID)
 
 	ids := "&order=" + strconv.Itoa(orders[0].ID) + "&order=" + strconv.Itoa(orders[1].ID) + "&order=" + strconv.Itoa(orders[2].ID)
-	jump := getWeek(t, w.h, "/?week=2026-12-07&funeral=open&deceased="+id+ids+"&plan=1")
+	jump := getFunerals(t, w.h, "/funerals?week=2026-12-07&deceased="+id+ids+"&plan=1")
 	if want := placeQuery("2026-12-07", orders...); jump.Code != http.StatusSeeOther || jump.Header().Get("Location") != want {
 		t.Fatalf("„Zaplanuj zaznaczone”: %d %q, want %q", jump.Code, jump.Header().Get("Location"), want)
 	}
-	window := getWeek(t, w.h, "/?week=2026-12-07&funeral=open&deceased="+id).Body.String()
+	window := getFunerals(t, w.h, "/funerals?week=2026-12-07&deceased="+id).Body.String()
 	checkBody(t, window, `<button class="button-small button-plan" type="submit" name="plan" value="1">Zaplanuj zaznaczone</button>`)
 
 	first := getWeek(t, w.h, placeQuery("2026-12-07", orders...)).Body.String()

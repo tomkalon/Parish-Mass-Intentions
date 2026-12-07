@@ -49,7 +49,7 @@
 	<p class="hint">{{.Note}}</p>
 	<div class="dialog-actions">
 		<button class="button button-danger" type="submit">{{.Confirm}}</button>
-		<a class="button" href="{{.CloseURL}}" autofocus>Anuluj</a>
+		<a class="button" href="{{.CloseURL}}" data-close autofocus>Anuluj</a>
 	</div>
 </form>
 {{- end}}
@@ -89,7 +89,7 @@
 	</div>
 	<div class="dialog-actions">
 		<button class="button button-primary" type="submit">Zapisz zmiany</button>
-		<a class="button" href="{{.CloseURL}}">Anuluj</a>
+		<a class="button" href="{{.CloseURL}}" data-close>Anuluj</a>
 	</div>
 </form>
 {{- end}}

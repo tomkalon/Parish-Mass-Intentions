@@ -196,7 +196,7 @@ func BenchmarkPaymentsLargeParish(b *testing.B) {
 
 	for _, tab := range []string{paymentsWeek, paymentsMonth, paymentsYear} {
 		b.Run(tab, func(b *testing.B) {
-			target := "/?week=" + benchWeek + "&payments=" + tab
+			target := paymentsURL(benchWeek, tab, "")
 			for b.Loop() {
 				rec := httptest.NewRecorder()
 				router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, target, nil))
@@ -213,7 +213,7 @@ func BenchmarkGregorianLargeParish(b *testing.B) {
 
 	for _, tab := range []string{seriesActive, seriesClosed} {
 		b.Run(tab, func(b *testing.B) {
-			target := "/?week=" + benchWeek + "&gregorian=" + tab
+			target := gregorianURL(benchWeek, tab, 0)
 			for b.Loop() {
 				rec := httptest.NewRecorder()
 				router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, target, nil))
@@ -254,6 +254,6 @@ func BenchmarkPrintLargeParish(b *testing.B) {
 
 	benchPages(b, router, map[string]string{
 		"year":     "/pdf/year?year=2025",
-		"register": "/register.pdf?week=2025-06-02&payments=year&year=2025",
+		"register": "/register.pdf?week=2025-06-02&tab=year&year=2025",
 	})
 }

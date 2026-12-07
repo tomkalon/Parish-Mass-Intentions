@@ -46,7 +46,7 @@ func (p paymentsQuery) fileSuffix(start time.Time) string {
 }
 
 func registerURL(week, tab, period string) string {
-	return "/register" + strings.TrimPrefix(paymentsURL(week, tab, period), "/")
+	return "/register?" + paymentsParams(week, tab, period)
 }
 
 func (h *handler) registerPeriod(w http.ResponseWriter, query url.Values) (time.Time, paymentsQuery, bool) {
@@ -58,7 +58,7 @@ func (h *handler) registerPeriod(w http.ResponseWriter, query url.Values) (time.
 
 	p, err := parsePaymentsQuery(query, start)
 	if err != nil {
-		http.Error(w, "nieprawidłowy okres księgi, oczekiwano payments=week|month|year, month=RRRR-MM, year=RRRR", http.StatusBadRequest)
+		http.Error(w, "nieprawidłowy okres księgi, oczekiwano tab=week|month|year, month=RRRR-MM, year=RRRR", http.StatusBadRequest)
 		return time.Time{}, paymentsQuery{}, false
 	}
 
@@ -78,7 +78,7 @@ func (h *handler) registerPage(w http.ResponseWriter, r *http.Request) {
 		BackURL:   paymentsURL(week, p.tab, p.period()),
 		BackLabel: "Wróć do wpłat",
 		Note:      "KSIĘGA INTENCJI MSZALNYCH – " + label + " · A4 poziomo",
-		PDFURL:    "/register.pdf" + strings.TrimPrefix(paymentsURL(week, p.tab, p.period()), "/"),
+		PDFURL:    "/register.pdf?" + paymentsParams(week, p.tab, p.period()),
 	})
 }
 

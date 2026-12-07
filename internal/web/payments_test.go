@@ -264,8 +264,8 @@ func TestWeekShowsAmounts(t *testing.T) {
 	body := getWeek(t, h, "/?week=2026-11-09").Body.String()
 
 	checkBody(t, body,
-		`<a class="rail-link toolbar-payments" href="/?week=2026-11-09&amp;payments=week" title="Wpłaty">`,
-		`<a class="week-payments" href="/?week=2026-11-09&amp;payments=week" title="Podsumowanie wpłat · kwota wpisana przy 2 z 3 intencji">`,
+		`<a class="rail-link toolbar-payments" href="/payments?week=2026-11-09" title="Wpłaty">`,
+		`<a class="week-payments" href="/payments?week=2026-11-09" title="Podsumowanie wpłat · kwota wpisana przy 2 z 3 intencji">`,
 		`title="Podsumowanie wpłat · kwota wpisana przy 2 z 3 intencji">250,50`+nbsp+`zł</a>`,
 		`<a class="week-unpaid" href="/?week=2026-11-09&amp;unpaid=1#i-2" title="Zaznacz w tygodniu intencje bez wpisanej kwoty">1 bez kwoty</a>`,
 		`<span class="intention-text">&#43; Jan Kowalski</span>
@@ -311,7 +311,7 @@ func TestEmptyWeekHasNoPaymentsPill(t *testing.T) {
 	if strings.Contains(body, `class="week-payments"`) {
 		t.Error("week without intentions shows the payments pill")
 	}
-	checkBody(t, body, `<a class="rail-link toolbar-payments" href="/?week=2026-11-09&amp;payments=week" title="Wpłaty">`)
+	checkBody(t, body, `<a class="rail-link toolbar-payments" href="/payments?week=2026-11-09" title="Wpłaty">`)
 }
 
 func TestWeekHighlightsUnpaid(t *testing.T) {
@@ -339,42 +339,43 @@ func TestWeekWithPaymentsDialogForWeek(t *testing.T) {
 	seedPaymentsWeek(t, h.db)
 	seedPaid(t, h.db, "2026-11-16 07:00", false, "next week", 99900)
 
-	rec := getWeek(t, h, "/?week=2026-11-09&payments=week")
+	rec := getPayments(t, h, "/payments?week=2026-11-09")
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
 	}
 	checkBody(t, rec.Body.String(),
-		`<main inert>`,
-		`<a class="rail-link toolbar-payments is-active" href="/?week=2026-11-09&amp;payments=week" title="Wpłaty">`,
-		`<div class="dialog dialog-payments" role="dialog" aria-modal="true" aria-labelledby="payments-title">`,
-		`<a class="segmented-item" href="/?week=2026-11-09&amp;payments=week" aria-current="page" autofocus>Tydzień</a>`,
-		`<a class="segmented-item" href="/?week=2026-11-09&amp;payments=month">Miesiąc</a>`,
-		`<a class="segmented-item" href="/?week=2026-11-09&amp;payments=year">Rok</a>`,
-		`<a class="panel-close" href="/?week=2026-11-09" aria-label="Zamknij podsumowanie wpłat" data-close><svg class="close-icon"`,
-		`<a class="button button-icon" href="/?week=2026-11-02&amp;payments=week" aria-label="Poprzedni tydzień" title="Poprzedni tydzień">`,
-		`<a class="button button-icon" href="/?week=2026-11-16&amp;payments=week" aria-label="Następny tydzień" title="Następny tydzień">`,
-		`<h3 class="payments-period-name">9 – 15 listopada 2026</h3>`,
-		`<a class="payments-period-link" href="/?week=2026-11-09">Otwórz ten tydzień →</a>`,
+		`<header class="topbar">`,
+		`<a class="rail-link toolbar-payments is-active" href="/payments?week=2026-11-09" title="Wpłaty">`,
+		`<h1 class="list-title">Wpłaty</h1>`,
+		`<main class="list-page payments-page">`,
+		`<a class="segmented-item" href="/payments?week=2026-11-09" aria-current="page">Tydzień</a>`,
+		`<a class="segmented-item" href="/payments?week=2026-11-09&amp;tab=month">Miesiąc</a>`,
+		`<a class="segmented-item" href="/payments?week=2026-11-09&amp;tab=year">Rok</a>`,
+		`<a class="button" href="/?week=2026-11-09" data-close>← Wróć do tygodnia</a>`,
+		`<a class="button button-icon" href="/payments?week=2026-11-02" aria-label="Poprzedni tydzień" title="Poprzedni tydzień">`,
+		`<a class="button button-icon" href="/payments?week=2026-11-16" aria-label="Następny tydzień" title="Następny tydzień">`,
+		`<h2 class="payments-period-name">9 – 15 listopada 2026</h2>`,
+		`<a class="payments-period-link" href="/?week=2026-11-09&amp;from=payments">Otwórz ten tydzień →</a>`,
 		`<span class="stat-value">250,50`+nbsp+`zł</span>`,
 		`<span class="stat-value">3</span>`,
 		`<span class="stat-value is-alert">1</span>`,
-		`<a class="stat-link" href="/?week=2026-11-09&amp;unpaid=1#i-2" title="Zaznacz w tygodniu intencje bez wpisanej kwoty">Pokaż</a>`,
+		`<a class="stat-link" href="/?week=2026-11-09&amp;unpaid=1&amp;from=payments#i-2" title="Zaznacz w tygodniu intencje bez wpisanej kwoty">Pokaż</a>`,
 		`<span class="stat-value">125`+nbsp+`zł</span>`,
 		`<th scope="col">Dzień</th>`,
 		`<th scope="row">Poniedziałek 9.11</th>
-						<td class="bar-cell"><span class="bar" style="width: 100.0%" title="Poniedziałek 9.11: 150`+nbsp+`zł, 2 intencje"></span></td>
-						<td class="num">150`+nbsp+`zł</td>
-						<td class="num">2</td>
-						<td class="num missing">1</td>`,
+					<td class="bar-cell"><span class="bar" style="width: 100.0%" title="Poniedziałek 9.11: 150`+nbsp+`zł, 2 intencje"></span></td>
+					<td class="num">150`+nbsp+`zł</td>
+					<td class="num">2</td>
+					<td class="num missing">1</td>`,
 		`<tr class="is-current">
-						<th scope="row">Wtorek 10.11</th>
-						<td class="bar-cell"><span class="bar" style="width: 67.0%" title="Wtorek 10.11: 100,50`+nbsp+`zł, 1 intencja"></span></td>`,
+					<th scope="row">Wtorek 10.11</th>
+					<td class="bar-cell"><span class="bar" style="width: 67.0%" title="Wtorek 10.11: 100,50`+nbsp+`zł, 1 intencja"></span></td>`,
 		`<th scope="row">Środa 11.11</th>
-						<td class="bar-cell"></td>
-						<td class="num zero">—</td>
-						<td class="num">0</td>
-						<td class="num"></td>`,
+					<td class="bar-cell"></td>
+					<td class="num zero">—</td>
+					<td class="num">0</td>
+					<td class="num"></td>`,
 		`Kwoty liczone według dnia mszy. Wpłaty nie trafiają na wydruk.`,
 	)
 	if strings.Contains(rec.Body.String(), "999") {
@@ -388,18 +389,18 @@ func TestWeekWithPaymentsDialogForMonth(t *testing.T) {
 	seedPaid(t, h.db, "2026-11-01 10:00", false, "Wszystkich Świętych", 20000)
 	seedPaid(t, h.db, "2026-10-31 18:00", false, "October", 99900)
 
-	body := getWeek(t, h, "/?week=2026-11-09&payments=month").Body.String()
+	body := getPayments(t, h, "/payments?week=2026-11-09&tab=month").Body.String()
 
 	checkBody(t, body,
-		`<a class="segmented-item" href="/?week=2026-11-09&amp;payments=month" aria-current="page" autofocus>Miesiąc</a>`,
-		`<h3 class="payments-period-name">Listopad 2026</h3>`,
-		`href="/?week=2026-11-09&amp;payments=month&amp;month=2026-10" aria-label="Poprzedni miesiąc"`,
-		`href="/?week=2026-11-09&amp;payments=month&amp;month=2026-12" aria-label="Następny miesiąc"`,
+		`<a class="segmented-item" href="/payments?week=2026-11-09&amp;tab=month" aria-current="page">Miesiąc</a>`,
+		`<h2 class="payments-period-name">Listopad 2026</h2>`,
+		`href="/payments?week=2026-11-09&amp;tab=month&amp;month=2026-10" aria-label="Poprzedni miesiąc"`,
+		`href="/payments?week=2026-11-09&amp;tab=month&amp;month=2026-12" aria-label="Następny miesiąc"`,
 		`<th scope="col">Tydzień</th>`,
-		`<th scope="row"><a class="row-link" href="/?week=2026-10-26&amp;payments=week">1.11</a></th>`,
+		`<th scope="row"><a class="row-link" href="/payments?week=2026-10-26">1.11</a></th>`,
 		`<tr class="is-current">
-						<th scope="row"><a class="row-link" href="/?week=2026-11-09&amp;payments=week">9 – 15.11</a></th>`,
-		`<th scope="row"><a class="row-link" href="/?week=2026-11-30&amp;payments=week">30.11</a></th>`,
+					<th scope="row"><a class="row-link" href="/payments?week=2026-11-09">9 – 15.11</a></th>`,
+		`<th scope="row"><a class="row-link" href="/payments?week=2026-11-30">30.11</a></th>`,
 		`<span class="stat-value">450,50`+nbsp+`zł</span>`,
 	)
 	if strings.Contains(body, "Otwórz ten tydzień") || strings.Contains(body, `class="stat-link"`) {
@@ -416,16 +417,16 @@ func TestWeekWithPaymentsDialogForYear(t *testing.T) {
 	seedPaid(t, h.db, "2026-03-15 10:00", false, "+ Józef", 20000)
 	seedPaid(t, h.db, "2025-12-31 18:00", false, "last year", 99900)
 
-	body := getWeek(t, h, "/?week=2026-11-09&payments=year").Body.String()
+	body := getPayments(t, h, "/payments?week=2026-11-09&tab=year").Body.String()
 
 	checkBody(t, body,
-		`<a class="segmented-item" href="/?week=2026-11-09&amp;payments=year" aria-current="page" autofocus>Rok</a>`,
-		`<h3 class="payments-period-name">2026</h3>`,
-		`href="/?week=2026-11-09&amp;payments=year&amp;year=2025" aria-label="Poprzedni rok"`,
+		`<a class="segmented-item" href="/payments?week=2026-11-09&amp;tab=year" aria-current="page">Rok</a>`,
+		`<h2 class="payments-period-name">2026</h2>`,
+		`href="/payments?week=2026-11-09&amp;tab=year&amp;year=2025" aria-label="Poprzedni rok"`,
 		`<th scope="col">Miesiąc</th>`,
-		`<th scope="row"><a class="row-link" href="/?week=2026-11-09&amp;payments=month&amp;month=2026-03">Marzec</a></th>`,
+		`<th scope="row"><a class="row-link" href="/payments?week=2026-11-09&amp;tab=month&amp;month=2026-03">Marzec</a></th>`,
 		`<tr class="is-current">
-						<th scope="row"><a class="row-link" href="/?week=2026-11-09&amp;payments=month&amp;month=2026-11">Listopad</a></th>`,
+					<th scope="row"><a class="row-link" href="/payments?week=2026-11-09&amp;tab=month&amp;month=2026-11">Listopad</a></th>`,
 		`<span class="stat-value">450,50`+nbsp+`zł</span>`,
 	)
 	if got := strings.Count(body, `class="row-link"`); got != 12 {
@@ -437,13 +438,13 @@ func TestWeekPaymentsDialogRejectsInvalidPeriod(t *testing.T) {
 	h := newTestHandler(t, time.Date(2026, 11, 2, 10, 0, 0, 0, intentions.TimeZone))
 
 	for _, target := range []string{
-		"/?week=2026-11-09&payments=decade",
-		"/?week=2026-11-09&payments=month&month=2026-13",
-		"/?week=2026-11-09&payments=month&month=listopad",
-		"/?week=2026-11-09&payments=year&year=abc",
-		"/?week=2026-11-09&payments=year&year=999",
+		"/payments?week=2026-11-09&tab=decade",
+		"/payments?week=2026-11-09&tab=month&month=2026-13",
+		"/payments?week=2026-11-09&tab=month&month=listopad",
+		"/payments?week=2026-11-09&tab=year&year=abc",
+		"/payments?week=2026-11-09&tab=year&year=999",
 	} {
-		if rec := getWeek(t, h, target); rec.Code != http.StatusBadRequest {
+		if rec := getPayments(t, h, target); rec.Code != http.StatusBadRequest {
 			t.Errorf("%s: status = %d, want %d", target, rec.Code, http.StatusBadRequest)
 		}
 	}
@@ -456,7 +457,7 @@ func TestWeekPaymentsDialogDatabaseError(t *testing.T) {
 		t.Fatalf("dropping amount column: %v", err)
 	}
 
-	rec := getWeek(t, h, "/?week=2026-11-09&payments=year")
+	rec := getPayments(t, h, "/payments?week=2026-11-09&tab=year")
 
 	if rec.Code != http.StatusInternalServerError {
 		t.Errorf("status = %d, want %d", rec.Code, http.StatusInternalServerError)

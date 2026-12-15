@@ -16,6 +16,7 @@ type feastView struct {
 	Feast    string
 	Error    string
 	CloseURL string
+	Mode     planMode
 }
 
 func newFeastView(day time.Time) feastView {

@@ -123,8 +123,8 @@ func (v registerView) Summary() string {
 	return text + "."
 }
 
-func writeRegisterPDF(w io.Writer, view registerView) error {
-	return writePDF(w, "Księga intencji mszalnych – "+view.Period, registerPageSize, func(m textMeasurer) []pdfPage {
+func writeRegisterPDF(w io.Writer, view registerView, look pdfLook) error {
+	return writePDF(w, "Księga intencji mszalnych – "+view.Period, registerPageSize, look, func(m textMeasurer) []pdfPage {
 		return layoutRegister(view, m)
 	})
 }
@@ -134,18 +134,36 @@ type registerLayout struct {
 	widths []float64
 }
 
-func newRegisterLayout() registerLayout {
+func newRegisterLayout(view registerView, m textMeasurer) registerLayout {
+	k := m.textScale()
+	pad := 2 * registerPad * k
+	widths := make([]float64, len(registerColumns))
+	for i, column := range registerColumns {
+		widths[i] = column.width
+		if column.width > 0 && i != len(registerColumns)-1 {
+			widths[i] = max(widths[i], m.width(column.title, fontBold, registerHeadSize*k, 0)+pad)
+		}
+	}
+	text := func(i int, value string) {
+		widths[i] = max(widths[i], m.width(value, fontRegular, registerTextSize*k, 0)+pad)
+	}
+	for _, row := range view.Rows {
+		text(0, strconv.Itoa(row.Number)+".")
+		text(1, row.Accepted)
+		text(2, row.Mass)
+		text(4, row.Amount)
+	}
+
 	fixed := 0.0
-	for _, column := range registerColumns {
-		fixed += column.width
+	for _, width := range widths {
+		fixed += width
 	}
 
 	layout := registerLayout{}
 	x := registerSide
-	for _, column := range registerColumns {
-		width := column.width
+	for _, width := range widths {
 		if width == 0 {
-			width = registerContent - fixed
+			width = max(registerContent-fixed, registerContent/5)
 		}
 		layout.x = append(layout.x, x)
 		layout.widths = append(layout.widths, width)
@@ -156,15 +174,17 @@ func newRegisterLayout() registerLayout {
 }
 
 func layoutRegister(view registerView, m textMeasurer) []pdfPage {
-	layout := newRegisterLayout()
+	k := m.textScale()
+	layout := newRegisterLayout(view, m)
 	head := layoutRegisterHead(layout, m)
 	rows := make([]pdfBlock, 0, len(view.Rows))
 	for _, row := range view.Rows {
 		rows = append(rows, layoutRegisterRow(row, layout, m))
 	}
-	summary := layoutRegisterSummary(view.Summary())
+	summary := layoutRegisterSummary(view.Summary(), m)
 
-	footerTop := registerHeight - registerBottom - registerFootSize*1.4
+	footSize := registerFootSize * k
+	footerTop := registerHeight - registerBottom - footSize*1.4
 	var pages []pdfPage
 	var page pdfPage
 	var y, tableTop float64
@@ -175,7 +195,7 @@ func layoutRegister(view registerView, m textMeasurer) []pdfPage {
 		if len(pages) == 0 {
 			title = layoutRegisterTitle(view, m)
 		} else {
-			title = layoutRegisterRunningTitle(view)
+			title = layoutRegisterRunningTitle(view, m)
 		}
 		page.place(title, registerTop)
 		tableTop = registerTop + title.Height
@@ -201,7 +221,7 @@ func layoutRegister(view registerView, m textMeasurer) []pdfPage {
 	if tableBottom+summary.Height > footerTop {
 		pages = append(pages, page)
 		page = pdfPage{}
-		running := layoutRegisterRunningTitle(view)
+		running := layoutRegisterRunningTitle(view, m)
 		page.place(running, registerTop)
 		tableBottom = registerTop + running.Height
 	}
@@ -210,7 +230,7 @@ func layoutRegister(view registerView, m textMeasurer) []pdfPage {
 
 	for i := range pages {
 		label := fmt.Sprintf("str. %d z %d", i+1, len(pages))
-		pages[i].Runs = append(pages[i].Runs, centeredIn(label, fontRegular, registerFootSize, 0, footerTop+baseline(registerFootSize, 1.4), registerSide, registerContent, m))
+		pages[i].Runs = append(pages[i].Runs, centeredIn(label, fontRegular, footSize, 0, footerTop+baseline(footSize, 1.4), registerSide, registerContent, m))
 	}
 
 	return pages
@@ -219,55 +239,59 @@ func layoutRegister(view registerView, m textMeasurer) []pdfPage {
 func layoutRegisterTitle(view registerView, m textMeasurer) pdfBlock {
 	var block pdfBlock
 	y := 0.0
+	k := m.textScale()
 
 	if view.ParishName != "" {
-		size := 10.5
+		size := 10.5 * k
 		block.Runs = append(block.Runs, centeredIn(view.ParishName, fontItalic, size, 0, y+baseline(size, 1.3), registerSide, registerContent, m))
 		y += size * 1.3
 	}
 	if view.Address != "" {
-		size := 8.5
+		size := 8.5 * k
 		block.Runs = append(block.Runs, centeredIn(view.Address, fontRegular, size, 0, y+baseline(size, 1.3), registerSide, registerContent, m))
 		y += size * 1.3
 	}
 	if y > 0 {
-		y += 4
+		y += 4 * k
 	}
 
-	titleSize := 9.0
+	titleSize := 9.0 * k
 	block.Runs = append(block.Runs, centeredIn("KSIĘGA INTENCJI MSZALNYCH", fontBold, titleSize, 0.32*titleSize, y+baseline(titleSize, 1.3), registerSide, registerContent, m))
 	y += titleSize * 1.3
 
-	periodSize := 16.0
+	periodSize := 16.0 * k
 	block.Runs = append(block.Runs, centeredIn(view.Period, fontRegular, periodSize, 0, y+baseline(periodSize, 1.2), registerSide, registerContent, m))
-	y += periodSize*1.2 + 8
+	y += periodSize*1.2 + 8*k
 
 	block.Height = y
 
 	return block
 }
 
-func layoutRegisterRunningTitle(view registerView) pdfBlock {
-	size := 8.5
+func layoutRegisterRunningTitle(view registerView, m textMeasurer) pdfBlock {
 	text := "Księga intencji mszalnych – " + view.Period
 	if view.ParishName != "" {
 		text += " · " + view.ParishName
 	}
 
-	return pdfBlock{
-		Height: size*1.4 + 4,
-		Runs:   []pdfRun{{X: registerSide, Baseline: baseline(size, 1.4), Font: fontItalic, Size: size, Text: text}},
-	}
+	k := m.textScale()
+	block := layoutParagraph(text, fontItalic, 8.5*k, 1.4, registerSide, registerContent, m)
+	block.Height += 4 * k
+
+	return block
 }
 
 func layoutRegisterHead(layout registerLayout, m textMeasurer) pdfBlock {
-	line := registerHeadSize * registerLine
-	block := pdfBlock{Height: line + 2*registerPad}
+	k := m.textScale()
+	size := registerHeadSize * k
+	pad := registerPad * k
+	line := size * registerLine
+	block := pdfBlock{Height: line + 2*pad}
 
 	for i, column := range registerColumns {
-		run := pdfRun{X: layout.x[i] + registerPad, Baseline: registerPad + baseline(registerHeadSize, registerLine), Font: fontBold, Size: registerHeadSize, Text: column.title}
+		run := pdfRun{X: layout.x[i] + pad, Baseline: pad + baseline(size, registerLine), Font: fontBold, Size: size, Text: column.title}
 		if column.right {
-			run.X = layout.x[i] + layout.widths[i] - registerPad - m.width(column.title, fontBold, registerHeadSize, 0)
+			run.X = layout.x[i] + layout.widths[i] - pad - m.width(column.title, fontBold, size, 0)
 		}
 		block.Runs = append(block.Runs, run)
 	}
@@ -282,14 +306,17 @@ func layoutRegisterHead(layout registerLayout, m textMeasurer) pdfBlock {
 }
 
 func layoutRegisterRow(row registerRow, layout registerLayout, m textMeasurer) pdfBlock {
-	line := registerTextSize * registerLine
-	textBaseline := registerPad + baseline(registerTextSize, registerLine)
+	k := m.textScale()
+	size := registerTextSize * k
+	pad := registerPad * k
+	line := size * registerLine
+	textBaseline := pad + baseline(size, registerLine)
 	var block pdfBlock
 
 	cell := func(i int, text string, font pdfFont) {
-		run := pdfRun{X: layout.x[i] + registerPad, Baseline: textBaseline, Font: font, Size: registerTextSize, Text: text}
+		run := pdfRun{X: layout.x[i] + pad, Baseline: textBaseline, Font: font, Size: size, Text: text}
 		if registerColumns[i].right {
-			run.X = layout.x[i] + layout.widths[i] - registerPad - m.width(text, font, registerTextSize, 0)
+			run.X = layout.x[i] + layout.widths[i] - pad - m.width(text, font, size, 0)
 		}
 		block.Runs = append(block.Runs, run)
 	}
@@ -303,24 +330,27 @@ func layoutRegisterRow(row registerRow, layout registerLayout, m textMeasurer) p
 	}
 	cell(4, row.Amount, amountFont)
 
-	contentStyle := pdfStyle{textSize: registerTextSize, lineHeight: registerLine}
-	contentX := layout.x[registerContentColumn] + registerPad
-	contentWidth := layout.widths[registerContentColumn] - 2*registerPad
-	lines := layoutIntention(&block, printedIntention{content: row.Content, outside: row.Outside}, contentX, contentWidth, registerPad, contentStyle, m)
+	contentStyle := pdfStyle{textSize: size, lineHeight: registerLine}
+	contentX := layout.x[registerContentColumn] + pad
+	contentWidth := layout.widths[registerContentColumn] - 2*pad
+	lines := layoutIntention(&block, printedIntention{content: row.Content, outside: row.Outside}, contentX, contentWidth, pad, contentStyle, m)
 
-	block.Height = float64(max(lines, 1))*line + 2*registerPad
+	block.Height = float64(max(lines, 1))*line + 2*pad
 	block.Rules = append(block.Rules, pdfRule{X1: registerSide, X2: registerSide + registerContent, Y: block.Height, Width: 0.4})
 
 	return block
 }
 
-func layoutRegisterSummary(text string) pdfBlock {
-	size := registerTextSize
-
-	return pdfBlock{
-		Height: 8 + size*1.4,
-		Runs:   []pdfRun{{X: registerSide, Baseline: 8 + baseline(size, 1.4), Font: fontBold, Size: size, Text: text}},
+func layoutRegisterSummary(text string, m textMeasurer) pdfBlock {
+	k := m.textScale()
+	paragraph := layoutParagraph(text, fontBold, registerTextSize*k, 1.4, registerSide, registerContent, m)
+	block := pdfBlock{Height: 8*k + paragraph.Height}
+	for _, run := range paragraph.Runs {
+		run.Baseline += 8 * k
+		block.Runs = append(block.Runs, run)
 	}
+
+	return block
 }
 
 func registerGrid(layout registerLayout, top, bottom float64) []pdfRule {

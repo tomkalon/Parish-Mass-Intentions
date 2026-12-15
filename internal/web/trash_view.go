@@ -259,15 +259,16 @@ func (h *handler) restoreTrash(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	_ = r.ParseForm()
 	for _, intention := range restored {
 		if !intention.IsPlaceholder {
 			week := intentions.WeekStart(intention.MassAt).Format(intentions.DateLayout)
-			http.Redirect(w, r, fmt.Sprintf("/?week=%s&saved=%d#i-%d", week, intention.ID, intention.ID), http.StatusSeeOther)
+			http.Redirect(w, r, keepMode(fmt.Sprintf("/?week=%s&saved=%d#i-%d", week, intention.ID, intention.ID), r.PostForm), http.StatusSeeOther)
 			return
 		}
 	}
 	if len(restored) > 0 {
-		http.Redirect(w, r, weekURL(intentions.WeekStart(restored[0].MassAt)), http.StatusSeeOther)
+		http.Redirect(w, r, keepMode(weekURL(intentions.WeekStart(restored[0].MassAt)), r.PostForm), http.StatusSeeOther)
 		return
 	}
 

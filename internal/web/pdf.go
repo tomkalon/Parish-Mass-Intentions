@@ -1,9 +1,11 @@
 package web
 
 import (
+	"bytes"
 	_ "embed"
 	"fmt"
 	"io"
+	"log"
 	"slices"
 	"sort"
 	"strings"
@@ -11,6 +13,8 @@ import (
 	"unicode"
 
 	"github.com/signintech/gopdf"
+
+	"go-parafia/internal/fonts"
 )
 
 //go:embed fonts/LiberationSerif-Regular.ttf
@@ -45,6 +49,10 @@ const (
 	groupGap       = 3 * px
 
 	pdfFamily = "serif"
+
+	dayNameSize    = 14.5 * px
+	dayDateSize    = 12.5 * px
+	continuedLabel = "ciąg dalszy"
 )
 
 type pdfFont int
@@ -66,6 +74,8 @@ type pdfStyle struct {
 	lineHeight float64
 	padTop     float64
 	padBottom  float64
+	dayColumn  float64
+	timeColumn float64
 }
 
 var pdfStyles = []pdfStyle{
@@ -78,6 +88,12 @@ var pdfStyles = []pdfStyle{
 
 type textMeasurer interface {
 	width(text string, font pdfFont, size, spacing float64) float64
+	textScale() float64
+}
+
+type pdfLook struct {
+	faces fonts.Faces
+	scale float64
 }
 
 type pdfRun struct {
@@ -101,6 +117,7 @@ type pdfOptions struct {
 	blanks  int
 	extra   bool
 	planned map[string][]time.Time
+	look    pdfLook
 }
 
 const blankLineScale = 1.5
@@ -136,20 +153,43 @@ func writeWeekPDF(w io.Writer, view weekView, opts pdfOptions) error {
 		title = "Intencje mszy świętych – " + rangeInWords(opts.day, opts.day)
 	}
 
-	return writePDF(w, title, gopdf.PageSizeA4, func(m textMeasurer) []pdfPage {
+	return writePDF(w, title, gopdf.PageSizeA4, opts.look, func(m textMeasurer) []pdfPage {
 		return layoutWeek(view, opts, m)
 	})
 }
 
-func writePDF(w io.Writer, title string, size *gopdf.Rect, layout func(m textMeasurer) []pdfPage) error {
-	pdf, err := newPDFDocument()
+func writePDF(w io.Writer, title string, size *gopdf.Rect, look pdfLook, layout func(m textMeasurer) []pdfPage) error {
+	var buf bytes.Buffer
+	err := renderPDF(&buf, title, size, look, layout)
+	if err != nil && look.faces.Regular != nil {
+		log.Printf("error printing with the chosen font, using the built-in one: %v", err)
+		buf.Reset()
+		look.faces = fonts.Faces{}
+		err = renderPDF(&buf, title, size, look, layout)
+	}
+	if err != nil {
+		return err
+	}
+
+	_, err = buf.WriteTo(w)
+	return err
+}
+
+func renderPDF(w io.Writer, title string, size *gopdf.Rect, look pdfLook, layout func(m textMeasurer) []pdfPage) (err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			err = fmt.Errorf("generating pdf: %v", r)
+		}
+	}()
+
+	pdf, err := newPDFDocument(look.faces)
 	if err != nil {
 		return err
 	}
 
 	pdf.SetInfo(gopdf.PdfInfo{Title: title, Creator: "Go Parafia"})
 
-	measurer := &gopdfMeasurer{pdf: pdf}
+	measurer := &gopdfMeasurer{pdf: pdf, scale: look.scale}
 	pages := layout(measurer)
 	if measurer.err != nil {
 		return fmt.Errorf("measuring text: %w", measurer.err)
@@ -199,20 +239,29 @@ func drawPage(pdf *gopdf.GoPdf, page pdfPage) error {
 	return nil
 }
 
-func newPDFDocument() (*gopdf.GoPdf, error) {
-	pdf := &gopdf.GoPdf{}
+func newPDFDocument(faces fonts.Faces) (pdf *gopdf.GoPdf, err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			pdf, err = nil, fmt.Errorf("adding font: %v", r)
+		}
+	}()
+
+	pdf = &gopdf.GoPdf{}
 	pdf.Start(gopdf.Config{Unit: gopdf.UnitPT, PageSize: *gopdf.PageSizeA4})
 
-	fonts := []struct {
+	if faces.Regular == nil {
+		faces = fonts.Faces{Regular: serifRegular, Bold: serifBold, Italic: serifItalic}
+	}
+	list := []struct {
 		font pdfFont
 		data []byte
 	}{
-		{fontRegular, serifRegular},
-		{fontBold, serifBold},
-		{fontItalic, serifItalic},
+		{fontRegular, faces.Regular},
+		{fontBold, faces.Bold},
+		{fontItalic, faces.Italic},
 	}
-	for _, f := range fonts {
-		err := pdf.AddTTFFontDataWithOption(pdfFamily, f.data, gopdf.TtfOption{Style: pdfFontStyles[f.font]})
+	for _, f := range list {
+		err = pdf.AddTTFFontDataWithOption(pdfFamily, f.data, gopdf.TtfOption{Style: pdfFontStyles[f.font]})
 		if err != nil {
 			return nil, fmt.Errorf("adding font: %w", err)
 		}
@@ -231,8 +280,17 @@ func setPDFFont(pdf *gopdf.GoPdf, font pdfFont, size, spacing float64) error {
 }
 
 type gopdfMeasurer struct {
-	pdf *gopdf.GoPdf
-	err error
+	pdf   *gopdf.GoPdf
+	scale float64
+	err   error
+}
+
+func (m *gopdfMeasurer) textScale() float64 {
+	if m.scale <= 0 {
+		return 1
+	}
+
+	return m.scale
 }
 
 func (m *gopdfMeasurer) width(text string, font pdfFont, size, spacing float64) float64 {
@@ -272,8 +330,9 @@ func layoutWeek(view weekView, opts pdfOptions, m textMeasurer) []pdfPage {
 }
 
 func layoutPrintedDays(header pdfBlock, days []printedDay, m textMeasurer) []pdfPage {
-	style := pdfStyles[len(pdfStyles)-1]
+	style := scaledStyle(pdfStyles[len(pdfStyles)-1], m)
 	for _, s := range pdfStyles {
+		s = scaledStyle(s, m)
 		if header.Height+totalHeight(layoutDays(days, s, m)) <= pageContent {
 			style = s
 			break
@@ -281,6 +340,27 @@ func layoutPrintedDays(header pdfBlock, days []printedDay, m textMeasurer) []pdf
 	}
 
 	return paginate(header, days, style, m)
+}
+
+func scaledStyle(style pdfStyle, m textMeasurer) pdfStyle {
+	k := m.textScale()
+	style.textSize *= k
+	style.padTop *= k
+	style.padBottom *= k
+
+	style.dayColumn = 112 * px * k
+	for _, name := range weekdayNames {
+		_, end := smallCaps(name, fontBold, dayNameSize*k, 0.06*dayNameSize*k, 0, 0, m)
+		style.dayColumn = max(style.dayColumn, m.width(name, fontBold, dayNameSize*k, 0), end)
+	}
+	for _, month := range monthsGenitive {
+		style.dayColumn = max(style.dayColumn, m.width("28 "+month, fontRegular, dayDateSize*k, 0))
+	}
+	style.dayColumn = max(style.dayColumn, m.width(continuedLabel, fontItalic, dayDateSize*k, 0))
+
+	style.timeColumn = max(46*px*k, m.width("00:00", fontBold, style.textSize, 0)+8*px*k)
+
+	return style
 }
 
 func layoutDays(days []printedDay, style pdfStyle, m textMeasurer) []pdfBlock {
@@ -372,28 +452,29 @@ func layoutHeader(view weekView, m textMeasurer) pdfBlock {
 func layoutHeaderRange(view weekView, rangeText string, m textMeasurer) pdfBlock {
 	var block pdfBlock
 	y := 0.0
+	k := m.textScale()
 
 	if view.ParishName != "" {
-		parishSize := 13 * px
+		parishSize := 13 * px * k
 		block.Runs = append(block.Runs, centered(view.ParishName, fontItalic, parishSize, 0, y+baseline(parishSize, 1.3), m))
 		y += parishSize * 1.3
 	}
 	if view.Address != "" {
-		addressSize := 11 * px
+		addressSize := 11 * px * k
 		block.Runs = append(block.Runs, centered(view.Address, fontRegular, addressSize, 0, y+baseline(addressSize, 1.3), m))
 		y += addressSize * 1.3
 	}
 	if y > 0 {
-		y += 6 * px
+		y += 6 * px * k
 	}
 
-	titleSize := 11 * px
+	titleSize := 11 * px * k
 	block.Runs = append(block.Runs, centered("INTENCJE MSZY ŚWIĘTYCH", fontBold, titleSize, 0.32*titleSize, y+baseline(titleSize, 1.3), m))
 	y += titleSize * 1.3
 
-	rangeSize := 26 * px
+	rangeSize := 26 * px * k
 	block.Runs = append(block.Runs, centered(rangeText, fontRegular, rangeSize, 0, y+baseline(rangeSize, 1.2), m))
-	y += rangeSize*1.2 + 12*px
+	y += rangeSize*1.2 + 12*px*k
 
 	block.Rules = append(block.Rules,
 		pdfRule{X1: marginSide, X2: marginSide + contentWidth, Y: y, Width: px},
@@ -408,8 +489,9 @@ func layoutDay(day printedDay, style pdfStyle, m textMeasurer) pdfBlock {
 	var block pdfBlock
 	top := style.padTop
 	date := day.date
+	k := m.textScale()
 
-	nameSize := 14.5 * px
+	nameSize := dayNameSize * k
 	nameLine := nameSize * 1.25
 	name := weekdayNames[date.Weekday()]
 	if date.Weekday() == time.Sunday {
@@ -419,21 +501,21 @@ func layoutDay(day printedDay, style pdfStyle, m textMeasurer) pdfBlock {
 		block.Runs = append(block.Runs, pdfRun{X: marginSide, Baseline: top + baseline(nameSize, 1.25), Font: fontBold, Size: nameSize, Text: name})
 	}
 
-	dateSize := 12.5 * px
+	dateSize := dayDateSize * k
 	dateLine := dateSize * 1.3
 	block.Runs = append(block.Runs, pdfRun{X: marginSide, Baseline: top + nameLine + baseline(dateSize, 1.3), Font: fontRegular, Size: dateSize, Text: dateInWords(date)})
 	leftHeight := nameLine + dateLine
 	if day.continued {
-		block.Runs = append(block.Runs, pdfRun{X: marginSide, Baseline: top + leftHeight + baseline(dateSize, 1.3), Font: fontItalic, Size: dateSize, Text: "ciąg dalszy"})
+		block.Runs = append(block.Runs, pdfRun{X: marginSide, Baseline: top + leftHeight + baseline(dateSize, 1.3), Font: fontItalic, Size: dateSize, Text: continuedLabel})
 		leftHeight += dateLine
 	}
 
-	massesX := marginSide + 112*px + 14*px
+	massesX := marginSide + style.dayColumn + 14*px*k
 	massesWidth := marginSide + contentWidth - massesX
 
 	massesTop := top
 	if day.feast != "" {
-		massesTop += layoutFeast(&block, day.feast, massesX, massesWidth, top, m) + 4*px
+		massesTop += layoutFeast(&block, day.feast, massesX, massesWidth, top, m) + 4*px*k
 	}
 	rightHeight := massesTop - top + layoutMasses(&block, day.masses, massesX, massesWidth, massesTop, style, m)
 
@@ -446,7 +528,7 @@ func layoutDay(day printedDay, style pdfStyle, m textMeasurer) pdfBlock {
 }
 
 func layoutFeast(block *pdfBlock, feast string, x, width, top float64, m textMeasurer) float64 {
-	size := 12.5 * px
+	size := 12.5 * px * m.textScale()
 	line := size * 1.3
 
 	measure := func(text string) float64 {
@@ -629,16 +711,18 @@ func layoutMasses(block *pdfBlock, masses []printedMass, x, width, top float64, 
 		return line
 	}
 
-	timeWidth := 46 * px
-	textX := x + timeWidth + 8*px
+	k := m.textScale()
+	timeWidth := max(style.timeColumn, 46*px)
+	textX := x + timeWidth + 8*px*k
 	textWidth := x + width - textX
+	numberWidth := 20 * px * k
 	blankLine := line * blankLineScale
 	blankBaseline := blankLine - (line - textBaseline)
 
 	y := top
 	for i, mass := range masses {
 		if i > 0 {
-			y += 4 * px
+			y += 4 * px * k
 		}
 
 		timeBaseline := y + textBaseline
@@ -646,7 +730,7 @@ func layoutMasses(block *pdfBlock, masses []printedMass, x, width, top float64, 
 			timeBaseline = y + blankBaseline
 		}
 		if mass.time == "" {
-			block.Rules = append(block.Rules, pdfRule{X1: x + 8*px, X2: x + timeWidth, Y: timeBaseline, Width: 0.7, Dotted: true})
+			block.Rules = append(block.Rules, pdfRule{X1: x + 8*px*k, X2: x + timeWidth, Y: timeBaseline, Width: 0.7, Dotted: true})
 		} else {
 			w := m.width(mass.time, fontBold, style.textSize, 0)
 			block.Runs = append(block.Runs, pdfRun{X: x + timeWidth - w, Baseline: timeBaseline, Font: fontBold, Size: style.textSize, Text: mass.time})
@@ -654,13 +738,13 @@ func layoutMasses(block *pdfBlock, masses []printedMass, x, width, top float64, 
 
 		for n, intention := range mass.intentions {
 			if n > 0 && intention.outside && !mass.intentions[n-1].outside {
-				y += groupGap
+				y += groupGap * k
 			}
 
 			if intention.blank {
 				lineX := textX
 				if mass.numbered {
-					lineX += 20 * px
+					lineX += numberWidth
 				}
 				block.Rules = append(block.Rules, pdfRule{X1: lineX, X2: x + width, Y: y + blankBaseline, Width: 0.7, Dotted: true})
 				y += blankLine
@@ -672,8 +756,8 @@ func layoutMasses(block *pdfBlock, masses []printedMass, x, width, top float64, 
 				if intention.number > 0 {
 					block.Runs = append(block.Runs, pdfRun{X: textX, Baseline: y + textBaseline, Font: fontRegular, Size: style.textSize, Text: fmt.Sprintf("%d.", intention.number)})
 				}
-				contentX += 20 * px
-				available -= 20 * px
+				contentX += numberWidth
+				available -= numberWidth
 			}
 
 			lines := layoutIntention(block, intention, contentX, available, y, style, m)
@@ -690,7 +774,7 @@ func layoutIntention(block *pdfBlock, intention printedIntention, x, width, top 
 
 	firstX := x
 	if intention.outside {
-		prefixSize := 12.5 * px
+		prefixSize := 12.5 * px * m.textScale()
 		runs, end := smallCaps("poza parafią · ", fontRegular, prefixSize, 0.04*prefixSize, x, textBaseline, m)
 		block.Runs = append(block.Runs, runs...)
 		firstX = end
@@ -710,6 +794,16 @@ func layoutIntention(block *pdfBlock, intention printedIntention, x, width, top 
 	}
 
 	return len(lines)
+}
+
+func layoutParagraph(text string, font pdfFont, size, lineHeight, x, width float64, m textMeasurer) pdfBlock {
+	lines := wrapText(text, width, width, func(s string) float64 { return m.width(s, font, size, 0) })
+	block := pdfBlock{Height: float64(len(lines)) * size * lineHeight}
+	for i, line := range lines {
+		block.Runs = append(block.Runs, pdfRun{X: x, Baseline: baseline(size, lineHeight) + float64(i)*size*lineHeight, Font: font, Size: size, Text: line})
+	}
+
+	return block
 }
 
 func wrapText(text string, firstWidth, width float64, measure func(string) float64) []string {
@@ -774,6 +868,12 @@ func centered(text string, font pdfFont, size, spacing, baseline float64, m text
 
 func centeredIn(text string, font pdfFont, size, spacing, baseline, left, width float64, m textMeasurer) pdfRun {
 	textWidth := m.width(text, font, size, spacing)
+	if textWidth > width && textWidth > 0 {
+		shrink := width / textWidth
+		size *= shrink
+		spacing *= shrink
+		textWidth = m.width(text, font, size, spacing)
+	}
 
 	return pdfRun{X: left + (width-textWidth)/2, Baseline: baseline, Font: font, Size: size, Spacing: spacing, Text: text}
 }

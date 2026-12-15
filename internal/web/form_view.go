@@ -16,6 +16,7 @@ type formView struct {
 	Week     string
 	Legend   string
 	CloseURL string
+	Mode     planMode
 	Days     []dayOption
 	Times    []timeOption
 

@@ -69,21 +69,22 @@ func layoutYear(year int, weeks []weekView, opts pdfOptions, m textMeasurer) []p
 		pages = append(pages, layoutPrintedDays(header, days, m)...)
 	}
 
+	k := m.textScale()
 	if len(pages) == 0 {
-		size := 14.0
+		size := 14.0 * k
 		pages = append(pages, pdfPage{Runs: []pdfRun{centered(fmt.Sprintf("Brak intencji w roku %d.", year), fontItalic, size, 0, marginTop+baseline(size, 1.3), m)}})
 	}
 
 	for i := range pages {
 		label := fmt.Sprintf("Intencje mszy świętych – rok %d · str. %d z %d", year, i+1, len(pages))
-		pages[i].Runs = append(pages[i].Runs, centered(label, fontRegular, yearFootSize, 0, pageHeight-5*mm, m))
+		pages[i].Runs = append(pages[i].Runs, centered(label, fontRegular, yearFootSize*k, 0, pageHeight-5*mm, m))
 	}
 
 	return pages
 }
 
 func writeYearPDF(w io.Writer, year int, weeks []weekView, opts pdfOptions) error {
-	return writePDF(w, fmt.Sprintf("Intencje mszy świętych – rok %d", year), gopdf.PageSizeA4, func(m textMeasurer) []pdfPage {
+	return writePDF(w, fmt.Sprintf("Intencje mszy świętych – rok %d", year), gopdf.PageSizeA4, opts.look, func(m textMeasurer) []pdfPage {
 		return layoutYear(year, weeks, opts, m)
 	})
 }
@@ -142,7 +143,7 @@ func (h *handler) yearPDFBytes(year int, showHidden bool) (*bytes.Buffer, error)
 	if showHidden {
 		hidden = hiddenInclude
 	}
-	err = writeYearPDF(&buf, year, weeks, pdfOptions{hidden: hidden})
+	err = writeYearPDF(&buf, year, weeks, pdfOptions{hidden: hidden, look: h.loadPrintLook()})
 	if err != nil {
 		return nil, err
 	}
@@ -203,6 +204,7 @@ func (h *handler) yearPrintPage(w http.ResponseWriter, r *http.Request) {
 			Disabled: hidden == 0,
 		}},
 		Save: &previewSave{Action: "/print/year/save", Hidden: saveFields},
+		Font: h.printFontBar(r),
 	}
 	if path := query.Get("saved"); path != "" {
 		view.Message = "Zapisano plik: " + path

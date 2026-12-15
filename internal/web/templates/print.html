@@ -48,6 +48,7 @@
 			<noscript><button class="button" type="submit">Odśwież</button></noscript>
 		</form>
 	</nav>
+	{{- template "printfont" .Font}}
 	<iframe class="print-preview" src="{{.PDFURL}}" title="Podgląd PDF: intencje {{.Note}}"></iframe>
 </body>
 </html>

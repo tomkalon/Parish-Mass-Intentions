@@ -9,6 +9,7 @@ import (
 	"go-parafia/internal/applog"
 	"go-parafia/internal/backup"
 	"go-parafia/internal/database"
+	"go-parafia/internal/fonts"
 	"go-parafia/internal/update"
 	"go-parafia/internal/web"
 )
@@ -61,7 +62,9 @@ func main() {
 		Version:         appVersion(winres),
 		Updater:         updater,
 		FullScreen:      fullScreenWindow(),
+		Fonts:           fonts.NewCatalog(fonts.SystemDirs()...),
 	}
+	go opts.Fonts.Families()
 
 	err = run(newRouter(db, opts), dir, backups)
 	if err != nil {

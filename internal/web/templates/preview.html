@@ -31,6 +31,7 @@
 		</form>
 		{{- end}}
 	</nav>
+	{{- template "printfont" .Font}}
 	{{- with .Message}}
 	<p class="print-message" role="status">{{.}}</p>
 	{{- end}}

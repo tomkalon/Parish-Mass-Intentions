@@ -55,19 +55,39 @@ func (v funeralListView) masses() int {
 	return total
 }
 
-func (v funeralListView) columns() []funeralColumn {
+func (v funeralListView) columns(m textMeasurer) []funeralColumn {
+	k := m.textScale()
+	pad := 2 * funeralPad * k
+	widest := func(base float64, font pdfFont, size float64, texts ...string) float64 {
+		for _, text := range texts {
+			base = max(base, m.width(text, font, size, 0)+pad)
+		}
+		return base
+	}
+
+	number := widest(28, fontBold, funeralHeadSize*k, "Lp.")
+	number = widest(number, fontRegular, funeralTextSize*k, strconv.Itoa(len(v.Rows))+".")
 	columns := []funeralColumn{
-		{title: "Lp.", width: 28, right: true},
-		{title: "Termin", width: 150},
+		{title: "Lp.", width: number, right: true},
+		{title: "Termin", width: 150 * k},
 		{title: "Od kogo"},
 	}
 	if v.ShowAmount {
-		columns = append(columns, funeralColumn{title: "Ofiara", width: 72, right: true})
+		amounts := []string{}
+		for _, row := range v.Rows {
+			amounts = append(amounts, row.Amount)
+		}
+		amount := widest(widest(72, fontBold, funeralHeadSize*k, "Ofiara"), fontRegular, funeralTextSize*k, amounts...)
+		columns = append(columns, funeralColumn{title: "Ofiara", width: amount, right: true})
 	}
 
 	fixed := 0.0
 	for _, column := range columns {
 		fixed += column.width
+	}
+	if rest := contentWidth - fixed; rest < columns[1].width {
+		columns[1].width = (rest + columns[1].width) / 2
+		fixed = contentWidth - columns[1].width
 	}
 	for i := range columns {
 		if columns[i].width == 0 {
@@ -113,14 +133,15 @@ func (v funeralListView) Summary() string {
 	return text + "."
 }
 
-func writeFuneralPDF(w io.Writer, view funeralListView) error {
-	return writePDF(w, "Msze święte za "+view.Name, gopdf.PageSizeA4, func(m textMeasurer) []pdfPage {
+func writeFuneralPDF(w io.Writer, view funeralListView, look pdfLook) error {
+	return writePDF(w, "Msze święte za "+view.Name, gopdf.PageSizeA4, look, func(m textMeasurer) []pdfPage {
 		return layoutFuneralList(view, m)
 	})
 }
 
 func layoutFuneralList(view funeralListView, m textMeasurer) []pdfPage {
-	columns := view.columns()
+	k := m.textScale()
+	columns := view.columns(m)
 	xs := make([]float64, len(columns))
 	x := marginSide
 	for i, column := range columns {
@@ -129,7 +150,8 @@ func layoutFuneralList(view funeralListView, m textMeasurer) []pdfPage {
 	}
 
 	head := layoutFuneralHead(columns, xs, m)
-	footerTop := pageHeight - marginBottom - funeralFootSize*1.4
+	footSize := funeralFootSize * k
+	footerTop := pageHeight - marginBottom - footSize*1.4
 
 	var pages []pdfPage
 	var page pdfPage
@@ -142,9 +164,9 @@ func layoutFuneralList(view funeralListView, m textMeasurer) []pdfPage {
 			page.place(title, y)
 			y += title.Height
 		} else {
-			size := 8.5
-			page.Runs = append(page.Runs, pdfRun{X: marginSide, Baseline: y + baseline(size, 1.4), Font: fontItalic, Size: size, Text: "Msze święte za " + view.Name + " – ciąg dalszy"})
-			y += size*1.4 + 4
+			running := layoutParagraph("Msze święte za "+view.Name+" – ciąg dalszy", fontItalic, 8.5*k, 1.4, marginSide, contentWidth, m)
+			page.place(running, y)
+			y += running.Height + 4*k
 		}
 		page.place(head, y)
 		y += head.Height
@@ -161,19 +183,19 @@ func layoutFuneralList(view funeralListView, m textMeasurer) []pdfPage {
 		y += block.Height
 	}
 
-	size := funeralTextSize
-	if y+8+size*1.4 > footerTop {
+	summary := layoutParagraph(view.Summary(), fontBold, funeralTextSize*k, 1.4, marginSide, contentWidth, m)
+	if y+8*k+summary.Height > footerTop {
 		pages = append(pages, page)
 		page = pdfPage{}
 		y = marginTop
 	}
-	page.Runs = append(page.Runs, pdfRun{X: marginSide, Baseline: y + 8 + baseline(size, 1.4), Font: fontBold, Size: size, Text: view.Summary()})
+	page.place(summary, y+8*k)
 	pages = append(pages, page)
 
 	if len(pages) > 1 {
 		for i := range pages {
 			label := "str. " + strconv.Itoa(i+1) + " z " + strconv.Itoa(len(pages))
-			pages[i].Runs = append(pages[i].Runs, centered(label, fontRegular, funeralFootSize, 0, footerTop+baseline(funeralFootSize, 1.4), m))
+			pages[i].Runs = append(pages[i].Runs, centered(label, fontRegular, footSize, 0, footerTop+baseline(footSize, 1.4), m))
 		}
 	}
 
@@ -183,32 +205,33 @@ func layoutFuneralList(view funeralListView, m textMeasurer) []pdfPage {
 func layoutFuneralTitle(view funeralListView, m textMeasurer) pdfBlock {
 	var block pdfBlock
 	y := 0.0
+	k := m.textScale()
 	if view.ParishName != "" {
-		size := 12.0
+		size := 12.0 * k
 		for _, text := range wrapText(view.ParishName, contentWidth, contentWidth, func(s string) float64 { return m.width(s, fontItalic, size, 0) }) {
 			block.Runs = append(block.Runs, centered(text, fontItalic, size, 0, y+baseline(size, 1.3), m))
 			y += size * 1.3
 		}
 	}
 	if view.Address != "" {
-		size := 9.0
+		size := 9.0 * k
 		block.Runs = append(block.Runs, centered(view.Address, fontRegular, size, 0, y+baseline(size, 1.3), m))
 		y += size * 1.3
 	}
-	y += 10
+	y += 10 * k
 
-	titleSize := 9.5
+	titleSize := 9.5 * k
 	block.Runs = append(block.Runs, centered("MSZE ŚWIĘTE ZAMÓWIONE ZA ZMARŁEGO", fontBold, titleSize, 0.3*titleSize, y+baseline(titleSize, 1.3), m))
-	y += titleSize*1.3 + 4
+	y += titleSize*1.3 + 4*k
 
-	nameSize := 18.0
+	nameSize := 18.0 * k
 	for _, text := range wrapText(view.Name, contentWidth, contentWidth, func(s string) float64 { return m.width(s, fontBold, nameSize, 0) }) {
 		block.Runs = append(block.Runs, centered(text, fontBold, nameSize, 0, y+baseline(nameSize, 1.25), m))
 		y += nameSize * 1.25
 	}
-	subSize := 11.0
+	subSize := 11.0 * k
 	block.Runs = append(block.Runs, centered(view.Sub, fontItalic, subSize, 0, y+baseline(subSize, 1.3), m))
-	y += subSize*1.3 + 14
+	y += subSize*1.3 + 14*k
 
 	block.Height = y
 
@@ -216,12 +239,15 @@ func layoutFuneralTitle(view funeralListView, m textMeasurer) pdfBlock {
 }
 
 func layoutFuneralHead(columns []funeralColumn, xs []float64, m textMeasurer) pdfBlock {
-	line := funeralHeadSize * funeralLine
-	block := pdfBlock{Height: line + 2*funeralPad}
+	k := m.textScale()
+	size := funeralHeadSize * k
+	pad := funeralPad * k
+	line := size * funeralLine
+	block := pdfBlock{Height: line + 2*pad}
 	for i, column := range columns {
-		run := pdfRun{X: xs[i] + funeralPad, Baseline: funeralPad + baseline(funeralHeadSize, funeralLine), Font: fontBold, Size: funeralHeadSize, Text: column.title}
+		run := pdfRun{X: xs[i] + pad, Baseline: pad + baseline(size, funeralLine), Font: fontBold, Size: size, Text: column.title}
 		if column.right {
-			run.X = xs[i] + column.width - funeralPad - m.width(column.title, fontBold, funeralHeadSize, 0)
+			run.X = xs[i] + column.width - pad - m.width(column.title, fontBold, size, 0)
 		}
 		block.Runs = append(block.Runs, run)
 	}
@@ -235,23 +261,26 @@ func layoutFuneralHead(columns []funeralColumn, xs []float64, m textMeasurer) pd
 }
 
 func layoutFuneralRow(number int, row funeralListRow, columns []funeralColumn, xs []float64, m textMeasurer) pdfBlock {
-	line := funeralTextSize * funeralLine
-	textBaseline := funeralPad + baseline(funeralTextSize, funeralLine)
+	k := m.textScale()
+	size := funeralTextSize * k
+	pad := funeralPad * k
+	line := size * funeralLine
+	textBaseline := pad + baseline(size, funeralLine)
 	var block pdfBlock
 
 	cell := func(i int, lines []string, font pdfFont) int {
 		for j, text := range lines {
-			run := pdfRun{X: xs[i] + funeralPad, Baseline: textBaseline + float64(j)*line, Font: font, Size: funeralTextSize, Text: text}
+			run := pdfRun{X: xs[i] + pad, Baseline: textBaseline + float64(j)*line, Font: font, Size: size, Text: text}
 			if columns[i].right {
-				run.X = xs[i] + columns[i].width - funeralPad - m.width(text, font, funeralTextSize, 0)
+				run.X = xs[i] + columns[i].width - pad - m.width(text, font, size, 0)
 			}
 			block.Runs = append(block.Runs, run)
 		}
 		return len(lines)
 	}
 	wrap := func(i int, text string, font pdfFont) []string {
-		width := columns[i].width - 2*funeralPad
-		return wrapText(text, width, width, func(s string) float64 { return m.width(s, font, funeralTextSize, 0) })
+		width := columns[i].width - 2*pad
+		return wrapText(text, width, width, func(s string) float64 { return m.width(s, font, size, 0) })
 	}
 
 	lines := cell(0, []string{strconv.Itoa(number) + "."}, fontRegular)
@@ -262,7 +291,7 @@ func layoutFuneralRow(number int, row funeralListRow, columns []funeralColumn, x
 	if row.Note != "" {
 		notes := wrap(1, row.Note, fontItalic)
 		for j, text := range notes {
-			block.Runs = append(block.Runs, pdfRun{X: xs[1] + funeralPad, Baseline: textBaseline + float64(when+j)*line, Font: fontItalic, Size: funeralTextSize, Text: text})
+			block.Runs = append(block.Runs, pdfRun{X: xs[1] + pad, Baseline: textBaseline + float64(when+j)*line, Font: fontItalic, Size: size, Text: text})
 		}
 		when += len(notes)
 	}
@@ -271,7 +300,7 @@ func layoutFuneralRow(number int, row funeralListRow, columns []funeralColumn, x
 		lines = max(lines, cell(3, []string{row.Amount}, fontRegular))
 	}
 
-	block.Height = float64(max(lines, 1))*line + 2*funeralPad
+	block.Height = float64(max(lines, 1))*line + 2*pad
 	block.Rules = append(block.Rules, pdfRule{X1: marginSide, X2: marginSide + contentWidth, Y: block.Height, Width: 0.4})
 
 	return block

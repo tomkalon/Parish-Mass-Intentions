@@ -308,3 +308,45 @@ func TestSaveThemeKeepsSchedule(t *testing.T) {
 		t.Errorf("Theme = %q, SelectedScheduleID = %d; want night, 2", setting.Theme, setting.SelectedScheduleID)
 	}
 }
+
+func TestSavePrintLook(t *testing.T) {
+	db := newTestDB(t)
+	if err := SaveTheme(db, "night"); err != nil {
+		t.Fatalf("SaveTheme: %v", err)
+	}
+
+	setting, err := Load(db)
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if setting.PrintFont != "" || setting.PrintPercent() != 100 {
+		t.Fatalf("default print look = %q %d%%, want built-in font at 100%%", setting.PrintFont, setting.PrintPercent())
+	}
+
+	tests := []struct {
+		font      string
+		scale     int
+		wantScale int
+	}{
+		{font: "Georgia", scale: 130, wantScale: 130},
+		{font: "Times New Roman", scale: 150, wantScale: 150},
+		{font: "Arial", scale: 135, wantScale: 100},
+		{font: "Arial", scale: 400, wantScale: 100},
+		{font: "", scale: 100, wantScale: 100},
+	}
+	for _, tt := range tests {
+		if err := SavePrintLook(db, tt.font, tt.scale); err != nil {
+			t.Fatalf("SavePrintLook(%q, %d): %v", tt.font, tt.scale, err)
+		}
+		setting, err := Load(db)
+		if err != nil {
+			t.Fatalf("Load: %v", err)
+		}
+		if setting.PrintFont != tt.font || setting.PrintPercent() != tt.wantScale {
+			t.Errorf("after SavePrintLook(%q, %d): %q %d%%, want %q %d%%", tt.font, tt.scale, setting.PrintFont, setting.PrintPercent(), tt.font, tt.wantScale)
+		}
+		if setting.Theme != "night" {
+			t.Errorf("Theme = %q, want night kept", setting.Theme)
+		}
+	}
+}

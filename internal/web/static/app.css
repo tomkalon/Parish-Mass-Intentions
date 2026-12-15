@@ -2867,8 +2867,13 @@ a.badge-funeral:hover {
 }
 
 .link-action:hover {
-	background: var(--hover);
-	color: var(--ink);
+	background: var(--accent-soft);
+	color: var(--accent);
+}
+
+.link-action:focus-visible {
+	outline: 2px solid var(--accent);
+	outline-offset: 1px;
 }
 
 .link-action.is-danger {
@@ -4502,11 +4507,76 @@ a.series-day:hover {
 }
 
 .funeral-summary {
+	position: relative;
 	display: grid;
 	gap: 2px;
-	padding: 14px 16px 10px;
+	padding: 14px 52px 10px 16px;
+	border-radius: var(--radius-card) var(--radius-card) 0 0;
 	color: inherit;
 	text-decoration: none;
+	transition: background-color .12s ease;
+}
+
+.funeral-summary::after {
+	content: "";
+	position: absolute;
+	top: 22px;
+	right: 22px;
+	width: 9px;
+	height: 9px;
+	border-right: 2.4px solid var(--muted);
+	border-bottom: 2.4px solid var(--muted);
+	transform: rotate(45deg);
+	transition: transform .15s ease, border-color .12s ease;
+}
+
+.funeral-summary[aria-expanded="true"]::after {
+	top: 26px;
+	transform: rotate(-135deg);
+}
+
+.funeral-summary:hover {
+	background: var(--row-hover);
+}
+
+.funeral-summary:hover::after {
+	border-color: var(--accent);
+}
+
+.funeral-summary:hover .series-title {
+	color: var(--accent);
+}
+
+.funeral-summary:focus-visible {
+	outline: 3px solid var(--accent);
+	outline-offset: -3px;
+}
+
+.funeral-row {
+	transition: border-color .12s ease, box-shadow .12s ease;
+}
+
+.funeral-row:hover {
+	border-color: var(--line-strong);
+	box-shadow: 0 2px 10px color-mix(in srgb, var(--shadow) 8%, transparent);
+}
+
+.funeral-masses tbody tr,
+.funeral-row .pool-table tbody tr {
+	transition: background-color .1s ease;
+}
+
+.funeral-masses tbody tr:hover,
+.funeral-row .pool-table tbody tr:hover {
+	background: var(--row-hover);
+}
+
+.funeral-masses tbody tr.is-gregorian:hover {
+	background: color-mix(in srgb, var(--gregorian-solid) 18%, var(--surface));
+}
+
+.funeral-row .pool-table tbody tr:has(input:checked) {
+	background: var(--accent-soft);
 }
 
 .funeral-counts {
@@ -6245,6 +6315,77 @@ a.scal-cell.is-selected:hover {
 	margin-left: auto;
 }
 
+.print-fontbar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px 8px;
+	padding: 6px var(--gutter);
+	border-bottom: 1px solid var(--line);
+	background: var(--bg);
+}
+
+.print-fontbar-title {
+	margin-right: 4px;
+	color: var(--muted);
+	font-size: 13px;
+	font-weight: 600;
+}
+
+.print-select {
+	appearance: none;
+	height: 30px;
+	padding: 0 28px 0 12px;
+	border: 1px solid var(--line-strong);
+	border-radius: var(--radius-pill);
+	background: var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%234A5F7E' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 11px center;
+	color: var(--ink);
+	font: 600 13px var(--font-ui);
+	cursor: pointer;
+}
+
+.print-select:hover {
+	border-color: var(--accent);
+}
+
+.print-select:focus-visible {
+	border-color: var(--accent);
+	outline: 0;
+	box-shadow: 0 0 0 3px var(--accent-soft-2);
+}
+
+.print-select-font {
+	width: 210px;
+	text-overflow: ellipsis;
+}
+
+.print-select-scale {
+	width: 82px;
+}
+
+.print-reset {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	height: 30px;
+	padding: 0 12px;
+	border: 1px solid var(--line);
+	border-radius: var(--radius-pill);
+	background: none;
+	color: var(--accent);
+	font: 600 13px var(--font-ui);
+	cursor: pointer;
+}
+
+.print-reset:hover {
+	background: var(--accent-soft);
+}
+
+.print-font-problem {
+	color: var(--danger);
+	font-size: 13px;
+}
+
 .print-options + .print-save {
 	margin-left: 0;
 }
@@ -6464,6 +6605,26 @@ a.scal-cell.is-selected:hover {
 	margin: 0 0 10px;
 }
 
+.confirm-box.is-plain {
+	border-color: var(--line);
+	background: var(--surface-2);
+}
+
+.confirm-box.is-plain .confirm-title {
+	color: var(--ink);
+}
+
+.confirm-warning {
+	margin: 0 0 10px;
+	padding: 6px 10px;
+	border: 1px solid var(--warn-line);
+	border-radius: var(--radius);
+	background: var(--warn-bg);
+	color: var(--warn-ink);
+	font-size: 14px;
+	font-weight: 600;
+}
+
 .order-edit {
 	margin: 10px 0;
 	padding: 12px 14px;
@@ -6615,6 +6776,117 @@ a.scal-cell.is-selected:hover {
 .add-mass.is-blocked {
 	opacity: .35;
 	cursor: not-allowed;
+}
+
+/* Starting a gregorian series from the pool: yellow candles instead of purple crosses. */
+.greg-bar {
+	border-color: var(--gregorian-row-line);
+	background: var(--gregorian-row);
+	color: var(--amber-ink);
+}
+
+.greg-bar .placing-icon {
+	background: var(--gregorian-solid);
+	color: var(--gregorian-solid-ink);
+}
+
+.add-mass.is-greg {
+	padding: 0;
+	border: 0;
+	background: var(--gregorian-solid);
+	color: var(--gregorian-solid-ink);
+	box-shadow: 0 0 0 3px var(--gregorian-row);
+	cursor: pointer;
+}
+
+.add-mass.is-greg:hover {
+	box-shadow: 0 0 0 3px var(--gregorian-row-line);
+}
+
+.add-mass.is-greg:focus-visible {
+	outline: 3px solid var(--amber-ink);
+	outline-offset: 2px;
+}
+
+.candle-flame {
+	fill: var(--gregorian-solid);
+}
+
+.add-mass.is-greg .candle-flame,
+.greg-bar .placing-icon .candle-flame {
+	fill: #FFF6E0;
+}
+
+.greg-mark {
+	display: inline-flex;
+	margin-right: 6px;
+	color: var(--amber-ink);
+	vertical-align: -2px;
+}
+
+.funeral-masses tr.is-gregorian {
+	background: var(--gregorian-row);
+}
+
+.compose-choice,
+.series-orders {
+	display: grid;
+	gap: 8px;
+	margin: 10px 0;
+	padding: 12px 14px;
+	border: 1px solid var(--gregorian-row-line);
+	border-radius: var(--radius);
+	background: var(--gregorian-row);
+}
+
+.compose-question {
+	margin: 4px 0 0;
+	font-weight: 700;
+}
+
+.compose-options {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+	gap: 8px;
+}
+
+.compose-option {
+	display: grid;
+	gap: 2px;
+	padding: 10px 12px;
+	border: 1px solid var(--gregorian-row-line);
+	border-radius: var(--radius);
+	background: var(--surface);
+	color: var(--ink);
+	text-decoration: none;
+}
+
+.compose-option:hover,
+.compose-option:focus-visible {
+	border-color: var(--gregorian-solid);
+	box-shadow: 0 0 0 3px var(--gregorian-flame);
+}
+
+.compose-option span {
+	color: var(--muted);
+	font-size: 14px;
+}
+
+.compose-choice .hint,
+.series-orders .hint {
+	margin: 0;
+}
+
+.series-orders-list {
+	display: grid;
+	gap: 4px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.series-orders-amount {
+	color: var(--muted);
 }
 
 .funeral-placed {

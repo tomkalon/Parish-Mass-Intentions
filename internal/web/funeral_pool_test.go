@@ -257,11 +257,20 @@ func TestComposeGregorianFromPool(t *testing.T) {
 	window := getFunerals(t, h, "/funerals?week=2026-12-07&deceased="+id).Body.String()
 	checkBody(t, window, `<button class="button-small button-compose" type="submit" name="compose" value="1">Złóż gregoriankę z zaznaczonych</button>`)
 
-	jump := getFunerals(t, h, "/funerals?week=2026-12-07&deceased="+id+"&order="+a+"&order="+b+"&order="+c+"&compose=1")
-	want := "/?new=1&week=2026-12-07&deceased_id=" + id + "&gregorian=1&orders=" + a + "&orders=" + b + "&orders=" + c + "&from=funerals&back=" + id
-	if jump.Code != http.StatusSeeOther || jump.Header().Get("Location") != want {
-		t.Fatalf("compose: %d %q, want %q", jump.Code, jump.Header().Get("Location"), want)
+	choice := getFunerals(t, h, "/funerals?week=2026-12-07&deceased="+id+"&order="+a+"&order="+b+"&order="+c+"&compose=1")
+	if choice.Code != http.StatusOK {
+		t.Fatalf("compose: %d", choice.Code)
 	}
+	checkBody(t, choice.Body.String(),
+		`<div class="compose-choice" role="group" aria-label="Gregorianka z zaznaczonych">`,
+		`Gregorianka z 3 zamówień · razem 2`+nbsp+`100`+nbsp+`zł</p>`,
+		`<a class="compose-option" href="/?greg=`+a+`&amp;greg=`+b+`&amp;greg=`+c+`&amp;week=2026-12-07" autofocus><strong>W parafii</strong>`,
+		`<a class="compose-option" href="/?gout=1&amp;greg=`+a+`&amp;greg=`+b+`&amp;greg=`+c+`&amp;week=2026-12-07"><strong>Poza parafią</strong>`,
+	)
+
+	mode := getWeek(t, h, "/?greg="+a+"&greg="+b+"&greg="+c+"&week=2026-12-07").Body.String()
+	want := "/?new=1&week=2026-12-07&deceased_id=" + id + "&gregorian=1&orders=" + a + "&orders=" + b + "&orders=" + c + "&from=funerals&back=" + id
+	checkBody(t, mode, `href="`+strings.ReplaceAll(want, "&", "&amp;")+`&amp;day=2026-12-07" aria-label="Dodaj intencję`)
 
 	panel := getWeek(t, h, want).Body.String()
 	checkBody(t, panel,
@@ -305,7 +314,7 @@ func TestComposeGregorianFromPool(t *testing.T) {
 	}
 
 	listView := getFunerals(t, h, "/funerals?week=2026-12-07&deceased="+id).Body.String()
-	checkBody(t, listView, `<th scope="row">Msze gregoriańskie (2/30) · 8.12 – 9.12.2026</th><td>od rodzin Bielów, sąsiadów i kolegów</td><td class="num">2`+nbsp+`100`+nbsp+`zł</td>`, `>Pokaż serię</a>`)
+	checkBody(t, listView, `<tr class="is-gregorian">`, `<span class="greg-mark" aria-hidden="true">`, `Msze gregoriańskie (2/30) · 8.12 – 9.12.2026</th><td>od rodzin Bielów, sąsiadów i kolegów</td><td class="num">2`+nbsp+`100`+nbsp+`zł</td>`, `&amp;gorders=`+strconv.Itoa(first.SeriesID)+`#z-`+id+`">Zamówienia</a>`, `>Pokaż serię</a>`)
 
 	masses, _ := funeral.Masses(h.db, jan.ID)
 	orders, _ := funeral.Orders(h.db, jan.ID)

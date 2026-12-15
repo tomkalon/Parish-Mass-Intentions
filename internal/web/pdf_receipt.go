@@ -15,6 +15,7 @@ const (
 	receiptSize       = 14.0
 	receiptLineHeight = 1.4
 	receiptRowGap     = 8.0
+	receiptMinScale   = 0.7
 )
 
 type receiptView struct {
@@ -37,41 +38,54 @@ func massInWords(at time.Time) string {
 	return strings.ToLower(weekdayNames[at.Weekday()]) + ", " + longDate(at) + ", godz. " + clockLabel(at)
 }
 
-func writeReceiptPDF(w io.Writer, view receiptView) error {
-	return writePDF(w, "Potwierdzenie przyjęcia intencji mszalnej", receiptPageSize, func(m textMeasurer) []pdfPage {
+func writeReceiptPDF(w io.Writer, view receiptView, look pdfLook) error {
+	return writePDF(w, "Potwierdzenie przyjęcia intencji mszalnej", receiptPageSize, look, func(m textMeasurer) []pdfPage {
 		return []pdfPage{layoutReceipt(view, m)}
 	})
 }
 
 func layoutReceipt(view receiptView, m textMeasurer) pdfPage {
+	k := m.textScale()
+	for {
+		page, bottom := layoutReceiptAt(view, k, m)
+		if bottom <= receiptPageSize.H-8*mm || k <= receiptMinScale {
+			return page
+		}
+		k = max(k-0.05, receiptMinScale)
+	}
+}
+
+func layoutReceiptAt(view receiptView, k float64, m textMeasurer) (pdfPage, float64) {
 	var page pdfPage
 	y := 18 * mm
+	textSize := receiptSize * k
 
 	if view.ParishName != "" {
-		size := 16.0
+		size := 16.0 * k
 		for _, text := range wrapText(view.ParishName, contentWidth, contentWidth, func(s string) float64 { return m.width(s, fontItalic, size, 0) }) {
 			page.Runs = append(page.Runs, centered(text, fontItalic, size, 0, y+baseline(size, 1.3), m))
 			y += size * 1.3
 		}
 	}
 	if view.Address != "" {
-		size := 11.0
+		size := 11.0 * k
 		page.Runs = append(page.Runs, centered(view.Address, fontRegular, size, 0, y+baseline(size, 1.3), m))
 		y += size * 1.3
 	}
-	y += 14
+	y += 14 * k
 
-	titleSize := 12.0
+	titleSize := 12.0 * k
 	page.Runs = append(page.Runs, centered("POTWIERDZENIE PRZYJĘCIA INTENCJI MSZALNEJ", fontBold, titleSize, 0.3*titleSize, y+baseline(titleSize, 1.3), m))
-	y += titleSize*1.3 + 10
+	y += titleSize*1.3 + 10*k
 	page.Rules = append(page.Rules, pdfRule{X1: marginSide + contentWidth/3, X2: marginSide + 2*contentWidth/3, Y: y, Width: 0.6})
-	y += 18
+	y += 18 * k
 
-	line := receiptSize * receiptLineHeight
-	labelWidth := receiptLabel
+	line := textSize * receiptLineHeight
+	labelWidth := receiptLabel * k
 	for _, row := range view.Lines {
-		labelWidth = max(labelWidth, m.width(row.Label, fontBold, receiptSize, 0)+16)
+		labelWidth = max(labelWidth, m.width(row.Label, fontBold, textSize, 0)+16*k)
 	}
+	labelWidth = min(labelWidth, contentWidth/2)
 	valueX := marginSide + labelWidth
 	valueWidth := marginSide + contentWidth - valueX
 
@@ -82,8 +96,8 @@ func layoutReceipt(view receiptView, m textMeasurer) pdfPage {
 		if row.Italic {
 			font = fontItalic
 		}
-		wrapped[i] = wrapText(row.Value, valueWidth, valueWidth, func(s string) float64 { return m.width(s, font, receiptSize, 0) })
-		rowsHeight += float64(len(wrapped[i]))*line + receiptRowGap
+		wrapped[i] = wrapText(row.Value, valueWidth, valueWidth, func(s string) float64 { return m.width(s, font, textSize, 0) })
+		rowsHeight += float64(len(wrapped[i]))*line + receiptRowGap*k
 	}
 
 	signArea := receiptPageSize.H - 22*mm - 30
@@ -97,19 +111,19 @@ func layoutReceipt(view receiptView, m textMeasurer) pdfPage {
 			font = fontItalic
 		}
 		if row.Label != "" {
-			page.Runs = append(page.Runs, pdfRun{X: marginSide, Baseline: y + baseline(receiptSize, receiptLineHeight), Font: fontBold, Size: receiptSize, Text: row.Label})
+			page.Runs = append(page.Runs, pdfRun{X: marginSide, Baseline: y + baseline(textSize, receiptLineHeight), Font: fontBold, Size: textSize, Text: row.Label})
 		}
 		for j, text := range wrapped[i] {
-			page.Runs = append(page.Runs, pdfRun{X: valueX, Baseline: y + baseline(receiptSize, receiptLineHeight) + float64(j)*line, Font: font, Size: receiptSize, Text: text})
+			page.Runs = append(page.Runs, pdfRun{X: valueX, Baseline: y + baseline(textSize, receiptLineHeight) + float64(j)*line, Font: font, Size: textSize, Text: text})
 		}
-		y += float64(len(wrapped[i]))*line + receiptRowGap
+		y += float64(len(wrapped[i]))*line + receiptRowGap*k
 	}
 
 	signY := max(y+30, receiptPageSize.H-22*mm)
 	signLeft := marginSide + contentWidth - 70*mm
 	page.Rules = append(page.Rules, pdfRule{X1: signLeft, X2: marginSide + contentWidth, Y: signY, Width: 0.7, Dotted: true})
-	noteSize := 9.5
+	noteSize := 9.5 * k
 	page.Runs = append(page.Runs, centeredIn("pieczęć i podpis", fontItalic, noteSize, 0, signY+4+baseline(noteSize, 1.3), signLeft, 70*mm, m))
 
-	return page
+	return page, signY + 4 + noteSize*1.3
 }

@@ -40,6 +40,8 @@ type weekView struct {
 	ShowUnpaid bool
 
 	Placing       *placingView
+	GregPlacing   *gregPlacing
+	Mode          planMode
 	Notices       *noticesView
 	ActiveSeries  int
 	SeriesNotices []seriesNotice
@@ -201,7 +203,7 @@ func (v weekView) PrintURL() string {
 }
 
 func (v weekView) WeekURL() string {
-	return weekURL(v.Start)
+	return withMode(weekURL(v.Start), v.Mode)
 }
 
 func weekURL(start time.Time) string {
@@ -213,11 +215,11 @@ func (v weekView) SettingsURL() string {
 }
 
 func (v weekView) ClearURL() string {
-	return "/?clear=1&week=" + v.Start.Format(intentions.DateLayout)
+	return withMode("/?clear=1&week="+v.Start.Format(intentions.DateLayout), v.Mode)
 }
 
 func (v weekView) CalendarURL() string {
-	return calendarURL(v.Week(), v.Start.Year())
+	return withMode(calendarURL(v.Week(), v.Start.Year()), v.Mode)
 }
 
 func (v weekView) railNav(now time.Time) railNav {
@@ -245,8 +247,11 @@ func (v weekView) urlFor(start time.Time) string {
 	if v.Placing != nil && v.Form == nil {
 		return placingURL(week, v.Placing.IDs)
 	}
+	if v.GregPlacing != nil && v.Form == nil {
+		return v.GregPlacing.URL(week)
+	}
 	if v.Form == nil {
-		return "/?week=" + week
+		return withMode("/?week="+week, v.Mode)
 	}
 
 	day := ""
@@ -254,7 +259,7 @@ func (v weekView) urlFor(start time.Time) string {
 		day = start.AddDate(0, 0, v.Form.dayIndex).Format(intentions.DateLayout)
 	}
 
-	return formURL(week, day, v.Form.Time, v.Form.EditID)
+	return withMode(formURL(week, day, v.Form.Time, v.Form.EditID), v.Mode)
 }
 
 func (v weekView) IsEmpty() bool {

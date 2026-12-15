@@ -2395,6 +2395,25 @@ a.badge-funeral:hover {
 	gap: 12px;
 }
 
+.dialog-phrase {
+	display: grid;
+	gap: 8px;
+	margin-top: 16px;
+}
+
+.dialog-phrase .dialog-actions {
+	margin-top: 8px;
+}
+
+.phrase {
+	padding: 1px 6px;
+	border-radius: 6px;
+	background: var(--line-soft);
+	color: var(--ink);
+	font: 700 15px/1.5 ui-monospace, "Cascadia Mono", Consolas, monospace;
+	user-select: all;
+}
+
 .hint + .dialog-actions {
 	margin-top: 20px;
 }

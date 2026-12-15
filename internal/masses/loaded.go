@@ -151,3 +151,7 @@ func LoadedSchedule(db *gorm.DB, start time.Time) (int, error) {
 
 	return rows[0].ScheduleID, nil
 }
+
+func ClearLoaded(db *gorm.DB) error {
+	return db.Session(&gorm.Session{AllowGlobalUpdate: true}).Delete(&loadedWeek{}).Error
+}

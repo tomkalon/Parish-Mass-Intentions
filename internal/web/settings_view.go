@@ -93,7 +93,12 @@ type settingsView struct {
 	NewScheduleURL string
 	RestoreURL     string
 	Dialog         *settingsDialog
-	Topbar         topbarView
+
+	WipeURL    string
+	DemoURL    string
+	HasRecords bool
+
+	Topbar topbarView
 }
 
 type kindOption struct {

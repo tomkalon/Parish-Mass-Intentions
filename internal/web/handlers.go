@@ -25,6 +25,7 @@ import (
 
 	"go-parafia/internal/backup"
 	"go-parafia/internal/calendar"
+	"go-parafia/internal/database"
 	"go-parafia/internal/draft"
 	"go-parafia/internal/fonts"
 	"go-parafia/internal/funeral"
@@ -163,6 +164,8 @@ func RegisterRoutes(router chi.Router, db *gorm.DB, opts Options) {
 		r.Post("/settings/schedules/{id}/fixed/{fid}", h.saveFixed)
 		r.Post("/settings/schedules/{id}/fixed/{fid}/delete", h.deleteFixed)
 		r.Post("/settings/import/confirm", h.confirmImport)
+		r.Post("/settings/wipe", h.wipeData)
+		r.Post("/settings/demo", h.seedDemo)
 	})
 
 	router.Post("/update/check", h.checkUpdate)
@@ -814,9 +817,22 @@ func (h *handler) settingsPage(w http.ResponseWriter, r *http.Request) {
 		view.Notice = backupDaysNotice(n)
 	}
 	view.BackupError = backupErrorMessage(query.Get("backup_error"), view.BackupDir)
+	if query.Get("wiped") != "" {
+		view.Notice = wipedNotice(query)
+	}
+	if query.Get("demo_added") != "" {
+		view.Notice = demoNotice(query)
+	}
 
 	closeURL := settingsURL(view.Week, false) + "#porzadki"
 	switch {
+	case query.Get("wipe") == "1":
+		view.Dialog = wipeDialog(view.Week, "")
+	case query.Get("demo") == "1":
+		view.Dialog = demoDialog(view.Week, "")
+		if view.HasRecords {
+			view.Dialog.Error = "W bazie są już intencje albo listy „Po pogrzebie”. Dane testowe można dodać tylko do pustej bazy – najpierw ją wyczyść."
+		}
 	case query.Get("delete_schedule") != "":
 		id, err := strconv.Atoi(query.Get("delete_schedule"))
 		if err != nil {
@@ -871,6 +887,13 @@ func (h *handler) settingsView(w http.ResponseWriter, setting settings.Setting, 
 
 	view := newSettingsView(setting, schedules, week)
 	view.Topbar = h.topbar(view.Week, railSettings)
+	view.WipeURL = databaseSectionURL(view.Week, "wipe")
+	view.DemoURL = databaseSectionURL(view.Week, "demo")
+	view.HasRecords, err = database.HasRecords(h.db)
+	if err != nil {
+		log.Printf("error checking for records: %v", err)
+		view.HasRecords = true
+	}
 
 	batches, err := trash.List(h.db, h.now())
 	if err != nil {

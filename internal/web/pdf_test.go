@@ -13,7 +13,17 @@ import (
 	"go-parafia/internal/intentions"
 )
 
-type fakeMeasurer struct{}
+type fakeMeasurer struct {
+	scale float64
+}
+
+func (f fakeMeasurer) textScale() float64 {
+	if f.scale == 0 {
+		return 1
+	}
+
+	return f.scale
+}
 
 func (fakeMeasurer) width(text string, _ pdfFont, size, spacing float64) float64 {
 	runes := float64(utf8.RuneCountInString(text))
@@ -148,11 +158,11 @@ func TestLayoutWeekShrinksBeforeAddingAPage(t *testing.T) {
 	start := time.Date(2026, 11, 2, 0, 0, 0, 0, intentions.TimeZone)
 	m := fakeMeasurer{}
 	header := layoutHeader(newWeekView(start, nil), m)
-	smallest := pdfStyles[len(pdfStyles)-1]
+	smallest := scaledStyle(pdfStyles[len(pdfStyles)-1], m)
 
 	for count := 1; count < 300; count++ {
 		view := newWeekView(start, intentionsPerMass(t, count))
-		if header.Height+totalHeight(layoutDays(printableDays(view, pdfOptions{}), pdfStyles[0], m)) <= pageContent {
+		if header.Height+totalHeight(layoutDays(printableDays(view, pdfOptions{}), scaledStyle(pdfStyles[0], m), m)) <= pageContent {
 			continue
 		}
 

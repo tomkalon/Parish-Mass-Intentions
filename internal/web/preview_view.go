@@ -7,7 +7,7 @@ import (
 	"net/http"
 )
 
-var previewTemplate = template.Must(template.ParseFS(templateFS, "templates/preview.html"))
+var previewTemplate = template.Must(template.ParseFS(templateFS, "templates/preview.html", "templates/printfont.html"))
 
 type previewView struct {
 	Title     string
@@ -20,6 +20,7 @@ type previewView struct {
 	Checks    []previewCheck
 	Save      *previewSave
 	Message   string
+	Font      printFontView
 }
 
 type previewField struct {
@@ -58,6 +59,7 @@ func renderPreview(w http.ResponseWriter, view previewView) {
 func writePDFResponse(w http.ResponseWriter, buf *bytes.Buffer, filename string) {
 	w.Header().Set("Content-Type", "application/pdf")
 	w.Header().Set("Content-Disposition", `inline; filename="`+filename+`"`)
+	w.Header().Set("Cache-Control", "no-store")
 
 	_, err := buf.WriteTo(w)
 	if err != nil {

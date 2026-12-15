@@ -33,6 +33,7 @@ type Deceased struct {
 	Note       string     `json:"note" gorm:"not null;default:''"`
 	CreatedAt  time.Time  `json:"created_at"`
 	ReopenedAt *time.Time `json:"reopened_at"`
+	ArchivedAt *time.Time `json:"archived_at"`
 }
 
 func (Deceased) TableName() string {
@@ -65,6 +66,7 @@ type Summary struct {
 	Last     time.Time
 	Status   Status
 	ClosedAt time.Time
+	Manual   bool
 
 	Pool         int
 	PoolAmount   intentions.Grosze
@@ -141,7 +143,19 @@ func Update(db *gorm.DB, d Deceased) error {
 }
 
 func Reopen(db *gorm.DB, id int, now time.Time) error {
-	result := db.Model(&Deceased{}).Where("id = ?", id).Update("reopened_at", now.In(intentions.TimeZone))
+	return setDeceased(db, id, map[string]any{"reopened_at": now.In(intentions.TimeZone), "archived_at": nil})
+}
+
+func Archive(db *gorm.DB, id int, now time.Time) error {
+	return setDeceased(db, id, map[string]any{"archived_at": now.In(intentions.TimeZone)})
+}
+
+func Unarchive(db *gorm.DB, id int) error {
+	return setDeceased(db, id, map[string]any{"archived_at": nil})
+}
+
+func setDeceased(db *gorm.DB, id int, values map[string]any) error {
+	result := db.Model(&Deceased{}).Where("id = ?", id).Updates(values)
 	if result.Error != nil {
 		return result.Error
 	}
@@ -282,6 +296,9 @@ func summarize(db *gorm.DB, people []Deceased, now time.Time) ([]Summary, error)
 		s.Status, s.ClosedAt = status(d, s.Last, now)
 		if s.Pool > 0 {
 			s.Status, s.ClosedAt = StatusOpen, time.Time{}
+		}
+		if d.ArchivedAt != nil {
+			s.Status, s.ClosedAt, s.Manual = StatusArchived, d.ArchivedAt.In(intentions.TimeZone), true
 		}
 		list = append(list, s)
 	}

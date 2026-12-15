@@ -74,6 +74,12 @@
 						{{- with .ReopenAction}}
 						<form method="post" action="{{.}}"><input type="hidden" name="week" value="{{$.Week}}"><button class="button-small" type="submit">Otwórz ponownie</button></form>
 						{{- end}}
+						{{- with .Unarchive}}
+						<form method="post" action="{{.}}"><input type="hidden" name="week" value="{{$.Week}}"><button class="button-small" type="submit">Przywróć z archiwum</button></form>
+						{{- end}}
+						{{- with .ArchiveURL}}
+						<a class="button-small" href="{{.}}">Do archiwum…</a>
+						{{- end}}
 						{{- with .DeleteURL}}
 						<a class="button-small is-danger" href="{{.}}">Usuń…</a>
 						{{- end}}
@@ -82,16 +88,39 @@
 				{{- with .DeleteConfirm}}
 				{{template "confirm-box" .}}
 				{{- end}}
+				{{- with .ArchiveConfirm}}
+				{{template "confirm-box" .}}
+				{{- end}}
 				{{- if .IsOpen}}
 				{{- if .Masses}}
 				<table class="payments-table funeral-masses">
 					<thead><tr><th scope="col" class="num list-nr">Nr</th><th scope="col">Termin</th><th scope="col">Od kogo</th><th scope="col" class="num">Ofiara</th><th scope="col" class="num"><span class="visually-hidden">Akcje</span></th></tr></thead>
 					<tbody>
 						{{- range .Masses}}
-						<tr{{if .Done}} class="is-done"{{end}}><td class="num list-nr">{{.Number}}.</td><th scope="row">{{.When}}{{if .Outside}} <span class="badge badge-outside">poza parafią</span>{{end}}</th><td>{{.OrderedBy}}</td><td class="num">{{with .Amount}}{{.}}{{else}}—{{end}}</td><td class="num"><a class="link-action" href="{{.URL}}">{{if .Series}}Pokaż serię{{else}}Edytuj{{end}}</a></td></tr>
+						<tr{{if or .Done .Series}} class="{{if .Done}}is-done{{end}}{{if and .Done .Series}} {{end}}{{if .Series}}is-gregorian{{end}}"{{end}}><td class="num list-nr">{{.Number}}.</td><th scope="row">{{if .Series}}<span class="greg-mark" aria-hidden="true">{{template "greg-candle"}}</span>{{end}}{{.When}}{{if .Outside}} <span class="badge badge-outside">poza parafią</span>{{end}}</th><td>{{.OrderedBy}}</td><td class="num">{{with .Amount}}{{.}}{{else}}—{{end}}</td><td class="num">{{with .OrdersURL}}<a class="link-action" href="{{.}}">Zamówienia</a> {{end}}<a class="link-action" href="{{.URL}}">{{if .Series}}Pokaż serię{{else}}Edytuj{{end}}</a></td></tr>
 						{{- end}}
 					</tbody>
 				</table>
+				{{- with .SeriesOrders}}
+				<form class="series-orders" method="post" action="{{.Action}}">
+					<input type="hidden" name="week" value="{{.Week}}">
+					<p class="hand-title">{{.Title}}</p>
+					<p class="hint">Odznaczone wrócą do puli, zaznaczone z puli dołączą do tej gregorianki. Ofiara przy 1/30 i „Od kogo” przeliczą się same.</p>
+					{{- if .Orders}}
+					<ul class="series-orders-list">
+						{{- range .Orders}}
+						<li><label class="checkbox"><input type="checkbox" name="order" value="{{.ID}}"{{if .Checked}} checked{{end}}> {{.OrderedBy}}{{with .Amount}} <span class="series-orders-amount">· {{.}}</span>{{end}}{{if not .InSeries}} <span class="badge">z puli</span>{{end}}</label></li>
+						{{- end}}
+					</ul>
+					{{- else}}
+					<p class="hint">Ta gregorianka nie powstała z zamówień, a w puli nie ma wolnych zamówień.</p>
+					{{- end}}
+					<div class="dialog-actions">
+						<button class="button button-primary" type="submit"{{if not .Orders}} disabled{{end}}>Zapisz</button>
+						<a class="button" href="{{.CloseURL}}" data-close>Anuluj</a>
+					</div>
+				</form>
+				{{- end}}
 				{{- else}}
 				<p class="series-empty">Nie ma jeszcze żadnej Mszy z terminem. Dodaj ją przyciskiem „+ Dodaj Mszę” albo „Zaplanuj” przy zamówieniu z puli.</p>
 				{{- end}}
@@ -166,6 +195,25 @@
 					</form>
 					{{- else if not .OrdersForm}}
 					<p class="hint">Pula jest pusta. Zamówienia przyjęte bez terminu wpiszesz przyciskiem „+ Dodaj zamówienia”.</p>
+					{{- end}}
+					{{- with .Compose}}
+					<div class="compose-choice" role="group" aria-label="Gregorianka z zaznaczonych">
+						<p class="hand-title"><span class="greg-mark" aria-hidden="true">{{template "greg-candle"}}</span>Gregorianka z {{.Count}}</p>
+						<ul class="compose-items">
+							{{- range .Items}}
+							<li>{{.}}</li>
+							{{- end}}
+						</ul>
+						<p class="compose-question">Gdzie będzie odprawiona?</p>
+						<div class="compose-options">
+							<a class="compose-option" href="{{.ParishURL}}" autofocus><strong>W parafii</strong><span>Wybierzesz w tygodniu wolną Mszę na 1/30 – znicze pokażą się tylko przy wolnych Mszach.</span></a>
+							<a class="compose-option" href="{{.OutsideURL}}"><strong>Poza parafią</strong><span>Wybierzesz dzień i godzinę 1/30 – bez sprawdzania, czy Msza jest wolna.</span></a>
+						</div>
+						<p class="hint">Kolejne Msze serii dodasz jak w zwykłej gregoriance – z przypomnień w tygodniu.</p>
+						<div class="dialog-actions">
+							<a class="button" href="{{.CloseURL}}" data-close>Anuluj</a>
+						</div>
+					</div>
 					{{- end}}
 					{{- with .HandForm}}
 					<form class="hand-form" method="post" action="{{.Action}}">

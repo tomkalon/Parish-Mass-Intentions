@@ -194,9 +194,9 @@ func TestFuneralPanelReturnsToTheList(t *testing.T) {
 
 	orders := seedPool(t, h, jan, funeral.Order{OrderedBy: "od rodziny", Amount: 10000, AcceptedOn: "2026-12-01"}, funeral.Order{OrderedBy: "od wnuków", AcceptedOn: "2026-12-01"})
 	checkBody(t, getFunerals(t, h, "/funerals?week=2026-12-07&deceased="+id).Body.String(), `<form class="pool-form" method="get" action="/funerals" data-pool>`)
-	compose := getFunerals(t, h, "/funerals?week=2026-12-07&deceased="+id+"&order="+strconv.Itoa(orders[0].ID)+"&order="+strconv.Itoa(orders[1].ID)+"&compose=1")
-	if compose.Code != http.StatusSeeOther || !strings.HasSuffix(compose.Header().Get("Location"), "&from=funerals&back="+id) {
-		t.Errorf("compose: %d %q, want the panel with the way back", compose.Code, compose.Header().Get("Location"))
+	mode := getWeek(t, h, "/?greg="+strconv.Itoa(orders[0].ID)+"&greg="+strconv.Itoa(orders[1].ID)+"&week=2026-12-07").Body.String()
+	if !strings.Contains(mode, `&amp;from=funerals&amp;back=`+id+`&amp;day=2026-12-07" aria-label="Dodaj intencję`) {
+		t.Error("„+ Dodaj” in the gregorian mode does not open the panel with the way back")
 	}
 }
 

@@ -2,7 +2,7 @@ module go-parafia
 
 go 1.26.0
 
-toolchain go1.26.11
+toolchain go1.26.12
 
 require (
 	github.com/glebarez/sqlite v1.11.0

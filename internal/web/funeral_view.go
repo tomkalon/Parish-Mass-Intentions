@@ -51,9 +51,12 @@ type funeralQuery struct {
 	placed   int
 	saved    int
 
-	editOrder      int
-	deleteOrder    int
-	deleteDeceased bool
+	editOrder       int
+	deleteOrder     int
+	deleteDeceased  bool
+	archiveDeceased bool
+	archived        int
+	seriesOrders    int
 
 	undo    string
 	undoIDs []int
@@ -107,7 +110,8 @@ func parseFuneralQuery(query url.Values) (funeralQuery, error) {
 	q.saved, _ = strconv.Atoi(query.Get("saved"))
 	q.add = query.Get("add") == "1"
 	q.deleteDeceased = query.Get("deldeceased") == "1"
-	for param, target := range map[string]*int{"editorder": &q.editOrder, "delorder": &q.deleteOrder} {
+	q.archiveDeceased = query.Get("archdeceased") == "1"
+	for param, target := range map[string]*int{"editorder": &q.editOrder, "delorder": &q.deleteOrder, "archived": &q.archived, "gorders": &q.seriesOrders} {
 		if value := query.Get(param); value != "" {
 			id, err := strconv.Atoi(value)
 			if err != nil || id <= 0 {
@@ -116,7 +120,7 @@ func parseFuneralQuery(query url.Values) (funeralQuery, error) {
 			*target = id
 		}
 	}
-	if (q.hand || q.compose || q.plan || q.undo != "" || q.add || q.deleteDeceased || q.editOrder > 0 || q.deleteOrder > 0 || q.placed > 0) && q.open == 0 {
+	if (q.hand || q.compose || q.plan || q.undo != "" || q.add || q.deleteDeceased || q.archiveDeceased || q.seriesOrders > 0 || q.editOrder > 0 || q.deleteOrder > 0 || q.placed > 0) && q.open == 0 {
 		return funeralQuery{}, errInvalidFuneral
 	}
 
@@ -171,7 +175,7 @@ func (v funeralView) HasDialog() bool {
 
 func (v funeralView) HasInlineForm() bool {
 	for _, row := range v.Rows {
-		if row.OrdersForm != nil || row.HandForm != nil || row.OrderEdit != nil || row.OrderDelete != nil || row.DeleteConfirm != nil {
+		if row.OrdersForm != nil || row.HandForm != nil || row.OrderEdit != nil || row.OrderDelete != nil || row.DeleteConfirm != nil || row.ArchiveConfirm != nil || row.Compose != nil || row.SeriesOrders != nil {
 			return true
 		}
 	}
@@ -210,12 +214,17 @@ type deceasedRow struct {
 	ReopenAction string
 	DeleteAction string
 	DeleteURL    string
+	ArchiveURL   string
+	Unarchive    string
 	Masses       []deceasedMass
 	Amount       string
 
-	DeleteConfirm *confirmBox
-	OrderEdit     *orderEditForm
-	OrderDelete   *confirmBox
+	DeleteConfirm  *confirmBox
+	ArchiveConfirm *confirmBox
+	Compose        *composeChoice
+	SeriesOrders   *seriesOrdersForm
+	OrderEdit      *orderEditForm
+	OrderDelete    *confirmBox
 
 	Tab        string
 	Pool       []poolOrder
@@ -255,8 +264,10 @@ type confirmBox struct {
 	Action   string
 	Title    string
 	Note     string
+	Warning  string
 	Confirm  string
 	CloseURL string
+	Plain    bool
 }
 
 type orderEditForm struct {
@@ -311,6 +322,7 @@ type deceasedMass struct {
 	Done      bool
 	Series    bool
 	URL       string
+	OrdersURL string
 }
 
 type deceasedEntry struct {
@@ -405,10 +417,6 @@ func (h *handler) funeralsPage(w http.ResponseWriter, r *http.Request) {
 	}
 
 	upcoming := intentions.NextWeekStart(h.now()).Format(intentions.DateLayout)
-	if q.compose {
-		http.Redirect(w, r, composeURL(upcoming, q.open, q.selected)+listOrigin{Kind: fromFunerals, ID: q.open}.param(), http.StatusSeeOther)
-		return
-	}
 	if q.plan {
 		http.Redirect(w, r, placingURL(upcoming, q.selected), http.StatusSeeOther)
 		return
@@ -520,7 +528,11 @@ func (h *handler) funeralList(q funeralQuery, current time.Time) (funeralView, e
 		}
 		if len(placed) > 0 {
 			week := intentions.WeekStart(placed[0].MassAt).Format(intentions.DateLayout)
-			view.Placed = &savedNotice{Text: placedText(placed[0]), URL: shownInWeekURL(week, placed[0].ID, listOrigin{Kind: fromFunerals, ID: q.open})}
+			text := placedText(placed[0])
+			if placed[0].IsGregorian {
+				text = gregorianPlacedText(placed[0])
+			}
+			view.Placed = &savedNotice{Text: text, URL: shownInWeekURL(week, placed[0].ID, listOrigin{Kind: fromFunerals, ID: q.open})}
 		}
 	} else {
 		view.Placed = h.savedNotice(q.saved, listOrigin{Kind: fromFunerals, ID: q.open})
@@ -528,6 +540,12 @@ func (h *handler) funeralList(q funeralQuery, current time.Time) (funeralView, e
 	view.Undo, err = h.poolUndo(q)
 	if err != nil {
 		return funeralView{}, err
+	}
+	if view.Undo == nil {
+		view.Undo, err = h.archivedUndo(q)
+		if err != nil {
+			return funeralView{}, err
+		}
 	}
 
 	if q.form != "" {
@@ -594,6 +612,14 @@ func (h *handler) newDeceasedRow(s funeral.Summary, q funeralQuery, week string,
 	case funeral.StatusArchived:
 		row.Status = "w archiwum · zakończona " + s.ClosedAt.Format("2.1.2006")
 		row.ReopenAction = "/funerals/" + strconv.Itoa(id) + "/reopen"
+		if s.Manual {
+			row.Status = "w archiwum od " + s.ClosedAt.Format("2.1.2006")
+			row.ReopenAction = ""
+			row.Unarchive = "/funerals/" + strconv.Itoa(id) + "/unarchive"
+		}
+	}
+	if s.Status != funeral.StatusArchived {
+		row.ArchiveURL = funeralURL(week, q.tab, id) + "&archdeceased=1#z-" + strconv.Itoa(id)
 	}
 	if s.Empty() {
 		row.DeleteAction = "/funerals/" + strconv.Itoa(id) + "/delete"
@@ -611,6 +637,19 @@ func (h *handler) newDeceasedRow(s funeral.Summary, q funeralQuery, week string,
 			Note:     "Lista jest pusta – nie ma na niej Mszy ani zamówień. Imię, data śmierci i uwaga zostaną usunięte na stałe, tego nie da się cofnąć.",
 			Confirm:  "Tak, usuń zmarłego",
 			CloseURL: funeralURL(week, q.tab, id) + "#z-" + strconv.Itoa(id),
+		}
+	}
+
+	if q.archiveDeceased && row.ArchiveURL != "" {
+		row.ArchiveConfirm = &confirmBox{
+			Week:     week,
+			Action:   "/funerals/" + strconv.Itoa(id) + "/archive?tab=" + q.tab,
+			Title:    "Przenieść „" + s.Deceased.Name + "” do archiwum?",
+			Note:     "Msze zostają w tygodniach, a listę dalej można otworzyć i wydrukować z zakładki „Archiwum”. Dodanie nowej Mszy za tego zmarłego otworzy listę ponownie.",
+			Warning:  archiveWarning(s, now),
+			Confirm:  "Tak, przenieś do archiwum",
+			CloseURL: funeralURL(week, q.tab, id) + "#z-" + strconv.Itoa(id),
+			Plain:    true,
 		}
 	}
 
@@ -632,6 +671,13 @@ func (h *handler) newDeceasedRow(s funeral.Summary, q funeralQuery, week string,
 			mass.When = "Msze gregoriańskie (" + strconv.Itoa(e.Count) + "/30) · " + seriesSpan(e)
 			mass.URL = gregorianURL(week, seriesActive, e.SeriesID) + listOrigin{Kind: fromFunerals, ID: id}.param() + "#s-" + strconv.Itoa(e.SeriesID)
 			mass.Series = true
+			mass.OrdersURL = funeralURL(week, q.tab, id) + "&gorders=" + strconv.Itoa(e.SeriesID) + "#z-" + strconv.Itoa(id)
+			if q.seriesOrders == e.SeriesID {
+				row.SeriesOrders, err = h.newSeriesOrdersForm(id, e.SeriesID, week, funeralURL(week, q.tab, id)+"#z-"+strconv.Itoa(id))
+				if err != nil {
+					return deceasedRow{}, err
+				}
+			}
 		}
 		if e.Amount > 0 {
 			mass.Amount = e.Amount.String()
@@ -751,6 +797,10 @@ func (h *handler) addPool(row *deceasedRow, s funeral.Summary, q funeralQuery, w
 		}
 		form.Filled = filledLabel(filled)
 		row.OrdersForm = form
+	}
+
+	if q.compose {
+		row.Compose = newComposeChoice(row.Pool, orders, upcoming, closeURL)
 	}
 
 	if q.hand {
@@ -899,6 +949,108 @@ func (h *handler) saveDeceased(w http.ResponseWriter, r *http.Request) {
 
 	week := start.Format(intentions.DateLayout)
 	http.Redirect(w, r, funeralURL(week, funeralOpen, d.ID)+"#z-"+strconv.Itoa(d.ID), http.StatusSeeOther)
+}
+
+func archiveWarning(s funeral.Summary, now time.Time) string {
+	var parts []string
+	if s.Pool > 0 {
+		parts = append(parts, countOf(s.Pool, "zamówienie bez terminu nie jest zaplanowane", "zamówienia bez terminu nie są zaplanowane", "zamówień bez terminu nie jest zaplanowanych"))
+	}
+	if planned := s.Planned(); planned > 0 && s.Last.After(now) {
+		parts = append(parts, countOf(planned, "Msza jeszcze się nie odbyła", "Msze jeszcze się nie odbyły", "Mszy jeszcze się nie odbyło"))
+	}
+	if len(parts) == 0 {
+		return ""
+	}
+
+	return "Uwaga: " + strings.Join(parts, ", a ") + "."
+}
+
+func (h *handler) archiveDeceased(w http.ResponseWriter, r *http.Request) {
+	id, week, ok := h.deceasedPost(w, r)
+	if !ok {
+		return
+	}
+	tab := r.URL.Query().Get("tab")
+	if tab != funeralClosed {
+		tab = funeralOpen
+	}
+
+	err := funeral.Archive(h.db, id, h.now())
+	if !h.deceasedSaved(w, id, err) {
+		return
+	}
+
+	http.Redirect(w, r, funeralURL(week, tab, 0)+"&archived="+strconv.Itoa(id), http.StatusSeeOther)
+}
+
+func (h *handler) unarchiveDeceased(w http.ResponseWriter, r *http.Request) {
+	id, week, ok := h.deceasedPost(w, r)
+	if !ok {
+		return
+	}
+
+	err := funeral.Unarchive(h.db, id)
+	if !h.deceasedSaved(w, id, err) {
+		return
+	}
+	s, err := funeral.Load(h.db, id, h.now())
+	if !h.deceasedSaved(w, id, err) {
+		return
+	}
+
+	http.Redirect(w, r, funeralURL(week, statusTab(s.Status), id)+"#z-"+strconv.Itoa(id), http.StatusSeeOther)
+}
+
+func (h *handler) deceasedPost(w http.ResponseWriter, r *http.Request) (int, string, bool) {
+	id, ok := h.funeralID(w, r)
+	if !ok {
+		return 0, "", false
+	}
+	err := r.ParseForm()
+	if err != nil {
+		http.Error(w, "nieprawidłowe dane formularza", http.StatusBadRequest)
+		return 0, "", false
+	}
+	start, err := postedWeekStart(r)
+	if err != nil {
+		http.Error(w, "nieprawidłowa data tygodnia, oczekiwano RRRR-MM-DD", http.StatusBadRequest)
+		return 0, "", false
+	}
+
+	return id, start.Format(intentions.DateLayout), true
+}
+
+func (h *handler) deceasedSaved(w http.ResponseWriter, id int, err error) bool {
+	switch {
+	case errors.Is(err, funeral.ErrNotFound):
+		http.Error(w, "nie znaleziono zmarłego", http.StatusNotFound)
+		return false
+	case err != nil:
+		log.Printf("error changing deceased %d: %v", id, err)
+		serverError(w)
+		return false
+	}
+
+	return true
+}
+
+func (h *handler) archivedUndo(q funeralQuery) (*poolUndo, error) {
+	if q.archived == 0 {
+		return nil, nil
+	}
+	d, err := funeral.Find(h.db, q.archived)
+	if errors.Is(err, funeral.ErrNotFound) || err == nil && d.ArchivedAt == nil {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	return &poolUndo{
+		Text:   "Przeniesiono „" + d.Name + "” do archiwum.",
+		Action: "/funerals/" + strconv.Itoa(d.ID) + "/unarchive",
+	}, nil
 }
 
 func (h *handler) reopenDeceased(w http.ResponseWriter, r *http.Request) {
@@ -1175,6 +1327,7 @@ func (h *handler) funeralPrintPage(w http.ResponseWriter, r *http.Request) {
 			{Name: "handed", Label: "Przekazane poza parafię", Checked: opts.handed},
 			{Name: "amount", Label: "Ofiary", Checked: opts.amount},
 		},
+		Font: h.printFontBar(r),
 	})
 }
 
@@ -1219,7 +1372,8 @@ func (h *handler) funeralPDF(w http.ResponseWriter, r *http.Request) {
 	view.Address = setting.Address
 
 	var buf bytes.Buffer
-	err = writeFuneralPDF(&buf, view)
+	look, _ := h.printLook(setting)
+	err = writeFuneralPDF(&buf, view, look)
 	if err != nil {
 		log.Printf("error generating the list of deceased %d: %v", id, err)
 		serverError(w)

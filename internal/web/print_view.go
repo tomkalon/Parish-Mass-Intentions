@@ -135,6 +135,7 @@ type printView struct {
 	Options     printOptions
 	Lines       []searchOption
 	Schedules   []searchOption
+	Font        printFontView
 }
 
 func newPrintView(start time.Time, list []intentions.Intention, opts printOptions, schedules []masses.Schedule) printView {

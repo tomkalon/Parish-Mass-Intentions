@@ -18,7 +18,11 @@ const (
 	MaxGregorianNoticeDays     = 60
 	DefaultExportReminderDays  = 30
 	MaxExportReminderDays      = 365
+
+	DefaultPrintScale = 100
 )
+
+var PrintScales = []int{100, 110, 120, 130, 140, 150}
 
 var DefaultQuickAmounts = []intentions.Grosze{5000, 10000, 15000, 20000}
 
@@ -32,6 +36,8 @@ type Setting struct {
 	PrintHidden        string              `json:"print_hidden" gorm:"not null;default:''"`
 	CalendarMarks      string              `json:"calendar_marks" gorm:"not null;default:''"`
 	Theme              string              `json:"theme" gorm:"not null;default:''"`
+	PrintFont          string              `json:"print_font" gorm:"not null;default:''"`
+	PrintScale         int                 `json:"print_scale" gorm:"not null;default:0"`
 
 	GregorianNoticeOff  bool `json:"gregorian_notice_off" gorm:"not null;default:false"`
 	GregorianNoticeDays int  `json:"gregorian_notice_days" gorm:"not null;default:0"`
@@ -46,6 +52,15 @@ func (s Setting) GregorianDays() int {
 	}
 
 	return s.GregorianNoticeDays
+}
+
+// PrintPercent is the size of the text on printouts in percent of the default size.
+func (s Setting) PrintPercent() int {
+	if !slices.Contains(PrintScales, s.PrintScale) {
+		return DefaultPrintScale
+	}
+
+	return s.PrintScale
 }
 
 // ExportDays is how many days after the last export to remind about a copy on a pendrive.
@@ -88,6 +103,17 @@ func SavePrintHidden(db *gorm.DB, value string) error {
 
 func SaveNotices(db *gorm.DB, setting Setting) error {
 	return upsert(db, setting, "gregorian_notice_off", "gregorian_notice_days", "export_reminder_off", "export_reminder_days")
+}
+
+func SavePrintLook(db *gorm.DB, font string, scale int) error {
+	if !slices.Contains(PrintScales, scale) {
+		scale = DefaultPrintScale
+	}
+	if scale == DefaultPrintScale {
+		scale = 0
+	}
+
+	return upsert(db, Setting{PrintFont: font, PrintScale: scale}, "print_font", "print_scale")
 }
 
 func SaveCalendarMarks(db *gorm.DB, value string) error {

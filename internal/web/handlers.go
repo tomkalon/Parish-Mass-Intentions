@@ -26,6 +26,7 @@ import (
 	"go-parafia/internal/backup"
 	"go-parafia/internal/calendar"
 	"go-parafia/internal/draft"
+	"go-parafia/internal/fonts"
 	"go-parafia/internal/funeral"
 	"go-parafia/internal/gcatholic"
 	"go-parafia/internal/gregorian"
@@ -52,7 +53,7 @@ var paymentsTemplate = template.Must(template.ParseFS(templateFS, "templates/pay
 
 var funeralsTemplate = template.Must(template.ParseFS(templateFS, "templates/funerals.html", "templates/topbar.html", "templates/badges.html"))
 
-var printTemplate = template.Must(template.ParseFS(templateFS, "templates/print.html"))
+var printTemplate = template.Must(template.ParseFS(templateFS, "templates/print.html", "templates/printfont.html"))
 
 var settingsTemplate = template.Must(template.ParseFS(templateFS, "templates/settings.html", "templates/topbar.html", "templates/dialog.html"))
 
@@ -79,6 +80,7 @@ type handler struct {
 	logFile           string
 	searches          searchMemory
 	fullScreen        func()
+	fonts             *fonts.Catalog
 }
 
 type Options struct {
@@ -91,6 +93,7 @@ type Options struct {
 	Version         string
 	Updater         *update.Updater
 	FullScreen      func()
+	Fonts           *fonts.Catalog
 }
 
 func RegisterRoutes(router chi.Router, db *gorm.DB, opts Options) {
@@ -112,6 +115,7 @@ func RegisterRoutes(router chi.Router, db *gorm.DB, opts Options) {
 		version:    opts.Version,
 		updater:    opts.Updater,
 		fullScreen: opts.FullScreen,
+		fonts:      opts.Fonts,
 	}
 	if h.updater == nil {
 		h.updater = update.New(opts.Version, "", nil)
@@ -135,6 +139,8 @@ func RegisterRoutes(router chi.Router, db *gorm.DB, opts Options) {
 		r.Post("/funerals", h.saveDeceased)
 		r.Post("/funerals/{id}", h.saveDeceased)
 		r.Post("/funerals/{id}/reopen", h.reopenDeceased)
+		r.Post("/funerals/{id}/archive", h.archiveDeceased)
+		r.Post("/funerals/{id}/unarchive", h.unarchiveDeceased)
 		r.Post("/funerals/{id}/delete", h.deleteDeceased)
 		r.Post("/funerals/{id}/orders", h.addOrders)
 		r.Post("/funerals/{id}/orders/handover", h.handOverOrders)
@@ -144,6 +150,8 @@ func RegisterRoutes(router chi.Router, db *gorm.DB, opts Options) {
 		r.Post("/funerals/{id}/orders/{order}/delete", h.deleteOrder)
 		r.Post("/funerals/{id}/orders/{order}/restore", h.restoreOrder)
 		r.Post("/funerals/{id}/orders/return", h.returnOrders)
+		r.Post("/funerals/{id}/gregorian", h.startGregorian)
+		r.Post("/funerals/{id}/series/{series}/orders", h.saveSeriesOrders)
 		r.Post("/days/{date}", h.saveFeast)
 		r.Post("/feasts/import", h.importFeasts)
 		r.Post("/settings", h.saveSettings)
@@ -192,6 +200,7 @@ func RegisterRoutes(router chi.Router, db *gorm.DB, opts Options) {
 	router.Get("/register", h.registerPage)
 	router.Get("/register.pdf", h.registerPDF)
 	router.Get("/print", h.printPreview)
+	router.Post("/print/font", h.savePrintFont)
 	router.Handle("/static/*", http.FileServerFS(staticFS))
 }
 
@@ -357,6 +366,7 @@ func (h *handler) week(w http.ResponseWriter, r *http.Request) {
 			if orders, ok := positiveInts(query["orders"]); ok && len(orders) > 0 {
 				f.ComposeOrders = orders
 				f.IsGregorian = true
+				f.IsOutsideParish = query.Get("outside") == "1"
 				f.prefillOrder = true
 			}
 		}
@@ -398,24 +408,55 @@ func (h *handler) week(w http.ResponseWriter, r *http.Request) {
 		return
 	case query.Get("notices") == "1":
 		state.notices = true
-	case len(query["place"]) > 0:
-		placing, deceasedID, err := h.newPlacing(query["place"], start.Format(intentions.DateLayout))
-		switch {
-		case errors.Is(err, errInvalidFuneral), errors.Is(err, errMixedPlacing):
-			http.Error(w, "nieprawidłowe zamówienia do zaplanowania, oczekiwano place=ID zamówień jednego zmarłego", http.StatusBadRequest)
-			return
-		case errors.Is(err, funeral.ErrNotFound):
-			http.Error(w, "nie znaleziono zmarłego", http.StatusNotFound)
-			return
-		case err != nil:
-			log.Printf("error loading orders to place: %v", err)
-			serverError(w)
-			return
-		case placing == nil:
-			http.Redirect(w, r, funeralURL(start.Format(intentions.DateLayout), funeralOpen, deceasedID)+"#z-"+strconv.Itoa(deceasedID), http.StatusSeeOther)
-			return
+	}
+
+	mode, ok := parsePlanMode(query)
+	if !ok {
+		http.Error(w, "nieprawidłowe zamówienia do zaplanowania, oczekiwano place=ID albo greg=ID zamówień jednego zmarłego", http.StatusBadRequest)
+		return
+	}
+	if mode.active() {
+		state.mode = mode
+	}
+	if mode.active() && state.form == nil {
+		week := start.Format(intentions.DateLayout)
+		if len(mode.place) > 0 {
+			placing, deceasedID, err := h.newPlacing(query["place"], week)
+			switch {
+			case errors.Is(err, errInvalidFuneral), errors.Is(err, errMixedPlacing):
+				http.Error(w, "nieprawidłowe zamówienia do zaplanowania, oczekiwano place=ID zamówień jednego zmarłego", http.StatusBadRequest)
+				return
+			case errors.Is(err, funeral.ErrNotFound):
+				http.Error(w, "nie znaleziono zmarłego", http.StatusNotFound)
+				return
+			case err != nil:
+				log.Printf("error loading orders to place: %v", err)
+				serverError(w)
+				return
+			case placing == nil:
+				http.Redirect(w, r, funeralURL(week, funeralOpen, deceasedID)+"#z-"+strconv.Itoa(deceasedID), http.StatusSeeOther)
+				return
+			}
+			state.placing = placing
+		} else {
+			placing, deceasedID, err := h.newGregPlacing(query["greg"], mode.outside, week)
+			switch {
+			case errors.Is(err, errInvalidFuneral), errors.Is(err, errMixedPlacing):
+				http.Error(w, "nieprawidłowe zamówienia do gregorianki, oczekiwano greg=ID zamówień jednego zmarłego", http.StatusBadRequest)
+				return
+			case errors.Is(err, funeral.ErrNotFound):
+				http.Error(w, "nie znaleziono zmarłego", http.StatusNotFound)
+				return
+			case err != nil:
+				log.Printf("error loading orders for a gregorian series: %v", err)
+				serverError(w)
+				return
+			case placing == nil:
+				http.Redirect(w, r, funeralURL(week, funeralOpen, deceasedID)+"#z-"+strconv.Itoa(deceasedID), http.StatusSeeOther)
+				return
+			}
+			state.gregPlacing = placing
 		}
-		state.placing = placing
 	}
 
 	state.saved, _ = strconv.Atoi(query.Get("saved"))
@@ -483,7 +524,9 @@ func (h *handler) printPreview(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	render(w, http.StatusOK, printTemplate, newPrintView(start, list, opts, schedules))
+	view := newPrintView(start, list, opts, schedules)
+	view.Font = h.printFontBar(r)
+	render(w, http.StatusOK, printTemplate, view)
 }
 
 func (h *handler) printSettings(w http.ResponseWriter) (settings.Setting, []masses.Schedule, bool) {
@@ -564,6 +607,7 @@ func (h *handler) pdf(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	opts := pdfOptions{hidden: options.Hidden, day: options.Day, planned: planned}
+	opts.look, _ = h.printLook(setting)
 	if options.Blanks {
 		opts.blanks = options.Lines
 		opts.extra = options.Extra
@@ -604,14 +648,7 @@ func (h *handler) pdf(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	filename := printFileName(start, options)
-	w.Header().Set("Content-Type", "application/pdf")
-	w.Header().Set("Content-Disposition", `inline; filename="`+filename+`"`)
-
-	_, err = buf.WriteTo(w)
-	if err != nil {
-		log.Printf("error writing response: %v", err)
-	}
+	writePDFResponse(w, &buf, printFileName(start, options))
 }
 
 func (h *handler) create(w http.ResponseWriter, r *http.Request) {
@@ -680,7 +717,8 @@ func (h *handler) createEmptyMass(w http.ResponseWriter, r *http.Request) {
 		}
 		h.markOrigin(&form, r.PostForm)
 
-		h.renderWeek(w, http.StatusUnprocessableEntity, start, weekState{form: &form})
+		mode, _ := parsePlanMode(r.PostForm)
+		h.renderWeek(w, http.StatusUnprocessableEntity, start, weekState{form: &form, mode: mode})
 		return
 	}
 
@@ -745,7 +783,8 @@ func (h *handler) delete(w http.ResponseWriter, r *http.Request) {
 		log.Printf("error removing draft of deleted intention %d: %v", intention.ID, err)
 	}
 
-	http.Redirect(w, r, deletedURL(intentions.WeekStart(intention.MassAt), batch), http.StatusSeeOther)
+	_ = r.ParseForm()
+	http.Redirect(w, r, keepMode(deletedURL(intentions.WeekStart(intention.MassAt), batch), r.PostForm), http.StatusSeeOther)
 }
 
 func (h *handler) settingsPage(w http.ResponseWriter, r *http.Request) {
@@ -1139,7 +1178,7 @@ func (h *handler) importFeasts(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	http.Redirect(w, r, "/?week="+start.Format(intentions.DateLayout), http.StatusSeeOther)
+	http.Redirect(w, r, keepMode("/?week="+start.Format(intentions.DateLayout), r.PostForm), http.StatusSeeOther)
 }
 
 func (h *handler) saveFeast(w http.ResponseWriter, r *http.Request) {
@@ -1174,7 +1213,7 @@ func (h *handler) saveFeast(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	http.Redirect(w, r, "/?week="+start.Format(intentions.DateLayout)+"#d-"+date, http.StatusSeeOther)
+	http.Redirect(w, r, keepMode("/?week="+start.Format(intentions.DateLayout)+"#d-"+date, r.PostForm), http.StatusSeeOther)
 }
 
 func (h *handler) clearWeek(w http.ResponseWriter, r *http.Request) {
@@ -1217,7 +1256,7 @@ func (h *handler) clearWeek(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	http.Redirect(w, r, deletedURL(start, batch), http.StatusSeeOther)
+	http.Redirect(w, r, keepMode(deletedURL(start, batch), r.PostForm), http.StatusSeeOther)
 }
 
 func postedWeekStart(r *http.Request) (time.Time, error) {
@@ -1306,7 +1345,7 @@ func (h *handler) createSlots(w http.ResponseWriter, r *http.Request) {
 		log.Printf("error saving selected schedule %d: %v", schedule.ID, err)
 	}
 
-	http.Redirect(w, r, "/?week="+start.Format(intentions.DateLayout), http.StatusSeeOther)
+	http.Redirect(w, r, keepMode("/?week="+start.Format(intentions.DateLayout), r.PostForm), http.StatusSeeOther)
 }
 
 func (h *handler) findIntention(w http.ResponseWriter, idParam string) (intentions.Intention, bool) {
@@ -1592,7 +1631,8 @@ func (h *handler) save(w http.ResponseWriter, r *http.Request, intention intenti
 		}
 		h.markOrigin(&form, r.PostForm)
 
-		h.renderWeek(w, http.StatusUnprocessableEntity, start, weekState{form: &form})
+		mode, _ := parsePlanMode(r.PostForm)
+		h.renderWeek(w, http.StatusUnprocessableEntity, start, weekState{form: &form, mode: mode})
 		return
 	}
 
@@ -1694,7 +1734,7 @@ func (h *handler) save(w http.ResponseWriter, r *http.Request, intention intenti
 				query.Set("back", strconv.Itoa(origin.ID))
 			}
 		}
-		http.Redirect(w, r, "/?"+query.Encode(), http.StatusSeeOther)
+		http.Redirect(w, r, keepMode("/?"+query.Encode(), r.PostForm), http.StatusSeeOther)
 		return
 	}
 
@@ -1707,7 +1747,7 @@ func (h *handler) save(w http.ResponseWriter, r *http.Request, intention intenti
 		return
 	}
 
-	http.Redirect(w, r, fmt.Sprintf("/?week=%s&saved=%d#i-%d", week, intention.ID, intention.ID), http.StatusSeeOther)
+	http.Redirect(w, r, keepMode(fmt.Sprintf("/?week=%s&saved=%d#i-%d", week, intention.ID, intention.ID), r.PostForm), http.StatusSeeOther)
 }
 
 func formErrors(day, massTime string, messages map[string]string, amountErr error) map[string]string {
@@ -1751,6 +1791,8 @@ type weekState struct {
 	fromList     *listOrigin
 	notices      bool
 	placing      *placingView
+	gregPlacing  *gregPlacing
+	mode         planMode
 }
 
 func (h *handler) renderWeek(w http.ResponseWriter, status int, start time.Time, state weekState) {
@@ -1887,6 +1929,19 @@ func (h *handler) renderWeek(w http.ResponseWriter, status int, start time.Time,
 	markSaved(view.Days, state.saved)
 	notices := h.notices(view.Week())
 	view.Placing = state.placing
+	view.GregPlacing = state.gregPlacing
+	view.Mode = state.mode
+	keepModeInWeek(&view, state.mode)
+	if view.Calendar != nil {
+		view.Calendar.keepMode(state.mode)
+	}
+	for i := range view.Days {
+		view.Days[i].FeastURL = withMode(view.Days[i].FeastURL, state.mode)
+	}
+	if view.Feast != nil {
+		view.Feast.CloseURL = withMode(view.Feast.CloseURL, state.mode)
+		view.Feast.Mode = state.mode
+	}
 	if state.notices {
 		view.Notices = &noticesView{
 			List:        notices,
@@ -1898,6 +1953,8 @@ func (h *handler) renderWeek(w http.ResponseWriter, status int, start time.Time,
 	}
 	view.Topbar.Nav = view.railNav(h.now())
 	view.Topbar.Nav.setNotices(notices)
+	view.Topbar.Nav.CalendarURL = withMode(view.Topbar.Nav.CalendarURL, state.mode)
+	view.Topbar.Nav.UpcomingURL = withMode(view.Topbar.Nav.UpcomingURL, state.mode)
 	if !start.Before(intentions.WeekStart(h.now())) {
 		view.FeastsMissing = view.FeastImport == nil
 		if len(schedules) > 0 {
@@ -2171,5 +2228,5 @@ func (h *handler) deleteSeries(w http.ResponseWriter, r *http.Request) {
 	}
 	h.discardDrafts(removed)
 
-	http.Redirect(w, r, deletedURL(start, batch), http.StatusSeeOther)
+	http.Redirect(w, r, keepMode(deletedURL(start, batch), r.PostForm), http.StatusSeeOther)
 }

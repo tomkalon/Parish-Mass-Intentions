@@ -1,0 +1,26 @@
+{{define "printfont"}}
+	<form class="print-fontbar" method="post" action="/print/font" aria-label="Czcionka wydruku">
+		<input type="hidden" name="back" value="{{.Back}}">
+		<span class="print-fontbar-title">Tekst wydruku</span>
+		<select class="print-select print-select-font" id="p-font" name="font" aria-label="Czcionka" data-autosubmit>
+			{{- range .Fonts}}
+			<option value="{{.Value}}"{{with .Style}} style="{{.}}"{{end}}{{if .Selected}} selected{{end}}>{{.Label}}</option>
+			{{- end}}
+		</select>
+		<select class="print-select print-select-scale" id="p-scale" name="scale" aria-label="Wielkość tekstu" data-autosubmit>
+			{{- range .Scales}}
+			<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>
+			{{- end}}
+		</select>
+		{{- if not .IsDefault}}
+		<button class="print-reset" type="submit" name="reset" value="1" title="Wróć do czcionki Liberation Serif i wielkości 100%">
+			<svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8a5 5 0 1 0 1.5-3.6M3 2.5v2.8h2.8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+			Domyślne
+		</button>
+		{{- end}}
+		<noscript><button class="print-reset" type="submit">Zapisz</button></noscript>
+		{{- with .Problem}}
+		<span class="print-font-problem" role="status">{{.}}</span>
+		{{- end}}
+	</form>
+{{- end}}

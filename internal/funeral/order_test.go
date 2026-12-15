@@ -219,3 +219,50 @@ func TestUpdateOrderOnlyWhileNotPlanned(t *testing.T) {
 		t.Errorf("a refused update changed something: %+v", after)
 	}
 }
+
+func TestSetSeriesOrders(t *testing.T) {
+	db := newTestDB(t)
+	now := at(t, "2026-12-03 12:00")
+	jan := newDeceased(t, db, "Jan Kowalski", "2026-11-28", "", now)
+	anna := newDeceased(t, db, "Anna Nowak", "2026-11-28", "", now)
+	if err := AddOrders(db, jan.ID, []Order{{OrderedBy: "od rodziny", Amount: 10000}, {OrderedBy: "od sąsiadów", Amount: 5000}, {OrderedBy: "od chóru", Amount: 2000}, {OrderedBy: "od wnuków"}}, now); err != nil {
+		t.Fatal(err)
+	}
+	if err := AddOrders(db, anna.ID, []Order{{OrderedBy: "od syna"}}, now); err != nil {
+		t.Fatal(err)
+	}
+	pool, _ := Orders(db, jan.ID)
+	if err := TakeOrders(db, jan.ID, []int{pool[0].ID, pool[1].ID}, intentions.Intention{SeriesID: 7}); err != nil {
+		t.Fatal(err)
+	}
+
+	added, removed, err := SetSeriesOrders(db, jan.ID, 7, []int{pool[1].ID, pool[2].ID})
+	if err != nil {
+		t.Fatalf("SetSeriesOrders: %v", err)
+	}
+	if len(added) != 1 || added[0].ID != pool[2].ID || len(removed) != 1 || removed[0].ID != pool[0].ID {
+		t.Fatalf("added %+v, removed %+v", added, removed)
+	}
+	in, _ := SeriesOrders(db, jan.ID, 7)
+	if len(in) != 2 || in[0].ID != pool[1].ID || in[1].ID != pool[2].ID {
+		t.Errorf("series orders = %+v", in)
+	}
+	if o, _ := FindOrder(db, jan.ID, pool[0].ID); !o.InPool() {
+		t.Errorf("removed order is not back in the pool: %+v", o)
+	}
+
+	other, _ := Orders(db, anna.ID)
+	if _, _, err := SetSeriesOrders(db, jan.ID, 7, []int{pool[1].ID, other[0].ID}); !errors.Is(err, ErrOrderTaken) {
+		t.Errorf("adding another deceased's order = %v, want ErrOrderTaken", err)
+	}
+	if err := TakeOrders(db, jan.ID, []int{pool[3].ID}, intentions.Intention{SeriesID: 8}); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := SetSeriesOrders(db, jan.ID, 7, []int{pool[3].ID}); !errors.Is(err, ErrOrderTaken) {
+		t.Errorf("taking an order of another series = %v, want ErrOrderTaken", err)
+	}
+
+	if _, removed, err := SetSeriesOrders(db, jan.ID, 7, nil); err != nil || len(removed) != 2 {
+		t.Errorf("emptying: removed %d, err %v", len(removed), err)
+	}
+}

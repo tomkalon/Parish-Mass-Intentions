@@ -35,6 +35,9 @@
 						{{- if .Schedules}}
 						<form class="schedule-load" method="post" action="/slots">
 							<input type="hidden" name="week" value="{{.Week}}">
+							{{- range $.Mode.Fields}}
+							<input type="hidden" name="{{.Name}}" value="{{.Value}}">
+							{{- end}}
 							<label for="schedule">Porządek mszy</label>
 							<select class="select" id="schedule" name="schedule">
 								{{- range .Schedules}}
@@ -49,6 +52,9 @@
 						{{- end}}
 						<form method="post" action="/feasts/import" data-busy="Pobieram święta…">
 							<input type="hidden" name="week" value="{{.Week}}">
+							{{- range $.Mode.Fields}}
+							<input type="hidden" name="{{.Name}}" value="{{.Value}}">
+							{{- end}}
 							{{- with .FeastImport}}
 							<button class="bar-action feast-done" type="submit" title="{{.Title}}">
 								<span class="bar-action-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4M8.5 15l2.5 2.5 4.5-4.5"/></svg></span>
@@ -87,6 +93,13 @@
 				<span class="placing-icon" aria-hidden="true">{{template "placing-cross"}}</span>
 				<p class="placing-text"><strong>Planujesz Mszę po pogrzebie:</strong> {{.Deceased}} – {{.Order}}{{with .More}} <span class="placing-more">(potem jeszcze {{.}})</span>{{end}}. {{if eq $.Totals.Masses 0}} W tym tygodniu nie ma jeszcze godzin Mszy – wczytaj je w menu „Tydzień” albo użyj „+ Dodaj” przy dniu.{{else}} Kliknij fioletowy plus przy Mszy.{{end}} Strzałkami zmieniasz tydzień.</p>
 				<a class="button placing-end" href="{{.EndURL}}">Zakończ</a>
+			</div>
+			{{- end}}
+			{{- with .GregPlacing}}
+			<div class="toolbar-return placing-bar greg-bar" role="status">
+				<span class="placing-icon" aria-hidden="true">{{template "greg-candle"}}</span>
+				<p class="placing-text"><strong>Gregorianka {{if .Outside}}poza parafią{{else}}w parafii{{end}}:</strong> {{.Deceased}} – {{.Orders}}. {{if eq $.Totals.Masses 0}}W tym tygodniu nie ma jeszcze godzin Mszy – wczytaj je w menu „Tydzień” albo użyj „+ Dodaj” przy dniu.{{else}}Kliknij żółty znicz przy Mszy, od której zaczyna się seria (1/30){{if not .Outside}} – znicze są tylko przy wolnych Mszach{{end}}.{{end}} Strzałkami zmieniasz tydzień.</p>
+				<a class="button placing-end" href="{{.EndURL}}">Anuluj</a>
 			</div>
 			{{- end}}
 		</div>
@@ -134,6 +147,9 @@
 
 		{{- with .Undo}}
 		<form class="week-notice undo-bar" method="post" action="{{.Action}}" role="status">
+			{{- range $.Mode.Fields}}
+			<input type="hidden" name="{{.Name}}" value="{{.Value}}">
+			{{- end}}
 			<span>{{.Text}}</span>
 			<button class="button" type="submit" autofocus>Cofnij</button>
 			<a href="/settings#kosz">Kosz</a>
@@ -197,7 +213,7 @@
 					</div>
 					<div class="day-actions">
 						<a class="button-small day-print" href="{{.PrintURL}}" title="Drukuj intencje z tego dnia" aria-label="Drukuj intencje – {{.Label}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 8.5v-5h10v5M7 17H5a2 2 0 0 1-2-2v-4.5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2V15a2 2 0 0 1-2 2h-2"/><rect x="7" y="13.5" width="10" height="7" rx="1"/></svg></a>
-						<a class="button-small" href="{{if $.Placing}}{{$.Placing.PanelURL $.Week .Date}}{{else}}{{.NewURL}}{{end}}" aria-label="Dodaj intencję – {{.Label}}">+ Dodaj</a>
+						<a class="button-small" href="{{if $.Placing}}{{$.Placing.PanelURL $.Week .Date}}{{else if $.GregPlacing}}{{$.GregPlacing.PanelURL $.Week .Date}}{{else}}{{.NewURL}}{{end}}" aria-label="Dodaj intencję – {{.Label}}">+ Dodaj</a>
 					</div>
 					{{- if or .Stats.Masses .SeriesDue}}
 					<div class="day-meta">
@@ -230,6 +246,23 @@
 							<input type="hidden" name="next" value="{{.}}">
 							{{- end}}
 							<button class="add-mass is-placing" type="submit" title="Zaplanuj tu Mszę po pogrzebie" aria-label="Zaplanuj tu: {{$dayLabel}}, godz. {{.Time}}">{{template "placing-cross"}}</button>
+						</form>
+						{{- end}}
+						{{- else if $.GregPlacing}}
+						{{- with $.GregPlacing.Blocked .}}
+						<span class="add-mass is-greg is-blocked" title="{{.}}">{{template "greg-candle"}}</span>
+						{{- else}}
+						<form class="place-form" method="post" action="{{$.GregPlacing.Action}}">
+							<input type="hidden" name="week" value="{{$.Week}}">
+							<input type="hidden" name="day" value="{{$date}}">
+							<input type="hidden" name="time" value="{{.TimeValue}}">
+							{{- if $.GregPlacing.Outside}}
+							<input type="hidden" name="outside" value="1">
+							{{- end}}
+							{{- range $.GregPlacing.IDs}}
+							<input type="hidden" name="order" value="{{.}}">
+							{{- end}}
+							<button class="add-mass is-greg" type="submit" title="Zacznij tu gregoriankę (1/30)" aria-label="Zacznij gregoriankę: {{$dayLabel}}, godz. {{.Time}}">{{template "greg-candle"}}</button>
 						</form>
 						{{- end}}
 						{{- else}}
@@ -322,6 +355,9 @@
 			<p class="hint">Wszystkie Msze serii trafią do kosza – przez {{$.TrashDays}} dni przywrócisz je razem z serią jednym kliknięciem.</p>
 			<form class="dialog-actions" method="post" action="{{.Action}}">
 				<input type="hidden" name="week" value="{{$.Week}}">
+				{{- range $.Mode.Fields}}
+				<input type="hidden" name="{{.Name}}" value="{{.Value}}">
+				{{- end}}
 				<button class="button button-danger" type="submit">Tak, usuń całą serię</button>
 				<a class="button" href="{{.BackURL}}" data-close autofocus>Wróć</a>
 			</form>
@@ -337,6 +373,9 @@
 			{{- end}}
 			{{- if .AllURL}}
 			<form class="dialog-choices" method="post" action="{{.Action}}">
+				{{- range $.Mode.Fields}}
+				<input type="hidden" name="{{.Name}}" value="{{.Value}}">
+				{{- end}}
 				<div class="dialog-choice">
 					<button class="button button-danger" type="submit" autofocus>{{.OnlyLabel}}</button>
 					<p class="hint">{{.Effect}}</p>
@@ -359,6 +398,9 @@
 			{{- end}}
 			<p class="hint">Intencja trafi do kosza – przez {{$.TrashDays}} dni można ją przywrócić.</p>
 			<form class="dialog-actions" method="post" action="{{.Action}}">
+				{{- range $.Mode.Fields}}
+				<input type="hidden" name="{{.Name}}" value="{{.Value}}">
+				{{- end}}
 				<button class="button button-danger" type="submit" autofocus>Usuń</button>
 				<a class="button" href="{{.CloseURL}}" data-close>Anuluj</a>
 			</form>
@@ -372,6 +414,9 @@
 	<div class="dialog-backdrop">
 		<div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title">
 			<form method="post" action="{{.Action}}">
+				{{- range .Mode.Fields}}
+				<input type="hidden" name="{{.Name}}" value="{{.Value}}">
+				{{- end}}
 				<h2 class="dialog-title" id="dialog-title">Wspomnienie / święto</h2>
 				<p class="dialog-when">{{.Day}}</p>
 				<label class="label" for="feast">Opis dnia</label>
@@ -397,6 +442,9 @@
 			<p class="dialog-content" id="dialog-content">Do usunięcia: {{.Count}}{{if .Placeholders}} (w tym {{.Placeholders}} do uzupełnienia){{end}}. Intencje trafią do kosza – przez {{$.TrashDays}} dni można je przywrócić.</p>
 			<form class="dialog-actions" method="post" action="/clear">
 				<input type="hidden" name="week" value="{{$.Week}}">
+				{{- range $.Mode.Fields}}
+				<input type="hidden" name="{{.Name}}" value="{{.Value}}">
+				{{- end}}
 				<button class="button button-danger" type="submit">Wyczyść tydzień</button>
 				<a class="button" href="{{$.WeekURL}}" data-close autofocus>Anuluj</a>
 			</form>

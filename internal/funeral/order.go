@@ -310,3 +310,61 @@ func uniqueIDs(ids []int) []int {
 
 	return unique
 }
+
+func SeriesOrders(db *gorm.DB, deceasedID, seriesID int) ([]Order, error) {
+	var list []Order
+	err := db.Where("deceased_id = ? AND series_id = ?", deceasedID, seriesID).Order("id").Find(&list).Error
+
+	return list, err
+}
+
+// SetSeriesOrders makes ids the orders paid by the series: orders left out go
+// back to the pool, new ones must come from the pool.
+func SetSeriesOrders(tx *gorm.DB, deceasedID, seriesID int, ids []int) (added, removed []Order, err error) {
+	ids = uniqueIDs(ids)
+	current, err := SeriesOrders(tx, deceasedID, seriesID)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	for _, o := range current {
+		if !slices.Contains(ids, o.ID) {
+			removed = append(removed, o)
+		}
+	}
+	var wanted []int
+	for _, id := range ids {
+		if !slices.ContainsFunc(current, func(o Order) bool { return o.ID == id }) {
+			wanted = append(wanted, id)
+		}
+	}
+
+	if len(wanted) > 0 {
+		err = tx.Where("deceased_id = ? AND id IN ? AND handed_to = '' AND "+unplanned, deceasedID, wanted).Find(&added).Error
+		if err != nil {
+			return nil, nil, err
+		}
+		if len(added) != len(wanted) {
+			return nil, nil, ErrOrderTaken
+		}
+	}
+
+	if len(removed) > 0 {
+		back := make([]int, 0, len(removed))
+		for _, o := range removed {
+			back = append(back, o.ID)
+		}
+		err = tx.Model(&Order{}).Where("id IN ? AND series_id = ?", back, seriesID).Update("series_id", 0).Error
+		if err != nil {
+			return nil, nil, err
+		}
+	}
+	if len(wanted) > 0 {
+		err = tx.Model(&Order{}).Where("id IN ?", wanted).Update("series_id", seriesID).Error
+		if err != nil {
+			return nil, nil, err
+		}
+	}
+
+	return added, removed, nil
+}

@@ -158,3 +158,14 @@ func yearHasIntentions(year int, counts map[string]intentions.DayCount) bool {
 
 	return false
 }
+
+func (c *calendarView) keepMode(mode planMode) {
+	c.PrevURL = withMode(c.PrevURL, mode)
+	c.NextURL = withMode(c.NextURL, mode)
+	c.CloseURL = withMode(c.CloseURL, mode)
+	for i := range c.Months {
+		for j := range c.Months[i].Weeks {
+			c.Months[i].Weeks[j].URL = withMode(c.Months[i].Weeks[j].URL, mode)
+		}
+	}
+}

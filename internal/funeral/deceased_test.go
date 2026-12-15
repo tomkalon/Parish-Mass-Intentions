@@ -212,3 +212,77 @@ func TestUpdateAndDelete(t *testing.T) {
 		t.Errorf("Find after Delete = %v, want ErrNotFound", err)
 	}
 }
+
+func TestArchiveByHand(t *testing.T) {
+	db := newTestDB(t)
+	now := at(t, "2026-12-15 12:00")
+
+	open := newDeceased(t, db, "Jan Kowalski", "2026-12-01", "", at(t, "2026-12-02 10:00"))
+	addMass(t, db, open, "2027-01-10 18:00", false, 0)
+	if err := AddOrders(db, open.ID, []Order{{OrderedBy: "od sąsiadów"}}, now); err != nil {
+		t.Fatal(err)
+	}
+	closed := newDeceased(t, db, "Józef Biel", "2026-06-01", "", at(t, "2026-06-03 09:00"))
+	addMass(t, db, closed, "2026-09-10 18:00", false, 0)
+
+	status := func(id int) Summary {
+		t.Helper()
+		s, err := Load(db, id, now)
+		if err != nil {
+			t.Fatalf("Load(%d): %v", id, err)
+		}
+		return s
+	}
+
+	for _, d := range []Deceased{open, closed} {
+		if err := Archive(db, d.ID, now); err != nil {
+			t.Fatalf("Archive(%s): %v", d.Name, err)
+		}
+		s := status(d.ID)
+		if s.Status != StatusArchived || !s.Manual || !s.ClosedAt.Equal(now) {
+			t.Errorf("%s after Archive = status %v, manual %v, closed %v; want archived by hand now", d.Name, s.Status, s.Manual, s.ClosedAt)
+		}
+	}
+	if s := status(open.ID); s.Pool != 1 || s.Masses != 1 {
+		t.Errorf("archiving changed the list: %d Masses, %d in the pool", s.Masses, s.Pool)
+	}
+
+	if err := Unarchive(db, closed.ID); err != nil {
+		t.Fatalf("Unarchive: %v", err)
+	}
+	if s := status(closed.ID); s.Status != StatusClosed || s.Manual {
+		t.Errorf("after Unarchive = %v manual %v, want back to closed", s.Status, s.Manual)
+	}
+
+	if err := Reopen(db, open.ID, now); err != nil {
+		t.Fatalf("Reopen: %v", err)
+	}
+	if s := status(open.ID); s.Status != StatusOpen || s.Manual {
+		t.Errorf("after Reopen = %v manual %v, want open", s.Status, s.Manual)
+	}
+
+	for name, err := range map[string]error{"Archive": Archive(db, 99, now), "Unarchive": Unarchive(db, 99), "Reopen": Reopen(db, 99, now)} {
+		if !errors.Is(err, ErrNotFound) {
+			t.Errorf("%s(missing) = %v, want ErrNotFound", name, err)
+		}
+	}
+}
+
+func TestDeleteRefusesAListWithOnlyOrders(t *testing.T) {
+	db := newTestDB(t)
+	now := at(t, "2026-12-15 12:00")
+	d := newDeceased(t, db, "Jan Kowalski", "2026-12-01", "", now)
+	if err := AddOrders(db, d.ID, []Order{{OrderedBy: "od sąsiadów"}}, now); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := Delete(db, d.ID); !errors.Is(err, ErrNotEmpty) {
+		t.Errorf("Delete with an order in the pool = %v, want ErrNotEmpty", err)
+	}
+	if _, err := Find(db, d.ID); err != nil {
+		t.Errorf("deceased gone: %v", err)
+	}
+	if err := Delete(db, 99); !errors.Is(err, ErrNotFound) {
+		t.Errorf("Delete(missing) = %v, want ErrNotFound", err)
+	}
+}

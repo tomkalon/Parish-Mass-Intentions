@@ -24,6 +24,9 @@
 			{{- end}}
 
 			<input type="hidden" name="week" value="{{.Week}}">
+			{{- range .Mode.Fields}}
+			<input type="hidden" name="{{.Name}}" value="{{.Value}}">
+			{{- end}}
 			{{- if .FromSearch}}
 			<input type="hidden" name="from" value="search">
 			<div class="form-from-search">

@@ -125,6 +125,7 @@ func (h *handler) receiptPage(w http.ResponseWriter, r *http.Request) {
 			Checked:  data.showAmount && data.amount > 0,
 			Disabled: data.amount == 0,
 		}},
+		Font: h.printFontBar(r),
 	})
 }
 
@@ -148,7 +149,8 @@ func (h *handler) receiptPDF(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var buf bytes.Buffer
-	err = writeReceiptPDF(&buf, view)
+	look, _ := h.printLook(setting)
+	err = writeReceiptPDF(&buf, view, look)
 	if err != nil {
 		log.Printf("error generating the receipt for intention %d: %v", data.intention.ID, err)
 		serverError(w)

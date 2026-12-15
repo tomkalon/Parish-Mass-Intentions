@@ -79,6 +79,7 @@ func (h *handler) registerPage(w http.ResponseWriter, r *http.Request) {
 		BackLabel: "Wróć do wpłat",
 		Note:      "KSIĘGA INTENCJI MSZALNYCH – " + label + " · A4 poziomo",
 		PDFURL:    "/register.pdf?" + paymentsParams(week, p.tab, p.period()),
+		Font:      h.printFontBar(r),
 	})
 }
 
@@ -115,7 +116,8 @@ func (h *handler) registerPDF(w http.ResponseWriter, r *http.Request) {
 	view.Address = setting.Address
 
 	var buf bytes.Buffer
-	err = writeRegisterPDF(&buf, view)
+	look, _ := h.printLook(setting)
+	err = writeRegisterPDF(&buf, view, look)
 	if err != nil {
 		log.Printf("error generating the register pdf: %v", err)
 		serverError(w)

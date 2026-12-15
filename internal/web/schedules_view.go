@@ -30,11 +30,14 @@ type scheduleItem struct {
 type settingsDialog struct {
 	Title    string
 	Text     string
+	Note     string
 	Action   string
 	Button   string
 	Week     string
 	CloseURL string
 	Safe     bool
+	Phrase   string
+	Error    string
 }
 
 func scheduleItems(schedules []masses.Schedule, week string) []scheduleItem {

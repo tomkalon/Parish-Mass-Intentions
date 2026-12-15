@@ -31,6 +31,7 @@
 					<li><a href="#porzadki">Porządki Mszy</a></li>
 					<li><a href="#kosz">Kosz</a></li>
 					<li><a href="#kopia">Kopia danych</a></li>
+					<li><a href="#baza">Baza danych</a></li>
 					<li><a href="#aktualizacje">Aktualizacje</a></li>
 				</ul>
 			</nav>
@@ -294,6 +295,34 @@
 						{{- with .LogFile}}
 						<p class="hint">Dziennik błędów programu: <code class="path">{{.}}</code></p>
 						{{- end}}
+					</div>
+				</section>
+
+				<section class="settings-section database" id="baza" aria-labelledby="database-title">
+					<header class="settings-section-head">
+						<h2 class="settings-heading" id="database-title">Baza danych</h2>
+						<p class="hint">Czyszczenie przed rozpoczęciem pracy i przykładowe dane do nauki programu.</p>
+					</header>
+
+					<div class="settings-sub">
+						<h3 class="settings-subheading">Wyczyść bazę danych</h3>
+						<p class="hint">Usuwa intencje i godziny Mszy, gregorianki, listy „Po pogrzebie” z zamówieniami, kosz i święta. Zostają ustawienia: nazwa i adres parafii, wpłaty, powiadomienia oraz porządki Mszy ze stałymi intencjami. Przed czyszczeniem program zapisze kopię danych (plik .bak w folderze danych).</p>
+						<div class="settings-section-actions">
+							<a class="button button-soft-danger" href="{{.WipeURL}}">Wyczyść bazę danych…</a>
+						</div>
+					</div>
+
+					<div class="settings-sub">
+						<h3 class="settings-subheading">Dane testowe</h3>
+						<p class="hint">Dodaje przykładową parafię: godziny Mszy i intencje od 6 tygodni wstecz do 6 tygodni naprzód, trzy gregorianki, pięć list „Po pogrzebie” z zamówieniami i święta. Tylko do pustej bazy.</p>
+						<div class="settings-section-actions">
+							{{- if .HasRecords}}
+							<button class="button" type="button" disabled>Dodaj dane testowe…</button>
+							<p class="hint">Najpierw wyczyść bazę – dane testowe nie mieszają się z prawdziwymi intencjami.</p>
+							{{- else}}
+							<a class="button" href="{{.DemoURL}}">Dodaj dane testowe…</a>
+							{{- end}}
+						</div>
 					</div>
 				</section>
 

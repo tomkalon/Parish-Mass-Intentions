@@ -92,8 +92,9 @@ type textMeasurer interface {
 }
 
 type pdfLook struct {
-	faces fonts.Faces
-	scale float64
+	faces  fonts.Faces
+	family string
+	scale  float64
 }
 
 type pdfRun struct {
@@ -314,9 +315,15 @@ func (m *gopdfMeasurer) width(text string, font pdfFont, size, spacing float64) 
 }
 
 func layoutWeek(view weekView, opts pdfOptions, m textMeasurer) []pdfPage {
+	days, rangeText := weekDays(view, opts)
+
+	return layoutPrintedDays(layoutHeaderRange(view, rangeText, m), days, m)
+}
+
+func weekDays(view weekView, opts pdfOptions) ([]printedDay, string) {
 	days := printableDays(view, opts)
 	if opts.day.IsZero() {
-		return layoutPrintedDays(layoutHeader(view, m), days, m)
+		return days, weekInWords(view.Start)
 	}
 
 	days = slices.DeleteFunc(days, func(d printedDay) bool {
@@ -326,20 +333,22 @@ func layoutWeek(view weekView, opts pdfOptions, m textMeasurer) []pdfPage {
 		days[i].ruleBelow = false
 	}
 
-	return layoutPrintedDays(layoutHeaderRange(view, rangeInWords(opts.day, opts.day), m), days, m)
+	return days, rangeInWords(opts.day, opts.day)
 }
 
 func layoutPrintedDays(header pdfBlock, days []printedDay, m textMeasurer) []pdfPage {
-	style := scaledStyle(pdfStyles[len(pdfStyles)-1], m)
+	return paginate(header, days, pickStyle(header, days, m), m)
+}
+
+func pickStyle(header pdfBlock, days []printedDay, m textMeasurer) pdfStyle {
 	for _, s := range pdfStyles {
 		s = scaledStyle(s, m)
 		if header.Height+totalHeight(layoutDays(days, s, m)) <= pageContent {
-			style = s
-			break
+			return s
 		}
 	}
 
-	return paginate(header, days, style, m)
+	return scaledStyle(pdfStyles[len(pdfStyles)-1], m)
 }
 
 func scaledStyle(style pdfStyle, m textMeasurer) pdfStyle {
@@ -807,7 +816,9 @@ func layoutParagraph(text string, font pdfFont, size, lineHeight, x, width float
 }
 
 func wrapText(text string, firstWidth, width float64, measure func(string) float64) []string {
-	words := strings.Fields(text)
+	words := strings.FieldsFunc(text, func(r rune) bool {
+		return unicode.IsSpace(r) && r != '\u00a0'
+	})
 	if len(words) == 0 {
 		return []string{""}
 	}

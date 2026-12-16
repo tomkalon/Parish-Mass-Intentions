@@ -1402,54 +1402,6 @@ func (h *handler) funeralPrintPage(w http.ResponseWriter, r *http.Request) {
 		serverError(w)
 		return
 	}
-
-	query := r.URL.Query()
-	week := intentions.NextWeekStart(h.now()).Format(intentions.DateLayout)
-	if day, err := time.ParseInLocation(intentions.DateLayout, query.Get("week"), intentions.TimeZone); err == nil {
-		week = intentions.WeekStart(day).Format(intentions.DateLayout)
-	}
-	opts := parseListOptions(query)
-
-	pdfQuery := url.Values{"set": {"1"}}
-	for name, on := range map[string]bool{"amount": opts.amount, "pool": opts.pool, "handed": opts.handed} {
-		if on {
-			pdfQuery.Set(name, "1")
-		}
-	}
-
-	renderPreview(w, previewView{
-		Title:     "Msze za " + deceasedName(d),
-		BackURL:   funeralURL(week, funeralOpen, id) + "#z-" + strconv.Itoa(id),
-		BackLabel: "Wróć do listy",
-		Note:      "MSZE ZA " + strings.ToUpper(deceasedName(d)) + " · A4 pionowo",
-		PDFURL:    "/funerals/" + strconv.Itoa(id) + "/list.pdf?" + pdfQuery.Encode(),
-		Action:    funeralPrintURL(id),
-		Hidden:    []previewField{{Name: "set", Value: "1"}, {Name: "week", Value: week}},
-		Checks: []previewCheck{
-			{Name: "pool", Label: "Zamówienia bez terminu", Checked: opts.pool},
-			{Name: "handed", Label: "Przekazane poza parafię", Checked: opts.handed},
-			{Name: "amount", Label: "Ofiary", Checked: opts.amount},
-		},
-		Font: h.printFontBar(r),
-	})
-}
-
-func (h *handler) funeralPDF(w http.ResponseWriter, r *http.Request) {
-	id, ok := h.funeralID(w, r)
-	if !ok {
-		return
-	}
-	d, err := funeral.Find(h.db, id)
-	if errors.Is(err, funeral.ErrNotFound) {
-		http.Error(w, "nie znaleziono zmarłego", http.StatusNotFound)
-		return
-	}
-	if err != nil {
-		log.Printf("error loading deceased %d: %v", id, err)
-		serverError(w)
-		return
-	}
-
 	masses, err := funeral.Masses(h.db, id)
 	if err != nil {
 		log.Printf("error loading masses of deceased %d: %v", id, err)
@@ -1459,76 +1411,216 @@ func (h *handler) funeralPDF(w http.ResponseWriter, r *http.Request) {
 	setting, err := settings.Load(h.db)
 	if err != nil {
 		log.Printf("error loading settings: %v", err)
+	}
+
+	query := r.URL.Query()
+	week := intentions.NextWeekStart(h.now()).Format(intentions.DateLayout)
+	if day, err := time.ParseInLocation(intentions.DateLayout, query.Get("week"), intentions.TimeZone); err == nil {
+		week = intentions.WeekStart(day).Format(intentions.DateLayout)
+	}
+	opts := parseListOptions(query, !setting.FuneralGregJoined)
+	series := countSeries(masses)
+	if series == 0 {
+		opts.split = !setting.FuneralGregJoined
+	}
+	if query.Get("set") == "1" && opts.split == setting.FuneralGregJoined {
+		err = settings.SaveFuneralGregJoined(h.db, !opts.split)
+		if err != nil {
+			log.Printf("error saving the gregorian print choice: %v", err)
+		}
+	}
+
+	pdfQuery := url.Values{"set": {"1"}}
+	for name, on := range map[string]bool{"amount": opts.amount, "pool": opts.pool, "handed": opts.handed, "greg": opts.split} {
+		if on {
+			pdfQuery.Set(name, "1")
+		}
+	}
+
+	renderPreview(w, r, previewView{
+		Title:     "Msze za " + deceasedName(d),
+		BackURL:   funeralURL(week, funeralOpen, id) + "#z-" + strconv.Itoa(id),
+		BackLabel: "Wróć do listy",
+		Note:      "MSZE ZA " + strings.ToUpper(deceasedName(d)) + " · A4 pionowo",
+		PDFURL:    "/funerals/" + strconv.Itoa(id) + "/list.pdf?" + pdfQuery.Encode(),
+		Action:    funeralPrintURL(id),
+		Hidden:    []previewField{{Name: "set", Value: "1"}, {Name: "week", Value: week}},
+		Checks: []previewCheck{
+			{Name: "greg", Label: "Gregorianki – każde zamówienie osobno", Checked: opts.split, Disabled: series == 0},
+			{Name: "pool", Label: "Zamówienia bez terminu", Checked: opts.pool},
+			{Name: "handed", Label: "Przekazane poza parafię", Checked: opts.handed},
+			{Name: "amount", Label: "Ofiary", Checked: opts.amount},
+		},
+		DOCX: newDocxSave(r, "/funerals/"+strconv.Itoa(id)+"/list.docx?"+pdfQuery.Encode()),
+		Font: h.printFontBar(r),
+	})
+}
+
+func countSeries(masses []intentions.Intention) int {
+	seen := make(map[int]bool)
+	for _, m := range masses {
+		if m.SeriesID > 0 {
+			seen[m.SeriesID] = true
+		}
+	}
+
+	return len(seen)
+}
+
+func (h *handler) funeralPDF(w http.ResponseWriter, r *http.Request) {
+	view, look, name, ok := h.funeralPrint(w, r)
+	if !ok {
+		return
+	}
+
+	var buf bytes.Buffer
+	err := writeFuneralPDF(&buf, view, look)
+	if err != nil {
+		log.Printf("error generating the list of %s: %v", view.Name, err)
 		serverError(w)
 		return
+	}
+
+	writePDFResponse(w, &buf, name+".pdf")
+}
+
+func (h *handler) funeralDOCX(w http.ResponseWriter, r *http.Request) {
+	view, look, name, ok := h.funeralPrint(w, r)
+	if !ok {
+		return
+	}
+
+	file, err := funeralDOCX(view, look, name+".docx")
+	if err != nil {
+		log.Printf("error generating the docx list of %s: %v", view.Name, err)
+		serverError(w)
+		return
+	}
+
+	h.sendDOCX(w, r, file)
+}
+
+func (h *handler) funeralPrint(w http.ResponseWriter, r *http.Request) (funeralListView, pdfLook, string, bool) {
+	id, ok := h.funeralID(w, r)
+	if !ok {
+		return funeralListView{}, pdfLook{}, "", false
+	}
+	d, err := funeral.Find(h.db, id)
+	if errors.Is(err, funeral.ErrNotFound) {
+		http.Error(w, "nie znaleziono zmarłego", http.StatusNotFound)
+		return funeralListView{}, pdfLook{}, "", false
+	}
+	if err != nil {
+		log.Printf("error loading deceased %d: %v", id, err)
+		serverError(w)
+		return funeralListView{}, pdfLook{}, "", false
+	}
+
+	masses, err := funeral.Masses(h.db, id)
+	if err != nil {
+		log.Printf("error loading masses of deceased %d: %v", id, err)
+		serverError(w)
+		return funeralListView{}, pdfLook{}, "", false
+	}
+	setting, err := settings.Load(h.db)
+	if err != nil {
+		log.Printf("error loading settings: %v", err)
+		serverError(w)
+		return funeralListView{}, pdfLook{}, "", false
 	}
 
 	orders, err := funeral.Orders(h.db, id)
 	if err != nil {
 		log.Printf("error loading orders of deceased %d: %v", id, err)
 		serverError(w)
-		return
+		return funeralListView{}, pdfLook{}, "", false
+	}
+	inSeries, err := funeral.OrdersInSeries(h.db, id)
+	if err != nil {
+		log.Printf("error loading gregorian orders of deceased %d: %v", id, err)
+		serverError(w)
+		return funeralListView{}, pdfLook{}, "", false
 	}
 
-	view := newFuneralListView(d, masses, orders, parseListOptions(r.URL.Query()))
+	view := newFuneralListView(d, masses, orders, inSeries, parseListOptions(r.URL.Query(), !setting.FuneralGregJoined))
 	view.ParishName = setting.ParishName
 	view.Address = setting.Address
-
-	var buf bytes.Buffer
 	look, _ := h.printLook(setting)
-	err = writeFuneralPDF(&buf, view, look)
-	if err != nil {
-		log.Printf("error generating the list of deceased %d: %v", id, err)
-		serverError(w)
-		return
-	}
 
-	writePDFResponse(w, &buf, "msze-za-"+fileSlug(d.Name)+".pdf")
+	return view, look, "msze-za-" + fileSlug(d.Name), true
 }
 
 type listOptions struct {
 	amount bool
 	pool   bool
 	handed bool
+	split  bool
 }
 
-func parseListOptions(query url.Values) listOptions {
+func parseListOptions(query url.Values, split bool) listOptions {
 	if query.Get("set") != "1" {
-		return listOptions{pool: true, handed: true}
+		return listOptions{pool: true, handed: true, split: split}
 	}
 
-	return listOptions{amount: query.Get("amount") == "1", pool: query.Get("pool") == "1", handed: query.Get("handed") == "1"}
+	return listOptions{amount: query.Get("amount") == "1", pool: query.Get("pool") == "1", handed: query.Get("handed") == "1", split: query.Get("greg") == "1"}
 }
 
-func newFuneralListView(d funeral.Deceased, masses []intentions.Intention, orders []funeral.Order, opts listOptions) funeralListView {
+func newFuneralListView(d funeral.Deceased, masses []intentions.Intention, orders []funeral.Order, inSeries map[int][]funeral.Order, opts listOptions) funeralListView {
 	sub := "zm. " + longDate(d.Died())
 	if d.Note != "" {
 		sub += " · " + d.Note
 	}
 
 	view := funeralListView{Name: deceasedName(d), Sub: sub, ShowAmount: opts.amount}
-	for _, e := range groupMasses(masses) {
+	amount := func(g intentions.Grosze) string {
+		if g > 0 {
+			return g.String()
+		}
+		return "—"
+	}
+
+	groups := groupMasses(masses)
+	series, gregorians := 0, 0
+	for _, e := range groups {
+		if e.SeriesID > 0 {
+			gregorians++
+		}
+	}
+	for _, e := range groups {
 		at := e.First.MassAt.In(intentions.TimeZone)
 		row := funeralListRow{
 			When:      strings.ToLower(weekdayShortNames[at.Weekday()]) + ". " + at.Format("2.1.2006") + ", " + clockLabel(at),
 			OrderedBy: e.First.OrderedBy,
-			Amount:    "—",
+			Amount:    amount(e.Amount),
 			Count:     e.Count,
 		}
 		if e.SeriesID > 0 {
+			series++
 			row.When = "Msze gregoriańskie"
+			if opts.split {
+				row.When = gregorianLabel(series, gregorians)
+			}
 			row.Note = seriesSpan(e) + " · " + strconv.Itoa(e.Count) + " z 30"
 		}
 		if e.First.IsOutsideParish {
 			row.Note = strings.TrimPrefix(row.Note+" · poza parafią", " · ")
 			view.Outside += e.Count
 		}
-		if e.Amount > 0 {
-			row.Amount = e.Amount.String()
-			view.Total += e.Amount
-		}
-		view.Rows = append(view.Rows, row)
+		view.Total += e.Amount
 		view.Dated += e.Count
+
+		paid := inSeries[e.SeriesID]
+		if e.SeriesID == 0 || !opts.split || len(paid) == 0 {
+			view.Rows = append(view.Rows, row)
+			continue
+		}
+		for i, o := range paid {
+			part := funeralListRow{When: row.When, OrderedBy: o.OrderedBy, Amount: amount(o.Amount)}
+			if i == 0 {
+				part.Note, part.Count = row.Note, row.Count
+			}
+			view.Rows = append(view.Rows, part)
+		}
 	}
 
 	for _, inPool := range []bool{true, false} {
@@ -1539,7 +1631,7 @@ func newFuneralListView(d funeral.Deceased, masses []intentions.Intention, order
 			if o.InPool() != inPool {
 				continue
 			}
-			row := funeralListRow{OrderedBy: o.OrderedBy, Amount: "—", Note: "termin do ustalenia", Count: 1}
+			row := funeralListRow{OrderedBy: o.OrderedBy, Amount: amount(o.Amount), Note: "termin do ustalenia", Count: 1}
 			if inPool {
 				view.Pool++
 			} else {
@@ -1549,15 +1641,35 @@ func newFuneralListView(d funeral.Deceased, masses []intentions.Intention, order
 				}
 				view.Handed++
 			}
-			if o.Amount > 0 {
-				row.Amount = o.Amount.String()
-				view.Total += o.Amount
-			}
+			view.Total += o.Amount
 			view.Rows = append(view.Rows, row)
 		}
 	}
 
 	return view
+}
+
+func gregorianLabel(n, of int) string {
+	if of < 2 {
+		return "Greg."
+	}
+
+	return "Greg. " + romanNumeral(n)
+}
+
+func romanNumeral(n int) string {
+	var b strings.Builder
+	for _, step := range []struct {
+		value  int
+		symbol string
+	}{{1000, "M"}, {900, "CM"}, {500, "D"}, {400, "CD"}, {100, "C"}, {90, "XC"}, {50, "L"}, {40, "XL"}, {10, "X"}, {9, "IX"}, {5, "V"}, {4, "IV"}, {1, "I"}} {
+		for n >= step.value {
+			b.WriteString(step.symbol)
+			n -= step.value
+		}
+	}
+
+	return b.String()
 }
 
 func fileSlug(name string) string {

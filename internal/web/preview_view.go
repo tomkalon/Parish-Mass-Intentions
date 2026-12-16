@@ -19,6 +19,7 @@ type previewView struct {
 	Hidden    []previewField
 	Checks    []previewCheck
 	Save      *previewSave
+	DOCX      *docxSave
 	Message   string
 	Font      printFontView
 }
@@ -40,7 +41,11 @@ type previewSave struct {
 	Hidden []previewField
 }
 
-func renderPreview(w http.ResponseWriter, view previewView) {
+func renderPreview(w http.ResponseWriter, r *http.Request, view previewView) {
+	if view.Message == "" {
+		view.Message = savedMessage(r)
+	}
+
 	var buf bytes.Buffer
 	err := previewTemplate.Execute(&buf, view)
 	if err != nil {

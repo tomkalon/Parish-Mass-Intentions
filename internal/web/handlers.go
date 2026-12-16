@@ -197,6 +197,16 @@ func RegisterRoutes(router chi.Router, db *gorm.DB, opts Options) {
 		router.Post("/settings/backup/days", h.setBackupDays)
 		router.Post("/backup", h.runBackup)
 		router.Get("/pdf", h.pdf)
+		router.Get("/print.docx", h.weekDOCX)
+		router.Post("/print.docx", h.weekDOCX)
+		router.Get("/print/year.docx", h.yearDOCX)
+		router.Post("/print/year.docx", h.yearDOCX)
+		router.Get("/funerals/{id}/list.docx", h.funeralDOCX)
+		router.Post("/funerals/{id}/list.docx", h.funeralDOCX)
+		router.Get("/intentions/{id}/receipt.docx", h.receiptDOCX)
+		router.Post("/intentions/{id}/receipt.docx", h.receiptDOCX)
+		router.Get("/register.docx", h.registerDOCX)
+		router.Post("/register.docx", h.registerDOCX)
 		router.Get("/intentions/{id}/receipt", h.receiptPage)
 		router.Get("/intentions/{id}/receipt.pdf", h.receiptPDF)
 		router.Get("/print/year", h.yearPrintPage)
@@ -534,6 +544,8 @@ func (h *handler) printPreview(w http.ResponseWriter, r *http.Request) {
 
 	view := newPrintView(start, list, opts, schedules)
 	view.Font = h.printFontBar(r)
+	view.DOCX = newDocxSave(r, view.DOCXURL())
+	view.Message = savedMessage(r)
 	render(w, http.StatusOK, printTemplate, view)
 }
 
@@ -583,36 +595,69 @@ func (h *handler) plannedForPrint(start time.Time, opts printOptions, schedules 
 }
 
 func (h *handler) pdf(w http.ResponseWriter, r *http.Request) {
+	view, opts, name, ok := h.weekPrint(w, r)
+	if !ok {
+		return
+	}
+
+	var buf bytes.Buffer
+	err := writeWeekPDF(&buf, view, opts)
+	if err != nil {
+		log.Printf("error generating pdf for week %s: %v", view.Week(), err)
+		serverError(w)
+		return
+	}
+
+	writePDFResponse(w, &buf, name+".pdf")
+}
+
+func (h *handler) weekDOCX(w http.ResponseWriter, r *http.Request) {
+	view, opts, name, ok := h.weekPrint(w, r)
+	if !ok {
+		return
+	}
+
+	file, err := weekDOCX(view, opts, name+".docx")
+	if err != nil {
+		log.Printf("error generating docx for week %s: %v", view.Week(), err)
+		serverError(w)
+		return
+	}
+
+	h.sendDOCX(w, r, file)
+}
+
+func (h *handler) weekPrint(w http.ResponseWriter, r *http.Request) (weekView, pdfOptions, string, bool) {
 	query := r.URL.Query()
 
 	start, err := h.weekStart(query)
 	if err != nil {
 		http.Error(w, "nieprawidłowa data tygodnia, oczekiwano RRRR-MM-DD", http.StatusBadRequest)
-		return
+		return weekView{}, pdfOptions{}, "", false
 	}
 
 	list, err := intentions.ForWeek(h.db, start)
 	if err != nil {
 		log.Printf("error loading week intention: %v", err)
 		serverError(w)
-		return
+		return weekView{}, pdfOptions{}, "", false
 	}
 
 	setting, schedules, ok := h.printSettings(w)
 	if !ok {
-		return
+		return weekView{}, pdfOptions{}, "", false
 	}
 	options := parsePrintOptions(query, setting.SelectedScheduleID, schedules, hiddenSkip)
 	options.Day, ok = parsePrintDay(query.Get("day"), start)
 	if !ok {
 		http.Error(w, "nieprawidłowy dzień wydruku, oczekiwano RRRR-MM-DD w wybranym tygodniu", http.StatusBadRequest)
-		return
+		return weekView{}, pdfOptions{}, "", false
 	}
 	planned, err := h.plannedForPrint(start, options, schedules)
 	if err != nil {
 		log.Printf("error loading planned masses for week %s: %v", start.Format(intentions.DateLayout), err)
 		serverError(w)
-		return
+		return weekView{}, pdfOptions{}, "", false
 	}
 	opts := pdfOptions{hidden: options.Hidden, day: options.Day, planned: planned}
 	opts.look, _ = h.printLook(setting)
@@ -625,21 +670,21 @@ func (h *handler) pdf(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		log.Printf("error loading week feasts: %v", err)
 		serverError(w)
-		return
+		return weekView{}, pdfOptions{}, "", false
 	}
 
 	setting, err = settings.Load(h.db)
 	if err != nil {
 		log.Printf("error loading settings: %v", err)
 		serverError(w)
-		return
+		return weekView{}, pdfOptions{}, "", false
 	}
 
 	steps, err := gregorian.Steps(h.db, seriesIDs(list))
 	if err != nil {
 		log.Printf("error loading gregorian series steps: %v", err)
 		serverError(w)
-		return
+		return weekView{}, pdfOptions{}, "", false
 	}
 
 	view := newWeekView(start, list)
@@ -648,15 +693,7 @@ func (h *handler) pdf(w http.ResponseWriter, r *http.Request) {
 	view.ParishName = setting.ParishName
 	view.Address = setting.Address
 
-	var buf bytes.Buffer
-	err = writeWeekPDF(&buf, view, opts)
-	if err != nil {
-		log.Printf("error generating pdf for week %s: %v", start.Format(intentions.DateLayout), err)
-		serverError(w)
-		return
-	}
-
-	writePDFResponse(w, &buf, printFileName(start, options))
+	return view, opts, printFileName(start, options), true
 }
 
 func (h *handler) create(w http.ResponseWriter, r *http.Request) {

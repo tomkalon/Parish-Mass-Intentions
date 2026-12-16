@@ -6683,8 +6683,20 @@ a.scal-cell.is-selected:hover {
 	font-size: 14px;
 }
 
-.print-save {
+.print-tools {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: flex-end;
+	gap: 8px 12px;
 	margin-left: auto;
+}
+
+.print-actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
 }
 
 .print-fontbar {
@@ -6758,7 +6770,7 @@ a.scal-cell.is-selected:hover {
 	font-size: 13px;
 }
 
-.print-options + .print-save {
+.print-tools .print-options {
 	margin-left: 0;
 }
 

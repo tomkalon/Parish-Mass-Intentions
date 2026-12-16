@@ -136,6 +136,8 @@ type printView struct {
 	Lines       []searchOption
 	Schedules   []searchOption
 	Font        printFontView
+	DOCX        *docxSave
+	Message     string
 }
 
 func newPrintView(start time.Time, list []intentions.Intention, opts printOptions, schedules []masses.Schedule) printView {
@@ -177,6 +179,10 @@ func sameDay(at, day time.Time) bool {
 
 func (v printView) PDFURL() string {
 	return "/pdf?" + v.Options.query(v.Week())
+}
+
+func (v printView) DOCXURL() string {
+	return "/print.docx?" + v.Options.query(v.Week())
 }
 
 func (v printView) IsDay() bool {
@@ -245,7 +251,7 @@ func printFileName(start time.Time, opts printOptions) string {
 		name += "-do-wpisania"
 	}
 
-	return name + ".pdf"
+	return name
 }
 
 func (v printView) OnlyHidden() bool {

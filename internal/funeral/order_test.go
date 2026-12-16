@@ -2,6 +2,7 @@ package funeral
 
 import (
 	"errors"
+	"slices"
 	"testing"
 
 	"go-parafia/internal/intentions"
@@ -264,6 +265,53 @@ func TestSetSeriesOrders(t *testing.T) {
 
 	if _, removed, err := SetSeriesOrders(db, jan.ID, 7, nil); err != nil || len(removed) != 2 {
 		t.Errorf("emptying: removed %d, err %v", len(removed), err)
+	}
+}
+
+func TestOrdersInSeries(t *testing.T) {
+	db := newTestDB(t)
+	now := at(t, "2026-12-03 12:00")
+	jan := newDeceased(t, db, "Jan Kowalski", "2026-11-28", "", now)
+	anna := newDeceased(t, db, "Anna Nowak", "2026-11-28", "", now)
+	if err := AddOrders(db, jan.ID, []Order{{OrderedBy: "od rodziny"}, {OrderedBy: "od sąsiadów"}, {OrderedBy: "od chóru"}, {OrderedBy: "od wnuków"}, {OrderedBy: "od koleżanek"}}, now); err != nil {
+		t.Fatal(err)
+	}
+	if err := AddOrders(db, anna.ID, []Order{{OrderedBy: "od syna"}}, now); err != nil {
+		t.Fatal(err)
+	}
+	pool, _ := Orders(db, jan.ID)
+	other, _ := Orders(db, anna.ID)
+	for _, take := range []struct {
+		deceased int
+		ids      []int
+		planned  intentions.Intention
+	}{
+		{jan.ID, []int{pool[2].ID, pool[0].ID}, intentions.Intention{SeriesID: 7}},
+		{jan.ID, []int{pool[1].ID}, intentions.Intention{SeriesID: 9}},
+		{jan.ID, []int{pool[3].ID}, intentions.Intention{ID: 40}},
+		{anna.ID, []int{other[0].ID}, intentions.Intention{SeriesID: 7}},
+	} {
+		if err := TakeOrders(db, take.deceased, take.ids, take.planned); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := DeleteOrder(db, jan.ID, pool[4].ID); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := OrdersInSeries(db, jan.ID)
+	if err != nil {
+		t.Fatalf("OrdersInSeries: %v", err)
+	}
+	names := func(list []Order) []string {
+		var out []string
+		for _, o := range list {
+			out = append(out, o.OrderedBy)
+		}
+		return out
+	}
+	if len(got) != 2 || !slices.Equal(names(got[7]), []string{"od rodziny", "od chóru"}) || !slices.Equal(names(got[9]), []string{"od sąsiadów"}) {
+		t.Errorf("orders in series = %v / %v (%d series), want series 7: rodziny, chóru; series 9: sąsiadów", names(got[7]), names(got[9]), len(got))
 	}
 }
 

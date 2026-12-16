@@ -24,3 +24,11 @@
 		{{- end}}
 	</form>
 {{- end}}
+{{- define "docxsave"}}
+{{- with .}}
+<form class="print-save" method="post" action="{{.Action}}">
+	<input type="hidden" name="back" value="{{.Back}}">
+	<button class="button" type="submit" title="Plik do edycji w programie Word lub LibreOffice Writer">Zapisz do DOCX</button>
+</form>
+{{- end}}
+{{- end}}

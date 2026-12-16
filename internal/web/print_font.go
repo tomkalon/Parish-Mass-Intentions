@@ -49,6 +49,7 @@ func (h *handler) printLook(setting settings.Setting) (pdfLook, string) {
 		return look, "Czcionki „" + setting.PrintFont + "” nie da się użyć w PDF – wydruk używa domyślnej."
 	}
 	look.faces = faces
+	look.family = family.Name
 
 	return look, ""
 }
@@ -71,7 +72,7 @@ func (h *handler) printFontBar(r *http.Request) printFontView {
 	_, problem := h.printLook(setting)
 
 	view := printFontView{
-		Back:      r.URL.RequestURI(),
+		Back:      pageURL(r),
 		IsDefault: (setting.PrintFont == "" || setting.PrintFont == builtinFontName) && setting.PrintPercent() == settings.DefaultPrintScale,
 		Problem:   problem,
 		Fonts:     []fontOption{{Label: builtinFontName + " (domyślna)", Selected: setting.PrintFont == "" || setting.PrintFont == builtinFontName}},

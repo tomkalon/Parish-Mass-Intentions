@@ -350,3 +350,35 @@ func TestSavePrintLook(t *testing.T) {
 		}
 	}
 }
+
+func TestSaveFuneralGregJoinedKeepsOtherSettings(t *testing.T) {
+	db := newTestDB(t)
+
+	if got, _ := Load(db); got.FuneralGregJoined {
+		t.Fatal("a new database prints gregorian orders joined, want split by default")
+	}
+	err := SavePrintHidden(db, "only")
+	if err != nil {
+		t.Fatalf("SavePrintHidden: %v", err)
+	}
+	err = SaveFuneralGregJoined(db, true)
+	if err != nil {
+		t.Fatalf("SaveFuneralGregJoined: %v", err)
+	}
+
+	got, err := Load(db)
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if !got.FuneralGregJoined || got.PrintHidden != "only" {
+		t.Errorf("FuneralGregJoined, PrintHidden = %v, %q, want true, only", got.FuneralGregJoined, got.PrintHidden)
+	}
+
+	err = SaveFuneralGregJoined(db, false)
+	if err != nil {
+		t.Fatalf("SaveFuneralGregJoined: %v", err)
+	}
+	if got, _ := Load(db); got.FuneralGregJoined {
+		t.Error("FuneralGregJoined stayed true after saving false")
+	}
+}

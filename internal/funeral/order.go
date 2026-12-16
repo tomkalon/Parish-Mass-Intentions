@@ -324,6 +324,21 @@ func SeriesOrders(db *gorm.DB, deceasedID, seriesID int) ([]Order, error) {
 	return list, err
 }
 
+func OrdersInSeries(db *gorm.DB, deceasedID int) (map[int][]Order, error) {
+	var list []Order
+	err := db.Where("deceased_id = ? AND series_id > 0", deceasedID).Order("id").Find(&list).Error
+	if err != nil {
+		return nil, err
+	}
+
+	bySeries := make(map[int][]Order)
+	for _, o := range list {
+		bySeries[o.SeriesID] = append(bySeries[o.SeriesID], o)
+	}
+
+	return bySeries, nil
+}
+
 // SetSeriesOrders makes ids the orders paid by the series: orders left out go
 // back to the pool, new ones must come from the pool.
 func SetSeriesOrders(tx *gorm.DB, deceasedID, seriesID int, ids []int) (added, removed []Order, err error) {

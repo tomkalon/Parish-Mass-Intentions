@@ -38,6 +38,7 @@ type Setting struct {
 	Theme              string              `json:"theme" gorm:"not null;default:''"`
 	PrintFont          string              `json:"print_font" gorm:"not null;default:''"`
 	PrintScale         int                 `json:"print_scale" gorm:"not null;default:0"`
+	FuneralGregJoined  bool                `json:"funeral_greg_joined" gorm:"not null;default:false"`
 
 	GregorianNoticeOff  bool `json:"gregorian_notice_off" gorm:"not null;default:false"`
 	GregorianNoticeDays int  `json:"gregorian_notice_days" gorm:"not null;default:0"`
@@ -99,6 +100,10 @@ func SaveSchedule(db *gorm.DB, id int) error {
 
 func SavePrintHidden(db *gorm.DB, value string) error {
 	return upsert(db, Setting{PrintHidden: value}, "print_hidden")
+}
+
+func SaveFuneralGregJoined(db *gorm.DB, joined bool) error {
+	return upsert(db, Setting{FuneralGregJoined: joined}, "funeral_greg_joined")
 }
 
 func SaveNotices(db *gorm.DB, setting Setting) error {

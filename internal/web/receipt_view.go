@@ -111,7 +111,7 @@ func (h *handler) receiptPage(w http.ResponseWriter, r *http.Request) {
 		amountLabel += " (brak kwoty)"
 	}
 
-	renderPreview(w, previewView{
+	renderPreview(w, r, previewView{
 		Title:     "Potwierdzenie przyjęcia intencji",
 		BackURL:   editURL(week, id),
 		BackLabel: "Wróć do intencji",
@@ -125,21 +125,55 @@ func (h *handler) receiptPage(w http.ResponseWriter, r *http.Request) {
 			Checked:  data.showAmount && data.amount > 0,
 			Disabled: data.amount == 0,
 		}},
+		DOCX: newDocxSave(r, receiptURL(id)+".docx?"+pdfQuery.Encode()),
 		Font: h.printFontBar(r),
 	})
 }
 
 func (h *handler) receiptPDF(w http.ResponseWriter, r *http.Request) {
-	data, ok := h.loadReceipt(w, r)
+	view, look, name, ok := h.receipt(w, r)
 	if !ok {
 		return
+	}
+
+	var buf bytes.Buffer
+	err := writeReceiptPDF(&buf, view, look)
+	if err != nil {
+		log.Printf("error generating the receipt %s: %v", name, err)
+		serverError(w)
+		return
+	}
+
+	writePDFResponse(w, &buf, name+".pdf")
+}
+
+func (h *handler) receiptDOCX(w http.ResponseWriter, r *http.Request) {
+	view, look, name, ok := h.receipt(w, r)
+	if !ok {
+		return
+	}
+
+	file, err := receiptDOCX(view, look, name+".docx")
+	if err != nil {
+		log.Printf("error generating the docx receipt %s: %v", name, err)
+		serverError(w)
+		return
+	}
+
+	h.sendDOCX(w, r, file)
+}
+
+func (h *handler) receipt(w http.ResponseWriter, r *http.Request) (receiptView, pdfLook, string, bool) {
+	data, ok := h.loadReceipt(w, r)
+	if !ok {
+		return receiptView{}, pdfLook{}, "", false
 	}
 
 	setting, err := settings.Load(h.db)
 	if err != nil {
 		log.Printf("error loading settings: %v", err)
 		serverError(w)
-		return
+		return receiptView{}, pdfLook{}, "", false
 	}
 
 	view := receiptView{
@@ -147,16 +181,8 @@ func (h *handler) receiptPDF(w http.ResponseWriter, r *http.Request) {
 		Address:    setting.Address,
 		Lines:      newReceiptLines(data.intention, data.series, data.showAmount),
 	}
-
-	var buf bytes.Buffer
 	look, _ := h.printLook(setting)
-	err = writeReceiptPDF(&buf, view, look)
-	if err != nil {
-		log.Printf("error generating the receipt for intention %d: %v", data.intention.ID, err)
-		serverError(w)
-		return
-	}
-
 	day := data.intention.MassAt.In(intentions.TimeZone).Format(intentions.DateLayout)
-	writePDFResponse(w, &buf, "potwierdzenie-intencji-"+day+".pdf")
+
+	return view, look, "potwierdzenie-intencji-" + day, true
 }

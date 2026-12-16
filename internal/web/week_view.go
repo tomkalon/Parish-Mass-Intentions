@@ -13,6 +13,7 @@ import (
 
 type weekView struct {
 	Undo        *undoView
+	EditUndo    *editUndoView
 	FeastImport *feastImportView
 	Start       time.Time
 	Range       string

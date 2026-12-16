@@ -286,3 +286,54 @@ func TestDeleteRefusesAListWithOnlyOrders(t *testing.T) {
 		t.Errorf("Delete(missing) = %v, want ErrNotFound", err)
 	}
 }
+
+func TestRenameInMasses(t *testing.T) {
+	db := newTestDB(t)
+	if err := db.AutoMigrate(&seriesRow{}); err != nil {
+		t.Fatal(err)
+	}
+	now := at(t, "2026-12-03 12:00")
+	jan := newDeceased(t, db, "Jan Kowlaski", "2026-11-28", "", now)
+	anna := newDeceased(t, db, "Anna Kowlaski", "2026-11-28", "", now)
+	addMass(t, db, jan, "2026-12-08 18:00", false, 0)
+	addMass(t, db, jan, "2026-12-09 18:00", false, 0)
+	addMass(t, db, anna, "2026-12-10 18:00", false, 0)
+	db.Create(&seriesRow{ID: 7, Content: "+ Jan Kowlaski"})
+	db.Create(&seriesRow{ID: 8, Content: "+ Jan Kowlaski"})
+	db.Model(&intentions.Intention{}).Where("deceased_id = ? AND mass_at > ?", jan.ID, at(t, "2026-12-09 00:00")).Updates(map[string]any{"series_id": 7, "content": "+ Jan Kowlaski w 30. dzień"})
+
+	if n, err := MassesNamed(db, jan.ID, "Jan Kowlaski"); err != nil || n != 2 {
+		t.Fatalf("MassesNamed = %d, %v; want 2", n, err)
+	}
+
+	changed, err := RenameInMasses(db, jan.ID, "Jan Kowlaski", "Jan Kowalski")
+	if err != nil || changed != 2 {
+		t.Fatalf("RenameInMasses = %d, %v; want 2", changed, err)
+	}
+	var masses []intentions.Intention
+	db.Order("mass_at").Find(&masses)
+	want := []string{"+ Jan Kowalski", "+ Jan Kowalski w 30. dzień", "+ Anna Kowlaski"}
+	for i, m := range masses {
+		if m.Content != want[i] {
+			t.Errorf("Mass %d = %q, want %q", i+1, m.Content, want[i])
+		}
+	}
+	var series []seriesRow
+	db.Order("id").Find(&series)
+	if series[0].Content != "+ Jan Kowalski" || series[1].Content != "+ Jan Kowlaski" {
+		t.Errorf("series = %+v, want only Jan's renamed", series)
+	}
+
+	if n, _ := RenameInMasses(db, jan.ID, "Jan Kowalski", "Jan Kowalski"); n != 0 {
+		t.Errorf("renaming to the same name changed %d", n)
+	}
+}
+
+type seriesRow struct {
+	ID      int
+	Content string
+}
+
+func (seriesRow) TableName() string {
+	return "gregorian_series"
+}

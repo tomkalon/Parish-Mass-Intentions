@@ -21,6 +21,9 @@
 
 	<main class="settings"{{if .Dialog}} inert{{end}}>
 		<div class="fixed-head">
+			{{- with .Notice}}
+			<p class="notice" role="status">{{.}}</p>
+			{{- end}}
 			<h1>Stałe intencje</h1>
 			<p class="fixed-schedule">Porządek: <strong>{{.ScheduleName}}</strong></p>
 			<p class="hint">Intencje, które są przy tej Mszy w każdym tygodniu. Program dodaje je do tygodnia razem z godzinami Mszy (przycisk „Wczytaj godziny Mszy”). Ponowne wczytanie ich nie podwaja, a w tygodniu można je zmienić lub usunąć jak każdą intencję.</p>

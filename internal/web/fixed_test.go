@@ -261,7 +261,7 @@ func TestSaveFixedFromForm(t *testing.T) {
 	}
 
 	rec = serveRouter(t, h.db, http.MethodPost, "/settings/schedules/1/fixed/"+strconv.Itoa(want.ID)+"/delete", url.Values{"week": {"2026-11-02"}})
-	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/settings/schedules/1/fixed?week=2026-11-02" {
+	if location := rec.Header().Get("Location"); rec.Code != http.StatusSeeOther || !strings.HasPrefix(location, "/settings/schedules/1/fixed?week=2026-11-02&bak=data-") || !strings.HasSuffix(location, "-przed-usunieciem-stalej-intencji.db.bak") {
 		t.Errorf("delete: status = %d, Location = %q", rec.Code, rec.Header().Get("Location"))
 	}
 	if list := fixedList(t, h.db, 1); list != nil {

@@ -82,6 +82,8 @@ type handler struct {
 	searches          searchMemory
 	fullScreen        func()
 	fonts             *fonts.Catalog
+	submitted         submissions
+	edits             editMemory
 }
 
 type Options struct {
@@ -125,86 +127,89 @@ func RegisterRoutes(router chi.Router, db *gorm.DB, opts Options) {
 		h.backups, _ = backup.Load(db, "")
 	}
 
-	router.Group(func(r chi.Router) {
-		r.Use(h.backups.TrackChanges)
+	router.Group(func(router chi.Router) {
+		router.Use(friendlyErrors)
+		router.Group(func(r chi.Router) {
+			r.Use(h.backups.TrackChanges)
 
-		r.Post("/intentions", h.create)
-		r.Post("/masses", h.createEmptyMass)
-		r.Post("/intentions/{id}", h.update)
-		r.Post("/intentions/{id}/delete", h.delete)
-		r.Post("/slots", h.createSlots)
-		r.Post("/clear", h.clearWeek)
-		r.Post("/trash/{batch}/restore", h.restoreTrash)
-		r.Post("/series/{id}/stop", h.stopSeries)
-		r.Post("/series/{id}/delete", h.deleteSeries)
-		r.Post("/funerals", h.saveDeceased)
-		r.Post("/funerals/{id}", h.saveDeceased)
-		r.Post("/funerals/{id}/reopen", h.reopenDeceased)
-		r.Post("/funerals/{id}/archive", h.archiveDeceased)
-		r.Post("/funerals/{id}/unarchive", h.unarchiveDeceased)
-		r.Post("/funerals/{id}/delete", h.deleteDeceased)
-		r.Post("/funerals/{id}/orders", h.addOrders)
-		r.Post("/funerals/{id}/orders/handover", h.handOverOrders)
-		r.Post("/funerals/{id}/orders/{order}", h.saveOrder)
-		r.Post("/funerals/{id}/orders/{order}/place", h.placeOrder)
-		r.Post("/funerals/{id}/orders/{order}/return", h.returnOrder)
-		r.Post("/funerals/{id}/orders/{order}/delete", h.deleteOrder)
-		r.Post("/funerals/{id}/orders/{order}/restore", h.restoreOrder)
-		r.Post("/funerals/{id}/orders/return", h.returnOrders)
-		r.Post("/funerals/{id}/gregorian", h.startGregorian)
-		r.Post("/funerals/{id}/series/{series}/orders", h.saveSeriesOrders)
-		r.Post("/days/{date}", h.saveFeast)
-		r.Post("/feasts/import", h.importFeasts)
-		r.Post("/settings", h.saveSettings)
-		r.Post("/settings/schedules", h.saveSchedule)
-		r.Post("/settings/schedules/restore", h.restoreSchedules)
-		r.Post("/settings/schedules/{id}", h.saveSchedule)
-		r.Post("/settings/schedules/{id}/delete", h.deleteSchedule)
-		r.Post("/settings/schedules/{id}/fixed", h.saveFixed)
-		r.Post("/settings/schedules/{id}/fixed/{fid}", h.saveFixed)
-		r.Post("/settings/schedules/{id}/fixed/{fid}/delete", h.deleteFixed)
-		r.Post("/settings/import/confirm", h.confirmImport)
-		r.Post("/settings/wipe", h.wipeData)
-		r.Post("/settings/demo", h.seedDemo)
+			r.Post("/intentions", h.create)
+			r.Post("/masses", h.createEmptyMass)
+			r.Post("/intentions/{id}", h.update)
+			r.Post("/intentions/{id}/delete", h.delete)
+			r.Post("/slots", h.createSlots)
+			r.Post("/clear", h.clearWeek)
+			r.Post("/trash/{batch}/restore", h.restoreTrash)
+			r.Post("/series/{id}/stop", h.stopSeries)
+			r.Post("/series/{id}/delete", h.deleteSeries)
+			r.Post("/funerals", h.saveDeceased)
+			r.Post("/funerals/{id}", h.saveDeceased)
+			r.Post("/funerals/{id}/reopen", h.reopenDeceased)
+			r.Post("/funerals/{id}/archive", h.archiveDeceased)
+			r.Post("/funerals/{id}/unarchive", h.unarchiveDeceased)
+			r.Post("/funerals/{id}/delete", h.deleteDeceased)
+			r.Post("/funerals/{id}/orders", h.addOrders)
+			r.Post("/funerals/{id}/orders/handover", h.handOverOrders)
+			r.Post("/funerals/{id}/orders/{order}", h.saveOrder)
+			r.Post("/funerals/{id}/orders/{order}/place", h.placeOrder)
+			r.Post("/funerals/{id}/orders/{order}/return", h.returnOrder)
+			r.Post("/funerals/{id}/orders/{order}/delete", h.deleteOrder)
+			r.Post("/funerals/{id}/orders/{order}/restore", h.restoreOrder)
+			r.Post("/funerals/{id}/orders/return", h.returnOrders)
+			r.Post("/funerals/{id}/gregorian", h.startGregorian)
+			r.Post("/funerals/{id}/series/{series}/orders", h.saveSeriesOrders)
+			r.Post("/days/{date}", h.saveFeast)
+			r.Post("/feasts/import", h.importFeasts)
+			r.Post("/settings", h.saveSettings)
+			r.Post("/settings/schedules", h.saveSchedule)
+			r.Post("/settings/schedules/restore", h.restoreSchedules)
+			r.Post("/settings/schedules/{id}", h.saveSchedule)
+			r.Post("/settings/schedules/{id}/delete", h.deleteSchedule)
+			r.Post("/settings/schedules/{id}/fixed", h.saveFixed)
+			r.Post("/settings/schedules/{id}/fixed/{fid}", h.saveFixed)
+			r.Post("/settings/schedules/{id}/fixed/{fid}/delete", h.deleteFixed)
+			r.Post("/settings/import/confirm", h.confirmImport)
+			r.Post("/settings/wipe", h.wipeData)
+			r.Post("/settings/demo", h.seedDemo)
+		})
+
+		router.Post("/update/check", h.checkUpdate)
+		router.Post("/update/install", h.installUpdate)
+		router.Get("/update", h.updateProgress)
+		router.Get("/update/status", h.updateStatus)
+		router.Post("/draft", h.saveDraft)
+		router.Post("/draft/discard", h.discardDraft)
+		router.Get("/", h.home)
+		router.Get("/start", h.start)
+		router.Get("/theme.css", h.themeCSS)
+		router.Post("/theme", h.saveTheme)
+		router.Get("/open", h.openIntentions)
+		router.Get("/search", h.search)
+		router.Get("/series", h.seriesPage)
+		router.Get("/funerals", h.funeralsPage)
+		router.Get("/payments", h.paymentsPage)
+		router.Get("/settings", h.settingsPage)
+		router.Get("/settings/schedules/new", h.scheduleForm)
+		router.Get("/settings/schedules/{id}", h.scheduleForm)
+		router.Get("/settings/schedules/{id}/fixed", h.fixedPage)
+		router.Post("/settings/export", h.exportData)
+		router.Post("/settings/import", h.importData)
+		router.Post("/settings/backup/dir", h.setBackupDir)
+		router.Post("/settings/backup/days", h.setBackupDays)
+		router.Post("/backup", h.runBackup)
+		router.Get("/pdf", h.pdf)
+		router.Get("/intentions/{id}/receipt", h.receiptPage)
+		router.Get("/intentions/{id}/receipt.pdf", h.receiptPDF)
+		router.Get("/print/year", h.yearPrintPage)
+		router.Get("/pdf/year", h.yearPDF)
+		router.Post("/print/year/save", h.saveYearPDF)
+		router.Get("/funerals/{id}/print", h.funeralPrintPage)
+		router.Get("/funerals/{id}/list.pdf", h.funeralPDF)
+		router.Get("/register", h.registerPage)
+		router.Get("/register.pdf", h.registerPDF)
+		router.Get("/print", h.printPreview)
+		router.Post("/print/font", h.savePrintFont)
+		router.Handle("/static/*", revalidate(http.FileServerFS(staticFS)))
 	})
-
-	router.Post("/update/check", h.checkUpdate)
-	router.Post("/update/install", h.installUpdate)
-	router.Get("/update", h.updateProgress)
-	router.Get("/update/status", h.updateStatus)
-	router.Post("/draft", h.saveDraft)
-	router.Post("/draft/discard", h.discardDraft)
-	router.Get("/", h.home)
-	router.Get("/start", h.start)
-	router.Get("/theme.css", h.themeCSS)
-	router.Post("/theme", h.saveTheme)
-	router.Get("/open", h.openIntentions)
-	router.Get("/search", h.search)
-	router.Get("/series", h.seriesPage)
-	router.Get("/funerals", h.funeralsPage)
-	router.Get("/payments", h.paymentsPage)
-	router.Get("/settings", h.settingsPage)
-	router.Get("/settings/schedules/new", h.scheduleForm)
-	router.Get("/settings/schedules/{id}", h.scheduleForm)
-	router.Get("/settings/schedules/{id}/fixed", h.fixedPage)
-	router.Post("/settings/export", h.exportData)
-	router.Post("/settings/import", h.importData)
-	router.Post("/settings/backup/dir", h.setBackupDir)
-	router.Post("/settings/backup/days", h.setBackupDays)
-	router.Post("/backup", h.runBackup)
-	router.Get("/pdf", h.pdf)
-	router.Get("/intentions/{id}/receipt", h.receiptPage)
-	router.Get("/intentions/{id}/receipt.pdf", h.receiptPDF)
-	router.Get("/print/year", h.yearPrintPage)
-	router.Get("/pdf/year", h.yearPDF)
-	router.Post("/print/year/save", h.saveYearPDF)
-	router.Get("/funerals/{id}/print", h.funeralPrintPage)
-	router.Get("/funerals/{id}/list.pdf", h.funeralPDF)
-	router.Get("/register", h.registerPage)
-	router.Get("/register.pdf", h.registerPDF)
-	router.Get("/print", h.printPreview)
-	router.Post("/print/font", h.savePrintFont)
-	router.Handle("/static/*", revalidate(http.FileServerFS(staticFS)))
 }
 
 func (h *handler) home(w http.ResponseWriter, r *http.Request) {
@@ -817,6 +822,9 @@ func (h *handler) settingsPage(w http.ResponseWriter, r *http.Request) {
 		view.Notice = backupDaysNotice(n)
 	}
 	view.BackupError = backupErrorMessage(query.Get("backup_error"), view.BackupDir)
+	if name := query.Get("bak"); name != "" {
+		view.Notice = backupNotice(name)
+	}
 	if query.Get("wiped") != "" {
 		view.Notice = wipedNotice(query)
 	}
@@ -854,6 +862,7 @@ func (h *handler) settingsPage(w http.ResponseWriter, r *http.Request) {
 		view.Dialog = &settingsDialog{
 			Title:    "Usunąć porządek mszy?",
 			Text:     scheduleDeleteText(schedule),
+			Note:     "Przed usunięciem program zapisze kopię danych (plik .bak w folderze danych).",
 			Action:   "/settings/schedules/" + strconv.Itoa(id) + "/delete",
 			Button:   "Usuń porządek",
 			Week:     view.Week,
@@ -863,6 +872,7 @@ func (h *handler) settingsPage(w http.ResponseWriter, r *http.Request) {
 		view.Dialog = &settingsDialog{
 			Title:    "Przywrócić domyślne porządki?",
 			Text:     "Wszystkie porządki mszy zostaną zastąpione domyślnymi z programu. Własne zmiany w porządkach i stałe intencje przepadną.",
+			Note:     "Przed zmianą program zapisze kopię danych (plik .bak w folderze danych), z której można je odzyskać.",
 			Action:   "/settings/schedules/restore",
 			Button:   "Przywróć domyślne",
 			Week:     view.Week,
@@ -1065,24 +1075,42 @@ func (h *handler) deleteSchedule(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	err = masses.Delete(h.db, id)
+	_, err = masses.Find(h.db, id)
 	if errors.Is(err, masses.ErrScheduleNotFound) {
 		http.Error(w, "nie znaleziono porządku mszy", http.StatusNotFound)
 		return
 	}
+	if err != nil {
+		log.Printf("error loading schedule %d: %v", id, err)
+		serverError(w)
+		return
+	}
+	name, err := h.backupBefore("przed-usunieciem-porzadku")
+	if err != nil {
+		http.Error(w, "nie udało się zapisać kopii danych, więc porządek mszy nie został usunięty", http.StatusInternalServerError)
+		return
+	}
+
+	err = masses.Delete(h.db, id)
 	if err != nil {
 		log.Printf("error deleting schedule %d: %v", id, err)
 		serverError(w)
 		return
 	}
 
-	http.Redirect(w, r, settingsURL(r.PostForm.Get("week"), false)+"#porzadki", http.StatusSeeOther)
+	http.Redirect(w, r, settingsBackupURL(r.PostForm.Get("week"), name)+"#porzadki", http.StatusSeeOther)
 }
 
 func (h *handler) restoreSchedules(w http.ResponseWriter, r *http.Request) {
 	err := r.ParseForm()
 	if err != nil {
 		http.Error(w, "nieprawidłowe dane formularza", http.StatusBadRequest)
+		return
+	}
+
+	name, err := h.backupBefore("przed-przywroceniem-porzadkow")
+	if err != nil {
+		http.Error(w, "nie udało się zapisać kopii danych, więc porządki mszy zostały bez zmian", http.StatusInternalServerError)
 		return
 	}
 
@@ -1093,7 +1121,7 @@ func (h *handler) restoreSchedules(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	http.Redirect(w, r, settingsURL(r.PostForm.Get("week"), false)+"#porzadki", http.StatusSeeOther)
+	http.Redirect(w, r, settingsBackupURL(r.PostForm.Get("week"), name)+"#porzadki", http.StatusSeeOther)
 }
 
 func (h *handler) saveSettings(w http.ResponseWriter, r *http.Request) {
@@ -1252,17 +1280,32 @@ func (h *handler) clearWeek(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	onlyEmpty := r.PostForm.Get("only") == "empty"
 	var batch int64
 	err = h.db.Transaction(func(tx *gorm.DB) error {
 		list, err := intentions.ForWeek(tx, start)
 		if err != nil {
 			return err
 		}
+		if onlyEmpty {
+			list = slices.DeleteFunc(list, func(i intentions.Intention) bool { return !i.IsPlaceholder })
+			if len(list) == 0 {
+				return nil
+			}
+		}
 		batch, err = trash.Move(tx, list, start, h.now())
 		if err != nil {
 			return err
 		}
-		err = intentions.DeleteWeek(tx, start)
+		if onlyEmpty {
+			ids := make([]int, 0, len(list))
+			for _, i := range list {
+				ids = append(ids, i.ID)
+			}
+			err = tx.Delete(&intentions.Intention{}, ids).Error
+		} else {
+			err = intentions.DeleteWeek(tx, start)
+		}
 		if err != nil {
 			return err
 		}
@@ -1398,6 +1441,19 @@ func (h *handler) save(w http.ResponseWriter, r *http.Request, intention intenti
 	if err != nil {
 		http.Error(w, "nieprawidłowe dane formularza", http.StatusBadRequest)
 		return
+	}
+
+	token := r.PostForm.Get("draft_token")
+	isNew := intention.ID == 0
+	before := intentionValues(intention)
+	if isNew {
+		if id, ok := h.submitted.lookup(token); ok {
+			var done intentions.Intention
+			if err := h.db.Limit(1).Find(&done, id).Error; err == nil && done.ID != 0 {
+				h.redirectSaved(w, r, done, r.PostForm.Get("copy") == "1")
+				return
+			}
+		}
 	}
 
 	day := r.PostForm.Get("day")
@@ -1743,8 +1799,20 @@ func (h *handler) save(w http.ResponseWriter, r *http.Request, intention intenti
 		serverError(w)
 		return
 	}
-	h.finishDraft(r.PostForm.Get("draft_token"))
+	h.finishDraft(token)
+	if isNew {
+		h.submitted.remember(token, intention.ID)
+	} else if !copying {
+		var saved intentions.Intention
+		if err := h.db.Limit(1).Find(&saved, intention.ID).Error; err == nil && saved.ID != 0 {
+			h.edits.remember(intention.ID, before, intentionValues(saved))
+		}
+	}
 
+	h.redirectSaved(w, r, intention, copying)
+}
+
+func (h *handler) redirectSaved(w http.ResponseWriter, r *http.Request, intention intentions.Intention, copying bool) {
 	week := intentions.WeekStart(intention.MassAt).Format(intentions.DateLayout)
 	if copying {
 		query := url.Values{}
@@ -1949,6 +2017,9 @@ func (h *handler) renderWeek(w http.ResponseWriter, status int, start time.Time,
 	}
 	view.ImportError = state.importError
 	view.Undo = state.undo
+	if state.undo == nil {
+		view.EditUndo = h.editUndo(state.saved, state.mode)
+	}
 	markSaved(view.Days, state.saved)
 	notices := h.notices(view.Week())
 	view.Placing = state.placing

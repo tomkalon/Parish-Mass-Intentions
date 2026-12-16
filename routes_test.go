@@ -125,3 +125,27 @@ func TestRouterShowsErrorPageWhenDatabaseFails(t *testing.T) {
 		t.Errorf("body = %q, want the Polish error page", rec.Body.String())
 	}
 }
+
+func TestAPIErrorsStayPlain(t *testing.T) {
+	dir := t.TempDir()
+	db, err := database.Open(filepath.Join(dir, "data.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := database.Migrate(db); err != nil {
+		t.Fatal(err)
+	}
+	backups, err := backup.Load(db, filepath.Join(dir, "kopia.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	router := newRouter(db, web.Options{DataDir: dir, Backups: backups})
+
+	req := httptest.NewRequest(http.MethodGet, "/api/intentions/abc", nil)
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, req)
+
+	if rec.Code < 400 || strings.Contains(rec.Body.String(), "<html") {
+		t.Errorf("API error = %d %q, want a plain error for programs", rec.Code, rec.Body.String())
+	}
+}

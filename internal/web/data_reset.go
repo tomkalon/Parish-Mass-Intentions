@@ -35,7 +35,7 @@ func wipeDialog(week, problem string) *settingsDialog {
 	return &settingsDialog{
 		Title:    "Wyczyścić bazę danych?",
 		Text:     "Zostaną usunięte wszystkie intencje i godziny Mszy, gregorianki, listy „Po pogrzebie” z zamówieniami, kosz i święta. Zostaną ustawienia: nazwa i adres parafii, wpłaty, powiadomienia oraz porządki Mszy ze stałymi intencjami.",
-		Note:     "Przed czyszczeniem program zapisze kopię obecnych danych (plik .bak w folderze danych) – z niej można wrócić przez „Importuj dane…”.",
+		Note:     "Przed czyszczeniem program zapisze kopię obecnych danych (plik .bak w folderze danych, a jeśli jest ustawiony – także w folderze kopii) – z niej można wrócić przez „Importuj dane…”.",
 		Action:   "/settings/wipe",
 		Button:   "Wyczyść bazę danych",
 		Week:     week,
@@ -59,6 +59,20 @@ func demoDialog(week, problem string) *settingsDialog {
 	}
 }
 
+func (h *handler) backupBefore(label string) (string, error) {
+	name := "data-" + h.now().In(intentions.TimeZone).Format("2006-01-02-150405") + "-" + label + ".db.bak"
+	err := database.Export(h.db, filepath.Join(h.dataDir, name))
+	if err != nil {
+		log.Printf("error backing up data %s: %v", label, err)
+	}
+
+	return name, err
+}
+
+func backupNotice(name string) string {
+	return "Przed tą zmianą zapisano kopię danych: " + name + " w folderze danych. Wrócisz do niej przez „Importuj dane…”."
+}
+
 func confirmed(r *http.Request, phrase string) bool {
 	return strings.TrimSpace(r.PostForm.Get("confirm")) == phrase
 }
@@ -77,8 +91,7 @@ func (h *handler) wipeData(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	name := "data-" + h.now().In(intentions.TimeZone).Format("2006-01-02-150405") + "-przed-czyszczeniem.db.bak"
-	err = database.Export(h.db, filepath.Join(h.dataDir, name))
+	name, err := h.backupBefore("przed-czyszczeniem")
 	if err != nil {
 		log.Printf("error backing up data before clearing: %v", err)
 		h.renderSettingsWith(w, http.StatusInternalServerError, week, func(view *settingsView) {
@@ -86,6 +99,8 @@ func (h *handler) wipeData(w http.ResponseWriter, r *http.Request) {
 		})
 		return
 	}
+
+	copied := h.copyToBackupFolder()
 
 	cleared, err := database.ClearRecords(h.db)
 	if err != nil {
@@ -105,10 +120,29 @@ func (h *handler) wipeData(w http.ResponseWriter, r *http.Request) {
 		"wd":    {strconv.FormatInt(cleared.Deceased, 10)},
 		"wf":    {strconv.FormatInt(cleared.Feasts, 10)},
 	}
+	if copied != "" {
+		query.Set("wc", copied)
+	}
 	if week != "" {
 		query.Set("week", week)
 	}
 	http.Redirect(w, r, "/settings?"+query.Encode()+"#baza", http.StatusSeeOther)
+}
+
+func (h *handler) copyToBackupFolder() string {
+	dir := h.backups.State().Dir
+	if dir == "" {
+		return ""
+	}
+
+	copied := "intencje-przed-czyszczeniem-" + h.now().In(intentions.TimeZone).Format("2006-01-02-150405") + ".db"
+	err := database.Export(h.db, filepath.Join(dir, copied))
+	if err != nil {
+		log.Printf("error copying the data to the backup folder before clearing: %v", err)
+		return ""
+	}
+
+	return copied
 }
 
 func wipedNotice(query url.Values) string {
@@ -117,12 +151,17 @@ func wipedNotice(query url.Values) string {
 		return n
 	}
 
-	return fmt.Sprintf("Wyczyszczono bazę danych: usunięto %s (z pustymi godzinami Mszy), %s, %s i %s. Kopia sprzed czyszczenia: %s w folderze danych.",
+	text := fmt.Sprintf("Wyczyszczono bazę danych: usunięto %s (z pustymi godzinami Mszy), %s, %s i %s. Kopia sprzed czyszczenia: %s w folderze danych.",
 		countOf(count("wi"), "wpis", "wpisy", "wpisów"),
 		countOf(count("ws"), "gregoriankę", "gregorianki", "gregorianek"),
 		countOf(count("wd"), "listę „Po pogrzebie”", "listy „Po pogrzebie”", "list „Po pogrzebie”"),
 		countOf(count("wf"), "święto", "święta", "świąt"),
 		query.Get("wiped"))
+	if copied := query.Get("wc"); copied != "" {
+		text += " Ta sama kopia jest też w folderze kopii jako " + copied + "."
+	}
+
+	return text
 }
 
 func (h *handler) seedDemo(w http.ResponseWriter, r *http.Request) {

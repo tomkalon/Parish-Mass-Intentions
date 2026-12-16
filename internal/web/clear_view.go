@@ -9,10 +9,15 @@ import (
 type clearView struct {
 	Count        string
 	Placeholders int
+	Total        int
+}
+
+func (v clearView) OnlyEmpty() bool {
+	return v.Placeholders > 0 && v.Placeholders < v.Total
 }
 
 func newClearView(list []intentions.Intention) clearView {
-	view := clearView{Count: intentionsCount(len(list))}
+	view := clearView{Count: intentionsCount(len(list)), Total: len(list)}
 	for _, intention := range list {
 		if intention.IsPlaceholder {
 			view.Placeholders++

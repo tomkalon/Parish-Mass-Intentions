@@ -272,3 +272,12 @@ func settingsURL(week string, saved bool) string {
 
 	return "/settings?" + query.Encode()
 }
+
+func settingsBackupURL(week, name string) string {
+	query := url.Values{"bak": {name}}
+	if week = normalizeWeek(week); week != "" {
+		query.Set("week", week)
+	}
+
+	return "/settings?" + query.Encode()
+}

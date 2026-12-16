@@ -214,18 +214,18 @@ func TestPrintListWithPoolAndHanded(t *testing.T) {
 	}
 
 	preview := serveRouter(t, h.db, http.MethodGet, "/funerals/"+strconv.Itoa(jan.ID)+"/print?week=2026-12-07", nil).Body.String()
-	checkBody(t, preview, `list.pdf?handed=1&amp;pool=1&amp;set=1"`, `Zamówienia bez terminu`, `Przekazane poza parafię`)
+	checkBody(t, preview, `list.pdf?greg=1&amp;handed=1&amp;pool=1&amp;set=1"`, `Zamówienia bez terminu`, `Przekazane poza parafię`)
 
 	masses, _ := funeral.Masses(h.db, jan.ID)
 	orders, _ := funeral.Orders(h.db, jan.ID)
-	all := newFuneralListView(jan, masses, orders, listOptions{amount: true, pool: true, handed: true})
+	all := newFuneralListView(jan, masses, orders, nil, listOptions{amount: true, pool: true, handed: true})
 	if len(all.Rows) != 3 || all.Rows[1].Note != "termin do ustalenia" || all.Rows[1].When != "" || all.Rows[2].Note != "przekazana: o. Paweł, Kraków, 2.12.2026" {
 		t.Fatalf("rows = %+v", all.Rows)
 	}
 	if got, want := all.Summary(), "Razem: 3 Msze (1 z terminem; 1 bez terminu; 1 przekazana innym księżom) · ofiary: 350"+nbsp+"zł."; got != want {
 		t.Errorf("Summary = %q, want %q", got, want)
 	}
-	if dated := newFuneralListView(jan, masses, orders, listOptions{}); len(dated.Rows) != 1 {
+	if dated := newFuneralListView(jan, masses, orders, nil, listOptions{}); len(dated.Rows) != 1 {
 		t.Errorf("without pool and handed: %d rows, want 1", len(dated.Rows))
 	}
 
@@ -319,7 +319,7 @@ func TestComposeGregorianFromPool(t *testing.T) {
 
 	masses, _ := funeral.Masses(h.db, jan.ID)
 	orders, _ := funeral.Orders(h.db, jan.ID)
-	printed := newFuneralListView(jan, masses, orders, listOptions{pool: true, amount: true})
+	printed := newFuneralListView(jan, masses, orders, nil, listOptions{pool: true, amount: true})
 	if len(printed.Rows) != 2 || printed.Rows[0].When != "Msze gregoriańskie" || printed.Rows[0].Note != "8.12 – 9.12.2026 · 2 z 30" {
 		t.Errorf("printed rows = %+v", printed.Rows)
 	}

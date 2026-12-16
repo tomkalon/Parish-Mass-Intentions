@@ -49,7 +49,7 @@ type funeralListRow struct {
 func (v funeralListView) masses() int {
 	total := 0
 	for _, row := range v.Rows {
-		total += max(row.Count, 1)
+		total += row.Count
 	}
 
 	return total

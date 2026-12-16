@@ -6904,6 +6904,24 @@ a.scal-cell.is-selected:hover {
 	list-style: none;
 }
 
+.mass-handed {
+	color: var(--muted);
+	font-size: 13px;
+	font-weight: 600;
+}
+
+.handed-plan-fields {
+	display: grid;
+	grid-template-columns: auto minmax(150px, 200px) auto minmax(110px, 140px);
+	align-items: center;
+	gap: 8px 10px;
+	justify-content: start;
+}
+
+.handed-plan-fields .label {
+	margin: 0;
+}
+
 .series-orders-amount {
 	color: var(--muted);
 }

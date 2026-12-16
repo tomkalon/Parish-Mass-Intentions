@@ -126,7 +126,7 @@ func (h *handler) placeOrder(w http.ResponseWriter, r *http.Request) {
 	}
 
 	order, err := funeral.FindOrder(h.db, id, orderID)
-	if err == nil && !order.InPool() {
+	if err == nil && !order.InPool() && !order.Handed() {
 		err = funeral.ErrOrderTaken
 	}
 	if err != nil {
@@ -139,6 +139,7 @@ func (h *handler) placeOrder(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	outside := order.Handed()
 	var gregorians int64
 	err = h.db.Model(&intentions.Intention{}).
 		Where("mass_at = ? AND is_gregorian = ? AND is_outside_parish = ? AND is_placeholder = ?", massAt, true, false, false).
@@ -148,7 +149,7 @@ func (h *handler) placeOrder(w http.ResponseWriter, r *http.Request) {
 		serverError(w)
 		return
 	}
-	if gregorians > 0 {
+	if gregorians > 0 && !outside {
 		http.Error(w, "na tej Mszy jest gregorianka – powinna być jedyną intencją swojej Mszy, wybierz inną Mszę", http.StatusConflict)
 		return
 	}
@@ -158,12 +159,13 @@ func (h *handler) placeOrder(w http.ResponseWriter, r *http.Request) {
 		accepted = h.today()
 	}
 	input := intentions.Input{
-		MassAt:     massAt.Format(intentions.MassAtLayout),
-		Content:    "+ " + d.Name,
-		IsDeceased: true,
-		Amount:     order.Amount,
-		AcceptedOn: accepted,
-		OrderedBy:  order.OrderedBy,
+		MassAt:          massAt.Format(intentions.MassAtLayout),
+		Content:         "+ " + d.Name,
+		IsOutsideParish: outside,
+		IsDeceased:      true,
+		Amount:          order.Amount,
+		AcceptedOn:      accepted,
+		OrderedBy:       order.OrderedBy,
 	}
 	if err := h.validate.Struct(input); err != nil {
 		messages, _ := intentions.ValidationMessages(err)
@@ -210,5 +212,10 @@ func mapValues(messages map[string]string) []string {
 func placedText(intention intentions.Intention) string {
 	at := intention.MassAt.In(intentions.TimeZone)
 
-	return fmt.Sprintf("Zaplanowano „%s” na %s %s, godz. %s.", intention.OrderedBy, strings.ToLower(weekdayShortNames[at.Weekday()]), at.Format("2.1.2006"), clockLabel(at))
+	where := ""
+	if intention.IsOutsideParish {
+		where = " poza parafią"
+	}
+
+	return fmt.Sprintf("Zaplanowano „%s”%s na %s %s, godz. %s.", intention.OrderedBy, where, strings.ToLower(weekdayShortNames[at.Weekday()]), at.Format("2.1.2006"), clockLabel(at))
 }

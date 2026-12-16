@@ -513,19 +513,27 @@ func TestGregorianDialog(t *testing.T) {
 		`<a class="rail-link toolbar-gregorian is-active" href="/series?week=2026-11-09" title="Msze gregoriańskie – w trakcie: 2">`,
 		`<a class="segmented-item" href="/series?week=2026-11-09" aria-current="page">W trakcie · 2</a>`,
 		`<a class="segmented-item" href="/series?week=2026-11-09&amp;tab=done">Zakończone · 1</a>`,
-		`<li class="series-row is-open" id="s-1">`,
-		`<span class="series-sub">od 27.10.2026 · zwykle 18:00 · ofiara 1`+nbsp+`500`+nbsp+`zł</span>`,
-		`<span class="series-count"><strong>7</strong>/30<span>odprawionych</span></span>`,
+		`<li class="series-row greg-row is-open" id="s-1">`,
+		`<span class="series-tile" role="img" aria-label="7 z 30 odprawionych">`,
+		`<circle class="ring-planned" cx="32" cy="32" r="26" stroke-dasharray="92.6 163.4" transform="rotate(-90 32 32)"/><circle class="ring-done" cx="32" cy="32" r="26" stroke-dasharray="38.1 163.4" transform="rotate(-90 32 32)"/>`,
+		`<span class="series-tile-count" aria-hidden="true"><strong>7</strong><span>z 30</span></span>`,
+		`</svg>&#43; Jan Kowalski</span><span class="series-sub">od 27.10.2026 · zwykle 18:00</span></span>`,
+		`<span class="chip is-next">Następna: pt 13.11 · 18/30</span>`,
+		`<span class="chip">17 zapisanych · koniec ok. 25.11</span>`,
+		`<span class="chip" title="Ofiara za całą serię, wpisana przy 1/30">ofiara 1`+nbsp+`500`+nbsp+`zł</span>`,
+		`<span class="chip">ofiara nie wpisana</span>`,
 		`<span class="series-bar" role="img" aria-label="7 odprawionych, 10 zaplanowanych, 13 do dodania">`,
-		`<span class="series-next">17 zapisanych · koniec ok. 25.11 · następna: <strong>Pt 13.11 (18/30)</strong></span>`,
-		`<a class="button-small" href="/?day=2026-11-13&amp;new=1&amp;time=18%3A00&amp;week=2026-11-09&amp;series=1&amp;from=series&amp;back=1">Dodaj 18/30</a>`,
-		`<a class="series-day done" href="/?edit=1&amp;week=2026-10-26&amp;from=series&amp;back=1" title="1/30 · 27.10 18:00 · odprawiona – kliknij, aby edytować"><b>1</b><span>27.10</span></a>`,
-		`<span class="series-day todo" title="18/30 · 13.11 · do dodania (przewidywana data)"><b>18</b><span>13.11</span></span>`,
-		`<a class="button-small" href="/?edit=1&amp;week=2026-10-26&amp;from=series&amp;back=1" title="Otwórz tydzień pierwszej Mszy i jej edycję – treść, ofiara, poza parafią">Edytuj 1/30</a>`,
-		`<a class="button-small is-danger" href="/series?week=2026-11-09&amp;series=1&amp;stop=1">Przerwij…</a>`,
-		`<a class="button-small" href="/?edit=18&amp;week=2026-10-19&amp;from=series&amp;back=2" title="Otwórz tydzień pierwszej Mszy i jej edycję – treść, ofiara, poza parafią">Edytuj 1/30</a>`,
-		`<a class="button-small is-danger" href="/series?week=2026-11-09&amp;series=2&amp;stop=1">Przerwij…</a>`,
-		`<span class="series-gap">`,
+		`<a class="button button-compact button-accent" href="/?day=2026-11-13&amp;new=1&amp;time=18%3A00&amp;week=2026-11-09&amp;series=1&amp;from=series&amp;back=1">`,
+		`</svg>Dodaj 18/30</a>`,
+		`<a class="series-day done" href="/?edit=1&amp;week=2026-10-26&amp;from=series&amp;back=1" title="1/30 · 27.10 18:00 · odprawiona – kliknij, aby edytować"><b>1/30 · Wt</b><span>27.10</span></a>`,
+		`<span class="series-day todo is-next" title="18/30 · 13.11 · do dodania (przewidywana data)"><b>18/30 · Pt</b><span>13.11</span></span>`,
+		`<span class="series-day todo" title="19/30 · 14.11 · do dodania (przewidywana data)"><b>19/30 · So</b><span>14.11</span></span>`,
+		`<a class="more-menu-item" href="/?edit=1&amp;week=2026-10-26&amp;from=series&amp;back=1" title="Otwórz tydzień pierwszej Mszy i jej edycję – treść, ofiara, poza parafią">`,
+		`<a class="more-menu-item is-danger" href="/series?week=2026-11-09&amp;series=1&amp;stop=1">`,
+		`<a class="more-menu-item" href="/?edit=18&amp;week=2026-10-19&amp;from=series&amp;back=2" title="Otwórz tydzień pierwszej Mszy i jej edycję – treść, ofiara, poza parafią">`,
+		`<a class="more-menu-item is-danger" href="/series?week=2026-11-09&amp;series=2&amp;stop=1">`,
+		`</svg>Przerwij…</a>`,
+		`<span class="chip series-gap">`,
 		`Przerwa 5.11 (po 17/30) – seria się wydłuża</span>`,
 		`<i class="seg planned gap-before"></i>`,
 	)
@@ -535,12 +543,16 @@ func TestGregorianDialog(t *testing.T) {
 
 	closed := getSeries(t, h, "/series?week=2026-11-09&tab=done").Body.String()
 	checkBody(t, closed,
-		`<span class="series-title">&#43; Maria<span class="series-status">zakończona 31.10</span></span>`,
-		`Odprawiono wszystkie 30 Mszy.`,
+		`</svg>&#43; Maria</span><span class="series-sub">2.10 – 31.10.2026</span><span class="series-status">zakończona 31.10</span></span>`,
+		`<span class="series-tile" role="img" aria-label="30 z 30 odprawionych">`,
+		`<circle class="ring-done" cx="32" cy="32" r="26" stroke-dasharray="163.4 163.4" transform="rotate(-90 32 32)"/>`,
 	)
+	if strings.Contains(closed, `button-accent`) || strings.Contains(closed, `Przerwij…`) {
+		t.Error("a finished series offers adding or stopping")
+	}
 
 	jump := getSeries(t, h, "/series?week=2026-11-09&series=3").Body.String()
-	checkBody(t, jump, `<li class="series-row is-open" id="s-3">`, `aria-current="page">Zakończone · 1</a>`)
+	checkBody(t, jump, `<li class="series-row greg-row is-open" id="s-3">`, `aria-current="page">Zakończone · 1</a>`)
 
 	stop := getSeries(t, h, "/series?week=2026-11-09&series=1&stop=1").Body.String()
 	checkBody(t, stop,

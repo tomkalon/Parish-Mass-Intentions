@@ -57,51 +57,70 @@
 		{{- end}}
 		<ul class="series-list">
 			{{- range .Rows}}
-			<li class="series-row{{if .IsOpen}} is-open{{end}}" id="s-{{.ID}}">
-				<a class="series-summary" href="{{.ToggleURL}}" aria-expanded="{{if .IsOpen}}true{{else}}false{{end}}">
-					<span>
-						<span class="series-title">{{.Name}}{{if .Status}}<span class="series-status{{if .IsStopped}} is-stopped{{end}}">{{.Status}}</span>{{end}}</span>
-						<span class="series-sub">{{.Sub}}</span>
-					</span>
-					<span class="series-count"><strong>{{.Done}}</strong>/30<span>odprawionych</span></span>
-					<span class="series-bar" role="img" aria-label="{{.BarLabel}}">
-						{{- range .Segments}}<i class="{{.}}"></i>{{end -}}
-					</span>
-				</a>
-				<div class="series-foot">
-					<span class="series-next">{{.Plan}}{{with .Next}} · następna: <strong>{{.}}</strong>{{end}}</span>
-					{{- with .Gap}}
-					<span class="series-gap"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9.5"/><path d="M12 7.5v5.5M12 16.5v.01"/></svg>{{.}}</span>
-					{{- end}}
-					<span class="series-buttons">
+			<li class="series-row greg-row{{if .IsOpen}} is-open{{end}}" id="s-{{.ID}}">
+				<div class="series-head">
+					<a class="series-summary" href="{{.ToggleURL}}" aria-expanded="{{if .IsOpen}}true{{else}}false{{end}}">
+						<span class="series-tile{{if .IsStopped}} is-stopped{{end}}" role="img" aria-label="{{.Done}} z 30 odprawionych">
+							<svg class="series-ring" width="64" height="64" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><circle class="ring-track" cx="32" cy="32" r="26"/>{{with .RingPlanned}}<circle class="ring-planned" cx="32" cy="32" r="26" stroke-dasharray="{{.}}" transform="rotate(-90 32 32)"/>{{end}}{{with .RingDone}}<circle class="ring-done" cx="32" cy="32" r="26" stroke-dasharray="{{.}}" transform="rotate(-90 32 32)"/>{{end}}</svg>
+							<span class="series-tile-count" aria-hidden="true"><strong>{{.Done}}</strong><span>z 30</span></span>
+						</span>
+						<span class="series-text">
+							<span class="series-name-line"><span class="series-title">{{template "greg-candle"}}{{.Name}}</span><span class="series-sub">{{.Sub}}</span>{{if .Status}}<span class="series-status{{if .IsStopped}} is-stopped{{end}}">{{.Status}}</span>{{end}}</span>
+							<span class="series-chips">
+								{{- with .Next}}
+								<span class="chip is-next">Następna: {{.}}</span>
+								{{- end}}
+								{{- with .Plan}}
+								<span class="chip">{{.}}</span>
+								{{- end}}
+								{{- with .Gap}}
+								<span class="chip series-gap"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9.5"/><path d="M12 7.5v5.5M12 16.5v.01"/></svg>{{.}}</span>
+								{{- end}}
+								{{- if .Paid}}
+								<span class="chip" title="Ofiara za całą serię, wpisana przy 1/30">ofiara {{.Paid}}</span>
+								{{- else}}
+								<span class="chip">ofiara nie wpisana</span>
+								{{- end}}
+							</span>
+						</span>
+					</a>
+					<div class="series-buttons">
 						{{- if .IsOpen}}
-						<a class="button-small button-show" href="{{.ToggleURL}}" aria-expanded="true" aria-label="Zwiń: {{.Name}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 15l6-6 6 6"/></svg>Zwiń</a>
+						<a class="button button-compact button-show" href="{{.ToggleURL}}" aria-expanded="true" aria-label="Zwiń: {{.Name}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 15l6-6 6 6"/></svg>Zwiń</a>
 						{{- else}}
-						<a class="button-small button-show" href="{{.ToggleURL}}" aria-expanded="false" aria-label="Pokaż dni serii: {{.Name}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.3-4.3"/></svg>Pokaż</a>
+						<a class="button button-compact button-show" href="{{.ToggleURL}}" aria-expanded="false" aria-label="Pokaż dni serii: {{.Name}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.3-4.3"/></svg>Pokaż</a>
 						{{- end}}
 						{{- if .AddURL}}
-						<a class="button-small" href="{{.AddURL}}">{{.AddLabel}}</a>
+						<a class="button button-compact button-accent" href="{{.AddURL}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14"/></svg>{{.AddLabel}}</a>
 						{{- end}}
-						{{- with .EditURL}}
-						<a class="button-small" href="{{.}}" title="Otwórz tydzień pierwszej Mszy i jej edycję – treść, ofiara, poza parafią">Edytuj 1/30</a>
+						{{- if or .EditURL .StopURL}}
+						<details class="more-menu" data-menu>
+							<summary class="button button-compact button-more" aria-label="Więcej: {{.Name}}" title="Więcej">{{template "icon-dots"}}</summary>
+							<div class="more-menu-list">
+								{{- with .EditURL}}
+								<a class="more-menu-item" href="{{.}}" title="Otwórz tydzień pierwszej Mszy i jej edycję – treść, ofiara, poza parafią">{{template "icon-edit"}}Edytuj 1/30</a>
+								{{- end}}
+								{{- with .StopURL}}
+								<hr class="more-menu-divider">
+								<a class="more-menu-item is-danger" href="{{.}}">{{template "icon-stop"}}Przerwij…</a>
+								{{- end}}
+							</div>
+						</details>
 						{{- end}}
-						{{- with .StopURL}}
-						<a class="button-small is-danger" href="{{.}}">Przerwij…</a>
-						{{- end}}
-					</span>
+					</div>
 				</div>
+				<span class="series-bar" role="img" aria-label="{{.BarLabel}}">
+					{{- range .Segments}}<i class="{{.}}"></i>{{end -}}
+				</span>
 				{{- if .IsOpen}}
 				<div class="series-days">
 					{{- range .Days}}
 					{{- if .URL}}
-					<a class="{{.Class}}" href="{{.URL}}" title="{{.Title}}"><b>{{.Step}}</b><span>{{.Date}}</span></a>
+					<a class="{{.Class}}" href="{{.URL}}" title="{{.Title}}"><b>{{.Step}}/30 · {{.Weekday}}</b><span>{{.Date}}</span></a>
 					{{- else}}
-					<span class="{{.Class}}" title="{{.Title}}"><b>{{.Step}}</b><span>{{.Date}}</span></span>
+					<span class="{{.Class}}" title="{{.Title}}"><b>{{.Step}}/30 · {{.Weekday}}</b><span>{{.Date}}</span></span>
 					{{- end}}
 					{{- end}}
-				</div>
-				<div class="series-actions">
-					<span>{{if .Paid}}Ofiara: <strong>{{.Paid}}</strong> · wpisana przy 1/30{{else}}Ofiara nie została wpisana{{end}}</span>
 				</div>
 				{{- end}}
 			</li>

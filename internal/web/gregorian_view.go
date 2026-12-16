@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"math"
 	"net/http"
 	"net/url"
 	"slices"
@@ -493,15 +494,34 @@ type seriesRow struct {
 }
 
 type seriesDay struct {
-	Step  int
-	Date  string
-	Class string
-	Title string
-	URL   string
+	Step    int
+	Weekday string
+	Date    string
+	Class   string
+	Title   string
+	URL     string
 }
 
 func (r seriesRow) BarLabel() string {
 	return fmt.Sprintf("%d odprawionych, %d zaplanowanych, %d do dodania", r.Done, r.Count-r.Done, gregorian.Length-r.Count)
+}
+
+const ringLength = 2 * math.Pi * 26
+
+func ringDash(masses int) string {
+	if masses <= 0 {
+		return ""
+	}
+
+	return fmt.Sprintf("%.1f %.1f", ringLength*float64(min(masses, gregorian.Length))/gregorian.Length, ringLength)
+}
+
+func (r seriesRow) RingDone() string {
+	return ringDash(r.Done)
+}
+
+func (r seriesRow) RingPlanned() string {
+	return ringDash(r.Count)
 }
 
 func newGregorianView(q gregorianQuery, current, now time.Time, active []gregorian.Summary, closed closedList) gregorianView {
@@ -587,11 +607,6 @@ func newSeriesRow(s gregorian.Summary, q gregorianQuery, week string, now time.T
 	if s.Series.IsOutsideParish {
 		sub += " · poza parafią"
 	}
-	if row.Paid != "" {
-		sub += " · ofiara " + row.Paid
-	} else {
-		sub += " · ofiara nie wpisana"
-	}
 	row.Sub = sub
 
 	for i := 1; i <= gregorian.Length; i++ {
@@ -613,7 +628,7 @@ func newSeriesRow(s gregorian.Summary, q gregorianQuery, week string, now time.T
 		row.Plan = fmt.Sprintf("%d zapisanych · koniec ok. %s", s.Count(), shortDate(s.End))
 		if !s.NextDay.IsZero() {
 			step := s.Count() + 1
-			row.Next = fmt.Sprintf("%s %s (%d/30)", weekdayShortNames[s.NextDay.Weekday()], shortDate(s.NextDay), step)
+			row.Next = fmt.Sprintf("%s %s · %d/30", strings.ToLower(weekdayShortNames[s.NextDay.Weekday()]), shortDate(s.NextDay), step)
 			row.AddURL = seriesIntentionURL(intentions.WeekStart(s.NextDay).Format(intentions.DateLayout), s.NextDay.Format(intentions.DateLayout), s.NextTime(), s.Series.ID) + back
 			row.AddLabel = fmt.Sprintf("Dodaj %d/30", step)
 		} else {
@@ -628,11 +643,9 @@ func newSeriesRow(s gregorian.Summary, q gregorianQuery, week string, now time.T
 		row.StopURL = gregorianURL(week, seriesActive, s.Series.ID) + "&stop=1"
 	case gregorian.StatusFinished:
 		row.Status = "zakończona " + shortDate(s.Last())
-		row.Plan = "Odprawiono wszystkie 30 Mszy."
 	case gregorian.StatusStopped:
 		row.Status = fmt.Sprintf("przerwana po %d/30", s.Count())
 		row.IsStopped = true
-		row.Plan = fmt.Sprintf("Odprawiono %d z 30.", s.Done)
 	}
 
 	if first := s.FirstID(); first > 0 {
@@ -653,21 +666,27 @@ func newSeriesRow(s gregorian.Summary, q gregorianQuery, week string, now time.T
 			class += " is-today"
 		}
 		row.Days = append(row.Days, seriesDay{
-			Step:  i + 1,
-			Date:  shortDate(m.MassAt),
-			Class: class,
-			Title: fmt.Sprintf("%d/30 · %s %s · %s – kliknij, aby edytować", i+1, shortDate(m.MassAt), clockLabel(m.MassAt), what),
-			URL:   editURL(intentions.WeekStart(m.MassAt).Format(intentions.DateLayout), m.ID) + back,
+			Step:    i + 1,
+			Weekday: weekdayShortNames[m.MassAt.In(intentions.TimeZone).Weekday()],
+			Date:    shortDate(m.MassAt),
+			Class:   class,
+			Title:   fmt.Sprintf("%d/30 · %s %s · %s – kliknij, aby edytować", i+1, shortDate(m.MassAt), clockLabel(m.MassAt), what),
+			URL:     editURL(intentions.WeekStart(m.MassAt).Format(intentions.DateLayout), m.ID) + back,
 		})
 	}
 	if s.Status == gregorian.StatusActive {
 		for i, day := range s.Planned() {
 			step := s.Count() + i + 1
+			class := "series-day todo"
+			if i == 0 {
+				class += " is-next"
+			}
 			row.Days = append(row.Days, seriesDay{
-				Step:  step,
-				Date:  shortDate(day),
-				Class: "series-day todo",
-				Title: fmt.Sprintf("%d/30 · %s · do dodania (przewidywana data)", step, shortDate(day)),
+				Step:    step,
+				Weekday: weekdayShortNames[day.Weekday()],
+				Date:    shortDate(day),
+				Class:   class,
+				Title:   fmt.Sprintf("%d/30 · %s · do dodania (przewidywana data)", step, shortDate(day)),
 			})
 		}
 	}

@@ -48,7 +48,7 @@ var weekTemplate = template.Must(template.ParseFS(templateFS, "templates/week.ht
 
 var searchTemplate = template.Must(template.ParseFS(templateFS, "templates/search.html", "templates/topbar.html", "templates/daystats.html", "templates/badges.html"))
 
-var seriesTemplate = template.Must(template.ParseFS(templateFS, "templates/series.html", "templates/topbar.html"))
+var seriesTemplate = template.Must(template.ParseFS(templateFS, "templates/series.html", "templates/topbar.html", "templates/badges.html"))
 
 var paymentsTemplate = template.Must(template.ParseFS(templateFS, "templates/payments.html", "templates/topbar.html"))
 

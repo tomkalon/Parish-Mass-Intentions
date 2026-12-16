@@ -35,7 +35,7 @@ func TestSeriesCardHasAShowButton(t *testing.T) {
 	id := strconv.Itoa(series.ID)
 
 	closed := getPage(t, h, "/series?week=2026-12-07").Body.String()
-	show := findHref(t, closed, `<a class="button-small button-show" href="([^"]+)" aria-expanded="false" aria-label="Pokaż dni serii: &#43; Anna Nowak">`)
+	show := findHref(t, closed, `<a class="button button-compact button-show" href="([^"]+)" aria-expanded="false" aria-label="Pokaż dni serii: &#43; Anna Nowak">`)
 	if toggle := findHref(t, closed, `<a class="series-summary" href="([^"]+)"`); show != toggle || !regexp.MustCompile(`&series=`+id+`$`).MatchString(show) {
 		t.Errorf("„Pokaż” opens %q, the card opens %q; want both to open the series", show, toggle)
 	}

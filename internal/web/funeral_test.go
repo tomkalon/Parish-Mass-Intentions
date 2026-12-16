@@ -56,7 +56,9 @@ func TestPanelOffersFuneralFields(t *testing.T) {
 
 	plain := getWeek(t, h, "/?week=2026-12-07&new=1").Body.String()
 	checkBody(t, plain,
-		`<label class="checkbox checkbox-funeral"><input type="checkbox" name="funeral" id="funeral-box"> Zamówiona po pogrzebie</label>`,
+		`<div class="kind-sub is-funeral" id="funeral-sub" hidden>`,
+		`<label class="checkbox checkbox-funeral"><input type="checkbox" name="funeral" id="funeral-box"><span class="kind-icon">`,
+		`</span> Zamówiona po pogrzebie</label>`,
 		`<fieldset class="field funeral-fields" id="funeral-fields" hidden>`,
 		`<input type="radio" id="deceased-`+strconv.Itoa(jan.ID)+`" name="deceased_id" value="`+strconv.Itoa(jan.ID)+`" data-name="Jan Kowalski">`,
 		`<span class="series-meta">zm. 28.11.2026 · lat 84 · 1 Msza</span>`,
@@ -65,6 +67,7 @@ func TestPanelOffersFuneralFields(t *testing.T) {
 
 	chosen := getWeek(t, h, "/?week=2026-12-07&new=1&deceased_id="+strconv.Itoa(jan.ID)).Body.String()
 	checkBody(t, chosen,
+		`<div class="kind-sub is-funeral" id="funeral-sub">`,
 		`name="funeral" id="funeral-box" checked>`,
 		`<fieldset class="field funeral-fields" id="funeral-fields">`,
 		`value="`+strconv.Itoa(jan.ID)+`" checked data-name="Jan Kowalski">`,

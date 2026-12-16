@@ -891,6 +891,34 @@ if (funeralBox) {
 	sync();
 }
 
+const kindsForm = document.querySelector(".panel-form");
+if (kindsForm && kindsForm.querySelector("#funeral-sub, #gregorian-sub")) {
+	const deceased = kindsForm.querySelector('input[name="deceased"]');
+	const funeral = kindsForm.querySelector('input[name="funeral"]');
+	const gregorian = kindsForm.querySelector('input[name="gregorian"]');
+	const funeralSub = kindsForm.querySelector("#funeral-sub");
+	const gregorianSub = kindsForm.querySelector("#gregorian-sub");
+	const seriesChosen = () => kindsForm.querySelector('.series-option input[name="series"]:checked:not([value=""])') !== null;
+
+	const refreshKinds = () => {
+		if (funeralSub) {
+			funeralSub.hidden = !(deceased?.checked || funeral?.checked);
+		}
+		if (gregorianSub) {
+			gregorianSub.hidden = !(gregorian?.checked || seriesChosen());
+		}
+	};
+
+	kindsForm.addEventListener("change", (event) => {
+		if (event.target === deceased && !deceased.checked && funeral?.checked && !funeral.disabled) {
+			funeral.checked = false;
+			funeral.dispatchEvent(new Event("change", { bubbles: true }));
+		}
+		refreshKinds();
+	});
+	refreshKinds();
+}
+
 const formatGrosze = (grosze) => {
 	const zl = Math.floor(grosze / 100);
 	const rest = grosze % 100;

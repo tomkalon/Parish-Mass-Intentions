@@ -388,7 +388,11 @@ func TestPanelShowsSeriesPicker(t *testing.T) {
 	body := getWeek(t, h, "/?week=2026-11-09&new=1&day=2026-11-10").Body.String()
 
 	checkBody(t, body,
-		`<legend class="label">Msze gregoriańskie w trakcie</legend>`,
+		`<div class="kind-sub is-gregorian" id="gregorian-sub" hidden>`,
+		`<legend class="label kind-legend"><svg`,
+		`</svg>Msze gregoriańskie w trakcie</legend>`,
+		`<span class="series-name">Nowa seria</span>`,
+		`<span class="series-meta">ta Msza będzie 1/30</span>`,
 		`<input type="radio" id="series-1" name="series" value="1" data-content="&#43; Jan Kowalski" data-time="18:00" data-outside="" data-paid="1`+nbsp+`500`+nbsp+`zł" data-days="2026-11-01,2026-11-02,2026-11-03,2026-11-04,2026-11-05,2026-11-06,2026-11-07,2026-11-08,2026-11-09" data-next="2026-11-10" data-first="2026-11-01">`,
 		`<span class="series-step-big">10/30</span>`,
 		`<span class="series-meta is-due">na ten dzień · 18:00</span>`,
@@ -415,7 +419,8 @@ func TestPanelWithSelectedSeries(t *testing.T) {
 		`required autofocus readonly>&#43; Jan Kowalski</textarea>`,
 		`<p class="hint" id="content-series-hint">Treść i „Poza parafią” pochodzą z serii.`,
 		`<option value="18:00" selected>18:00</option>`,
-		`<input type="checkbox" name="gregorian" checked disabled> Msza gregoriańska`,
+		`<input type="checkbox" name="gregorian" checked disabled><span class="kind-icon">`,
+		`<div class="kind-sub is-gregorian" id="gregorian-sub">`,
 		`<p class="series-paid" id="series-paid">Ofiara za całą serię: <strong>1`+nbsp+`500`+nbsp+`zł</strong> – wpisana przy 1/30.</p>`,
 		`<div class="payment-row" id="amount-row" hidden>`,
 		`<p class="series-hint" id="series-new-hint" hidden>`,
@@ -431,6 +436,7 @@ func TestPanelForNewGregorianSeries(t *testing.T) {
 
 	checkBody(t, body,
 		`<span class="panel-step" id="series-step">gregoriańska 1/30</span>`,
+		`<div class="kind-sub is-gregorian" id="gregorian-sub">`,
 		`<p class="series-hint" id="series-new-hint">`,
 		`<label class="label" for="amount" data-series-label="Ofiara za całą serię (30 Mszy)">Ofiara za całą serię (30 Mszy)</label>`,
 		`<p class="hint" id="amount-once">Płatne <strong>jednorazowo</strong>`,

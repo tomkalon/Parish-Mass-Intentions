@@ -2469,7 +2469,7 @@ func TestEditPanelShowsFlags(t *testing.T) {
 
 	for _, want := range []string{
 		`<input type="checkbox" name="deceased"> Za zmarłych`,
-		`<input type="checkbox" name="gregorian" checked> Msza gregoriańska`,
+		`<input type="checkbox" name="gregorian" checked><span class="kind-icon">`,
 		`<input type="checkbox" name="hidden"> Ukryj na wydruku`,
 	} {
 		if !strings.Contains(body, want) {

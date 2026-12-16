@@ -347,3 +347,34 @@ func status(d Deceased, last, now time.Time) (Status, time.Time) {
 		return StatusClosed, until.In(intentions.TimeZone)
 	}
 }
+
+// MassesNamed counts the Masses of a deceased whose text holds the name.
+func MassesNamed(db *gorm.DB, id int, name string) (int64, error) {
+	var count int64
+	err := db.Model(&intentions.Intention{}).
+		Where("deceased_id = ? AND is_placeholder = ? AND instr(content, ?) > 0", id, false, name).
+		Count(&count).Error
+
+	return count, err
+}
+
+// RenameInMasses puts the new name in place of the old one in the text of
+// the deceased's Masses and of their gregorian series.
+func RenameInMasses(tx *gorm.DB, id int, old, name string) (int64, error) {
+	if old == "" || old == name {
+		return 0, nil
+	}
+
+	err := tx.Table("gregorian_series").
+		Where("id IN (?) AND instr(content, ?) > 0", tx.Model(&intentions.Intention{}).Distinct("series_id").Where("deceased_id = ? AND series_id > 0", id), old).
+		Update("content", gorm.Expr("REPLACE(content, ?, ?)", old, name)).Error
+	if err != nil {
+		return 0, err
+	}
+
+	result := tx.Model(&intentions.Intention{}).
+		Where("deceased_id = ? AND is_placeholder = ? AND instr(content, ?) > 0", id, false, old).
+		Update("content", gorm.Expr("REPLACE(content, ?, ?)", old, name))
+
+	return result.RowsAffected, result.Error
+}

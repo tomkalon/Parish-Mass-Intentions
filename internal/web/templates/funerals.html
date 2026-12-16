@@ -333,6 +333,9 @@
 					<p class="field-error" id="d-note-error">{{.}}</p>
 					{{- end}}
 				</div>
+				{{- if .Renames}}
+				<label class="checkbox"><input type="checkbox" name="rename_masses" value="1"{{if .Rename}} checked{{end}}> Popraw imię i nazwisko także w treści {{.RenamesLabel}} (np. „+ {{.OldName}}”), łącznie z gregoriankami</label>
+				{{- end}}
 				<div class="dialog-actions">
 					<button class="button button-primary" type="submit">Zapisz</button>
 					<a class="button" href="{{.CloseURL}}" data-close>Anuluj</a>

@@ -41,9 +41,6 @@ func (w *problemWriter) Write(b []byte) (int, error) {
 	return w.ResponseWriter.Write(b)
 }
 
-// friendlyErrors turns the one-line plain text errors of the pages into a
-// page with the message and a way back, as the desktop window has no Back
-// button.
 func friendlyErrors(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		pw := &problemWriter{ResponseWriter: w}

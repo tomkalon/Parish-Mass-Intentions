@@ -9,8 +9,6 @@ import (
 
 const submissionMemory = time.Hour
 
-// submissions remembers the forms already saved, so a second click on
-// „Zapisz” (or a resent form) shows the saved record instead of a copy.
 type submissions struct {
 	mu   sync.Mutex
 	done map[string]submission

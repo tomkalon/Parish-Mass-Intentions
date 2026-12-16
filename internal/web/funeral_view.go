@@ -199,6 +199,10 @@ type deceasedForm struct {
 	Errors   map[string]string
 	CloseURL string
 	Today    string
+
+	OldName string
+	Renames int64
+	Rename  bool
 }
 
 type deceasedRow struct {
@@ -617,11 +621,18 @@ func (h *handler) funeralList(q funeralQuery, current time.Time) (funeralView, e
 			for _, s := range all {
 				if s.Deceased.ID == q.open {
 					form.Name, form.Died, form.Note = s.Deceased.Name, s.Deceased.DiedOn, s.Deceased.Note
+					form.OldName = s.Deceased.Name
 				}
 			}
+			form.Renames, err = funeral.MassesNamed(h.db, q.open, form.OldName)
+			if err != nil {
+				return funeralView{}, err
+			}
+			form.Rename = true
 		}
 		if q.values != nil {
 			form.Name, form.Died, form.Note = q.values.Get("name"), q.values.Get("died"), q.values.Get("note")
+			form.Rename = q.values.Get("rename_masses") == "1"
 		}
 		view.Form = form
 	}
@@ -1016,7 +1027,18 @@ func (h *handler) saveDeceased(w http.ResponseWriter, r *http.Request) {
 	if id == 0 {
 		err = funeral.Create(h.db, &d, h.now())
 	} else {
-		err = funeral.Update(h.db, d)
+		err = h.db.Transaction(func(tx *gorm.DB) error {
+			old, err := funeral.Find(tx, id)
+			if err != nil {
+				return err
+			}
+			err = funeral.Update(tx, d)
+			if err != nil || r.PostForm.Get("rename_masses") != "1" {
+				return err
+			}
+			_, err = funeral.RenameInMasses(tx, id, old.Name, d.Name)
+			return err
+		})
 	}
 	if errors.Is(err, funeral.ErrNotFound) {
 		http.Error(w, "nie znaleziono zmarłego", http.StatusNotFound)
@@ -1923,4 +1945,8 @@ func (h *handler) returnOrders(w http.ResponseWriter, r *http.Request) {
 	}
 
 	h.funeralDone(w, r, start, id, funeral.ReturnToPool(h.db, id, ids...))
+}
+
+func (f deceasedForm) RenamesLabel() string {
+	return countOf(int(f.Renames), "zapisanej Mszy", "zapisanych Mszy", "zapisanych Mszy")
 }

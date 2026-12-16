@@ -4298,7 +4298,8 @@ a.badge-gregorian:hover {
 	text-decoration: none;
 }
 
-.series-summary:hover {
+.series-summary:hover,
+.series-row:has(.button-show:hover) .series-summary {
 	background: var(--row-hover);
 }
 
@@ -4553,6 +4554,7 @@ a.series-day:hover {
 }
 
 .funeral-summary:hover .death-sheet,
+.funeral-row:has(.button-show:hover) .death-sheet,
 .funeral-row.is-open .death-sheet {
 	box-shadow: 0 0 0 2px var(--accent);
 }
@@ -4727,6 +4729,23 @@ a.series-day:hover {
 	padding: 0 11px;
 }
 
+.button-show {
+	border-color: var(--sky-muted);
+	color: var(--accent);
+	font-weight: 700;
+}
+
+.button-show:hover {
+	border-color: var(--accent);
+	background: var(--accent-soft);
+}
+
+.series-row.is-open .button-show,
+.funeral-row.is-open .button-show {
+	border-color: var(--accent);
+	background: var(--accent-soft);
+}
+
 .more-menu {
 	position: relative;
 }
@@ -4838,11 +4857,13 @@ a.series-day:hover {
 }
 
 .funeral-row:has(.funeral-summary:hover),
+.funeral-row:has(.button-show:hover),
 .funeral-row.is-open {
 	border-color: var(--accent);
 }
 
-.funeral-row:has(.funeral-summary:hover) {
+.funeral-row:has(.funeral-summary:hover),
+.funeral-row:has(.button-show:hover) {
 	box-shadow: 0 2px 12px color-mix(in srgb, var(--shadow) 10%, transparent);
 }
 

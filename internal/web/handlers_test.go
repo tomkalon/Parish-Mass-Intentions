@@ -324,6 +324,9 @@ func TestStaticFiles(t *testing.T) {
 	if got, want := rec.Header().Get("Content-Type"), "text/css; charset=utf-8"; got != want {
 		t.Errorf("Content-Type = %q, want %q", got, want)
 	}
+	if got := rec.Header().Get("Cache-Control"); got != "no-cache" {
+		t.Errorf("Cache-Control = %q, want no-cache so an update never shows old styles", got)
+	}
 	if !strings.Contains(rec.Body.String(), "--accent: #1E5FD0;") {
 		t.Error("app.css does not contain the --accent token")
 	}

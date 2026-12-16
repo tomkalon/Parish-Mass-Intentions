@@ -61,29 +61,46 @@
 			{{- range .Rows}}
 			{{- $row := .}}
 			<li class="series-row funeral-row{{if .IsOpen}} is-open{{end}}" id="z-{{.ID}}">
-				<a class="funeral-summary" href="{{.ToggleURL}}" aria-expanded="{{if .IsOpen}}true{{else}}false{{end}}">
-					<span class="series-title">{{.Name}}{{with .Status}}<span class="series-status">{{.}}</span>{{end}}</span>
-					<span class="series-sub">{{.Sub}}</span>
-					<span class="funeral-counts">{{.Counts}}{{with .Amount}} · ofiary {{.}}{{end}}</span>
-				</a>
-				<div class="series-foot">
-					<span class="series-buttons">
-						<a class="button-small" href="{{.AddURL}}">+ Dodaj Mszę</a>
-						<a class="button-small" href="{{.PrintURL}}">Drukuj listę</a>
-						<a class="button-small" href="{{.EditURL}}">Zmień dane</a>
-						{{- with .ReopenAction}}
-						<form method="post" action="{{.}}"><input type="hidden" name="week" value="{{$.Week}}"><button class="button-small" type="submit">Otwórz ponownie</button></form>
-						{{- end}}
-						{{- with .Unarchive}}
-						<form method="post" action="{{.}}"><input type="hidden" name="week" value="{{$.Week}}"><button class="button-small" type="submit">Przywróć z archiwum</button></form>
-						{{- end}}
-						{{- with .ArchiveURL}}
-						<a class="button-small" href="{{.}}">Do archiwum…</a>
-						{{- end}}
-						{{- with .DeleteURL}}
-						<a class="button-small is-danger" href="{{.}}">Usuń…</a>
-						{{- end}}
-					</span>
+				<div class="funeral-head">
+					<a class="funeral-summary" href="{{.ToggleURL}}" aria-expanded="{{if .IsOpen}}true{{else}}false{{end}}">
+						<span class="death-sheet is-{{.SheetStatus}}" aria-hidden="true">
+							<span class="death-sheet-band">ZM.</span>
+							<span class="death-sheet-day">{{.SheetDay}}</span>
+							<span class="death-sheet-month">{{.SheetMonth}}</span>
+							<span class="death-sheet-arrow"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" focusable="false">{{if .IsOpen}}<path d="M6 9l6 6 6-6"/>{{else}}<path d="M9 6l6 6-6 6"/>{{end}}</svg></span>
+						</span>
+						<span class="funeral-summary-text">
+							<span class="funeral-name-line"><span class="series-title">{{.Name}}</span><span class="series-sub">{{.Sub}}</span>{{with .Status}}<span class="series-status">{{.}}</span>{{end}}</span>
+							<span class="funeral-chips">
+								{{- range .Chips}}
+								<span class="chip{{with .Kind}} is-{{.}}{{end}}">{{if eq .Kind "gregorian"}}{{template "greg-candle"}}{{end}}{{.Text}}</span>
+								{{- end}}
+							</span>
+						</span>
+					</a>
+					<div class="funeral-actions">
+						<a class="button button-compact button-accent" href="{{.AddURL}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14"/></svg>Dodaj Mszę</a>
+						<a class="button button-compact" href="{{.PrintURL}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 8.5v-5h10v5M7 17H5a2 2 0 0 1-2-2v-4.5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2V15a2 2 0 0 1-2 2h-2"/><rect x="7" y="13.5" width="10" height="7" rx="1"/></svg>Drukuj listę</a>
+						<details class="more-menu" data-menu>
+							<summary class="button button-compact button-more" aria-label="Więcej: {{.Name}}" title="Więcej"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></summary>
+							<div class="more-menu-list">
+								<a class="more-menu-item" href="{{.EditURL}}">{{template "icon-edit"}}Zmień dane</a>
+								{{- with .ReopenAction}}
+								<form method="post" action="{{.}}"><input type="hidden" name="week" value="{{$.Week}}"><button class="more-menu-item" type="submit">{{template "icon-reopen"}}Otwórz ponownie</button></form>
+								{{- end}}
+								{{- with .Unarchive}}
+								<form method="post" action="{{.}}"><input type="hidden" name="week" value="{{$.Week}}"><button class="more-menu-item" type="submit">{{template "icon-reopen"}}Przywróć z archiwum</button></form>
+								{{- end}}
+								{{- with .ArchiveURL}}
+								<a class="more-menu-item" href="{{.}}">{{template "icon-archive"}}Do archiwum…</a>
+								{{- end}}
+								{{- with .DeleteURL}}
+								<hr class="more-menu-divider">
+								<a class="more-menu-item is-danger" href="{{.}}">{{template "icon-trash"}}Usuń…</a>
+								{{- end}}
+							</div>
+						</details>
+					</div>
 				</div>
 				{{- with .DeleteConfirm}}
 				{{template "confirm-box" .}}
@@ -93,11 +110,12 @@
 				{{- end}}
 				{{- if .IsOpen}}
 				{{- if .Masses}}
+				<h3 class="funeral-pool-title funeral-section-title">Msze z terminem <span>· {{.MassesLabel}}</span></h3>
 				<table class="payments-table funeral-masses">
 					<thead><tr><th scope="col" class="num list-nr">Nr</th><th scope="col">Termin</th><th scope="col">Od kogo</th><th scope="col" class="num">Ofiara</th><th scope="col" class="num"><span class="visually-hidden">Akcje</span></th></tr></thead>
 					<tbody>
 						{{- range .Masses}}
-						<tr{{if or .Done .Series}} class="{{if .Done}}is-done{{end}}{{if and .Done .Series}} {{end}}{{if .Series}}is-gregorian{{end}}"{{end}}><td class="num list-nr">{{.Number}}.</td><th scope="row">{{if .Series}}<span class="greg-mark" aria-hidden="true">{{template "greg-candle"}}</span>{{end}}{{.When}}{{if .Outside}} <span class="badge badge-outside">poza parafią</span>{{end}}{{with .HandedTo}} <span class="mass-handed">przekazana: {{.}}</span>{{end}}</th><td>{{.OrderedBy}}</td><td class="num">{{with .Amount}}{{.}}{{else}}—{{end}}</td><td class="num">{{with .OrdersURL}}<a class="link-action" href="{{.}}">Zamówienia</a> {{end}}<a class="link-action" href="{{.URL}}">{{if .Series}}Pokaż serię{{else}}Edytuj{{end}}</a></td></tr>
+						<tr{{if or .Done .Series}} class="{{if .Done}}is-done{{end}}{{if and .Done .Series}} {{end}}{{if .Series}}is-gregorian{{end}}"{{end}}><td class="num list-nr">{{.Number}}.</td><th scope="row">{{if .Series}}<span class="greg-mark" aria-hidden="true">{{template "greg-candle"}}</span>{{else if .Done}}<span class="done-mark" aria-label="odprawiona"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>{{end}}{{.When}}{{if .Outside}} <span class="badge badge-outside">poza parafią</span>{{end}}{{with .HandedTo}} <span class="mass-handed">przekazana: {{.}}</span>{{end}}{{if .Series}}<progress class="greg-progress" value="{{.Progress}}" max="30" aria-label="Msze gregoriańskie: {{.Progress}} z 30"></progress>{{end}}</th><td>{{.OrderedBy}}</td><td class="num">{{with .Amount}}{{.}}{{else}}—{{end}}</td><td class="num">{{with .OrdersURL}}<a class="link-action" href="{{.}}">Zamówienia</a> {{end}}<a class="link-action" href="{{.URL}}">{{if .Series}}Pokaż serię{{else}}Edytuj{{end}}</a></td></tr>
 						{{- end}}
 					</tbody>
 				</table>
@@ -128,7 +146,7 @@
 					<div class="funeral-pool-head">
 						<h3 class="funeral-pool-title">Zamówienia bez terminu{{with .PoolTotal}} <span>· {{.}}</span>{{end}}</h3>
 						{{- if not .OrdersForm}}
-						<a class="button-small" href="{{.AddOrders}}">+ Dodaj zamówienia</a>
+						<a class="button button-compact" href="{{.AddOrders}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14"/></svg>Dodaj zamówienia</a>
 						{{- end}}
 					</div>
 					{{- with .OrdersForm}}
@@ -182,14 +200,14 @@
 							<thead><tr><th scope="col"><span class="visually-hidden">Zaznacz</span></th><th scope="col" class="num list-nr">Nr</th><th scope="col">Od kogo</th><th scope="col" class="num">Ofiara</th><th scope="col">Przyjęto</th><th scope="col" class="num"><span class="visually-hidden">Akcje</span></th></tr></thead>
 							<tbody>
 								{{- range .Pool}}
-								<tr><td class="pool-check"><input type="checkbox" name="order" value="{{.ID}}" data-amount="{{.AmountValue}}"{{if .Checked}} checked{{end}} aria-label="Zaznacz: {{.OrderedBy}}"></td><td class="num list-nr">{{.Number}}.</td><th scope="row">{{.OrderedBy}}</th><td class="num">{{.Amount}}</td><td>{{.Accepted}}</td><td class="num"><a class="link-action" href="{{.PlanURL}}">Zaplanuj</a> <a class="link-action" href="{{.EditURL}}" aria-label="Edytuj zamówienie: {{.OrderedBy}}">Edytuj</a> <a class="link-action is-danger" href="{{.DeleteURL}}" aria-label="Usuń z puli: {{.OrderedBy}}">Usuń…</a></td></tr>
+								<tr><td class="pool-check"><input type="checkbox" name="order" value="{{.ID}}" data-amount="{{.AmountValue}}"{{if .Checked}} checked{{end}} aria-label="Zaznacz: {{.OrderedBy}}"></td><td class="num list-nr">{{.Number}}.</td><th scope="row">{{.OrderedBy}}</th><td class="num">{{.Amount}}</td><td>{{.Accepted}}</td><td class="num row-actions"><a class="link-action" href="{{.PlanURL}}">Zaplanuj</a><details class="more-menu" data-menu><summary class="row-more" aria-label="Więcej: {{.OrderedBy}}" title="Więcej">{{template "icon-dots"}}</summary><div class="more-menu-list"><a class="more-menu-item" href="{{.EditURL}}" aria-label="Edytuj zamówienie: {{.OrderedBy}}">{{template "icon-edit"}}Edytuj</a><hr class="more-menu-divider"><a class="more-menu-item is-danger" href="{{.DeleteURL}}" aria-label="Usuń z puli: {{.OrderedBy}}">{{template "icon-trash"}}Usuń z puli…</a></div></details></td></tr>
 								{{- end}}
 							</tbody>
 						</table>
 						<div class="pool-actions">
 							<span class="pool-selection" data-pool-sum aria-live="polite">Zaznacz zamówienia, aby zaplanować je po kolei, złożyć z nich gregoriankę albo przekazać je poza parafię.</span>
 							<button class="button-small button-plan" type="submit" name="plan" value="1">Zaplanuj zaznaczone</button>
-							<button class="button-small button-compose" type="submit" name="compose" value="1">Złóż gregoriankę z zaznaczonych</button>
+							<button class="button-small button-compose" type="submit" name="compose" value="1">{{template "greg-candle"}}Złóż gregoriankę z zaznaczonych</button>
 							<button class="button-small" type="submit" name="hand" value="1">Przekaż poza parafię…</button>
 						</div>
 					</form>
@@ -244,7 +262,7 @@
 						<thead><tr><th scope="col" class="num list-nr">Nr</th><th scope="col">Od kogo</th><th scope="col" class="num">Ofiara</th><th scope="col">Komu</th><th scope="col">Dnia</th><th scope="col" class="num"><span class="visually-hidden">Akcje</span></th></tr></thead>
 						<tbody>
 							{{- range .Handed}}
-							<tr><td class="num list-nr">{{.Number}}.</td><th scope="row">{{.OrderedBy}}</th><td class="num">{{.Amount}}</td><td>{{.To}}</td><td>{{.On}}</td><td class="num"><a class="link-action" href="{{.PlanURL}}" aria-label="Zaplanuj termin: {{.OrderedBy}}">Zaplanuj</a> <a class="link-action" href="{{.EditURL}}" aria-label="Edytuj zamówienie: {{.OrderedBy}}">Edytuj</a> <form class="inline-form" method="post" action="{{.ReturnAction}}"><input type="hidden" name="week" value="{{$.Week}}"><button class="link-action" type="submit">Cofnij do puli</button></form></td></tr>
+							<tr><td class="num list-nr">{{.Number}}.</td><th scope="row">{{.OrderedBy}}</th><td class="num">{{.Amount}}</td><td>{{.To}}</td><td>{{.On}}</td><td class="num row-actions"><a class="link-action" href="{{.PlanURL}}" aria-label="Zaplanuj termin: {{.OrderedBy}}">Zaplanuj</a><details class="more-menu" data-menu><summary class="row-more" aria-label="Więcej: {{.OrderedBy}}" title="Więcej">{{template "icon-dots"}}</summary><div class="more-menu-list"><a class="more-menu-item" href="{{.EditURL}}" aria-label="Edytuj zamówienie: {{.OrderedBy}}">{{template "icon-edit"}}Edytuj</a><form method="post" action="{{.ReturnAction}}"><input type="hidden" name="week" value="{{$.Week}}"><button class="more-menu-item" type="submit">{{template "icon-reopen"}}Cofnij do puli</button></form></div></details></td></tr>
 							{{- end}}
 						</tbody>
 					</table>

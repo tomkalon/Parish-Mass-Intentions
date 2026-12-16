@@ -4525,59 +4525,425 @@ a.series-day:hover {
 	margin: 0 0 12px;
 }
 
+.funeral-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 12px 16px;
+	padding: 14px 16px 14px 14px;
+}
+
 .funeral-summary {
-	position: relative;
-	display: grid;
-	gap: 2px;
-	padding: 14px 52px 10px 16px;
-	border-radius: var(--radius-card) var(--radius-card) 0 0;
+	display: flex;
+	flex: 1 1 380px;
+	align-items: center;
+	gap: 18px;
+	min-width: 0;
+	margin: -4px;
+	padding: 4px;
+	border-radius: 14px;
 	color: inherit;
 	text-decoration: none;
-	transition: background-color .12s ease;
-}
-
-.funeral-summary::after {
-	content: "";
-	position: absolute;
-	top: 22px;
-	right: 22px;
-	width: 9px;
-	height: 9px;
-	border-right: 2.4px solid var(--muted);
-	border-bottom: 2.4px solid var(--muted);
-	transform: rotate(45deg);
-	transition: transform .15s ease, border-color .12s ease;
-}
-
-.funeral-summary[aria-expanded="true"]::after {
-	top: 26px;
-	transform: rotate(-135deg);
-}
-
-.funeral-summary:hover {
-	background: var(--row-hover);
-}
-
-.funeral-summary:hover::after {
-	border-color: var(--accent);
 }
 
 .funeral-summary:hover .series-title {
 	color: var(--accent);
 }
 
+.funeral-summary:hover .death-sheet,
+.funeral-row.is-open .death-sheet {
+	box-shadow: 0 0 0 2px var(--accent);
+}
+
 .funeral-summary:focus-visible {
 	outline: 3px solid var(--accent);
-	outline-offset: -3px;
+	outline-offset: 2px;
+}
+
+.death-sheet {
+	position: relative;
+	display: flex;
+	flex: none;
+	flex-direction: column;
+	width: 52px;
+	height: 58px;
+	box-sizing: border-box;
+	border: 1px solid var(--line-strong);
+	border-radius: 10px;
+	background: var(--surface);
+	text-align: center;
+	transition: box-shadow .12s ease;
+}
+
+.death-sheet-band {
+	height: 15px;
+	border-radius: 9px 9px 0 0;
+	background: var(--navy);
+	color: #fff;
+	font: 800 9px/15px var(--font-ui);
+	letter-spacing: .12em;
+}
+
+.death-sheet-day {
+	margin-top: 3px;
+	color: var(--ink);
+	font: 800 20px/22px var(--font-ui);
+}
+
+.death-sheet-month {
+	color: var(--muted);
+	font: 700 10px/12px var(--font-ui);
+}
+
+.death-sheet::after {
+	content: "";
+	position: absolute;
+	right: 6px;
+	bottom: -1px;
+	left: 6px;
+	height: 3px;
+	border-radius: 2px;
+	background: var(--relation-current);
+}
+
+.death-sheet.is-done::after {
+	background: var(--muted);
+}
+
+.death-sheet.is-archive::after {
+	background: #9AA6B8;
+}
+
+.death-sheet-arrow {
+	position: absolute;
+	right: -9px;
+	bottom: -9px;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 22px;
+	height: 22px;
+	box-sizing: border-box;
+	border: 2px solid var(--surface);
+	border-radius: var(--radius-pill);
+	background: var(--accent);
+	color: #fff;
+}
+
+.funeral-summary-text {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	min-width: 0;
+}
+
+.funeral-name-line {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: 2px 10px;
+}
+
+.funeral-name-line .series-title {
+	font-size: 19px;
+	transition: color .12s ease;
+}
+
+.funeral-name-line .series-sub {
+	margin: 0;
+	font-size: 13px;
+}
+
+.funeral-name-line .series-status {
+	margin-left: 0;
+}
+
+.funeral-chips {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+}
+
+.chip {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	min-height: 24px;
+	padding: 0 9px;
+	border-radius: var(--radius-pill);
+	background: var(--line-soft);
+	color: var(--ink-2);
+	font: 700 12.5px/1.2 var(--font-ui);
+	white-space: nowrap;
+}
+
+.chip svg {
+	width: 10px;
+	height: 14px;
+}
+
+.chip.is-pool,
+.chip.is-gregorian {
+	background: var(--amber-bg);
+	box-shadow: inset 0 0 0 1px var(--amber-line);
+	color: var(--amber-ink);
+}
+
+.chip.is-gregorian {
+	background: var(--gregorian-row);
+}
+
+.funeral-actions {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: 8px;
+	margin-left: auto;
+}
+
+.button-compact {
+	gap: 7px;
+	min-height: 36px;
+	padding: 0 14px;
+	font-size: 14px;
+	font-weight: 700;
+	cursor: pointer;
+}
+
+.button-accent {
+	border-color: var(--accent);
+	background: var(--accent);
+	color: #fff;
+}
+
+.button-accent:hover {
+	border-color: var(--accent-hover);
+	background: var(--accent-hover);
+}
+
+.button-more {
+	padding: 0 11px;
+}
+
+.more-menu {
+	position: relative;
+}
+
+.more-menu > summary {
+	list-style: none;
+}
+
+.more-menu > summary::-webkit-details-marker {
+	display: none;
+}
+
+.more-menu[open] > .button-more {
+	border-color: var(--accent);
+	background: var(--accent-soft);
+	color: var(--accent);
+}
+
+.more-menu-list {
+	position: absolute;
+	top: calc(100% + 6px);
+	right: 0;
+	z-index: 20;
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	min-width: 220px;
+	padding: 6px;
+	border: 1px solid var(--line);
+	border-radius: 14px;
+	background: var(--surface);
+	box-shadow: 0 12px 32px color-mix(in srgb, var(--shadow) 16%, transparent);
+	text-align: left;
+}
+
+.more-menu-list form {
+	display: contents;
+}
+
+.more-menu-item {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	width: 100%;
+	min-height: 40px;
+	padding: 0 12px;
+	border: 0;
+	border-radius: 10px;
+	background: none;
+	color: var(--ink);
+	font: 600 15px/1.2 var(--font-ui);
+	text-align: left;
+	text-decoration: none;
+	white-space: nowrap;
+	cursor: pointer;
+}
+
+.more-menu-item:hover,
+.more-menu-item:focus-visible {
+	background: var(--hover);
+	outline: none;
+}
+
+.more-menu-item.is-danger {
+	color: var(--danger);
+}
+
+.more-menu-item.is-danger:hover,
+.more-menu-item.is-danger:focus-visible {
+	background: var(--danger-bg);
+}
+
+.more-menu-divider {
+	height: 1px;
+	margin: 4px 6px;
+	border: 0;
+	background: var(--line-soft);
+}
+
+.row-actions .more-menu {
+	display: inline-block;
+	vertical-align: middle;
+}
+
+.row-more {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 32px;
+	height: 32px;
+	border-radius: var(--radius-pill);
+	color: var(--muted);
+	cursor: pointer;
+}
+
+.row-more:hover,
+.more-menu[open] > .row-more {
+	background: var(--hover);
+	color: var(--ink);
+}
+
+.row-more:focus-visible {
+	outline: 2px solid var(--accent);
+	outline-offset: 1px;
 }
 
 .funeral-row {
 	transition: border-color .12s ease, box-shadow .12s ease;
 }
 
-.funeral-row:hover {
-	border-color: var(--line-strong);
-	box-shadow: 0 2px 10px color-mix(in srgb, var(--shadow) 8%, transparent);
+.funeral-row:has(.funeral-summary:hover),
+.funeral-row.is-open {
+	border-color: var(--accent);
+}
+
+.funeral-row:has(.funeral-summary:hover) {
+	box-shadow: 0 2px 12px color-mix(in srgb, var(--shadow) 10%, transparent);
+}
+
+.funeral-pool-title.funeral-section-title {
+	margin: 2px 16px 4px;
+	padding-top: 12px;
+	border-top: 1px solid var(--line);
+}
+
+.row-actions > .link-action {
+	color: var(--accent);
+}
+
+.done-mark {
+	display: inline-flex;
+	margin-right: 6px;
+	color: #13804A;
+	vertical-align: -2px;
+}
+
+.greg-progress {
+	display: block;
+	width: min(240px, 100%);
+	height: 6px;
+	margin-top: 6px;
+	border: 0;
+	border-radius: var(--radius-pill);
+	background: color-mix(in srgb, var(--gregorian-solid) 22%, var(--surface));
+	appearance: none;
+	overflow: hidden;
+}
+
+.greg-progress::-webkit-progress-bar {
+	background: color-mix(in srgb, var(--gregorian-solid) 22%, var(--surface));
+}
+
+.greg-progress::-webkit-progress-value {
+	border-radius: var(--radius-pill);
+	background: var(--gregorian-solid);
+}
+
+.greg-progress::-moz-progress-bar {
+	border-radius: var(--radius-pill);
+	background: var(--gregorian-solid);
+}
+
+.funeral-row .pool-actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+	padding: 10px 12px;
+	border: 1px solid var(--line);
+	border-radius: 14px;
+	background: var(--surface-2);
+	transition: background-color .12s ease;
+}
+
+.funeral-row .pool-actions .pool-selection {
+	flex: 1 1 260px;
+}
+
+.funeral-row .pool-actions .button-small {
+	margin-left: 0;
+	background: var(--surface);
+}
+
+.funeral-row .pool-actions .button-compose {
+	border-color: var(--amber-line);
+	background: var(--amber-bg);
+	color: var(--amber-ink);
+}
+
+.funeral-row .pool-form:has(input[name="order"]:checked) .pool-actions {
+	border-color: var(--navy);
+	background: var(--navy);
+	color: #fff;
+}
+
+.funeral-row .pool-form:has(input[name="order"]:checked) .pool-selection,
+.funeral-row .pool-form:has(input[name="order"]:checked) .pool-selection strong {
+	color: #fff;
+}
+
+.funeral-row .pool-form:has(input[name="order"]:checked) .button-compose .candle-flame {
+	fill: #FFF6E0;
+}
+
+.funeral-row .pool-form:has(input[name="order"]:checked) .pool-actions .button-small {
+	border-color: transparent;
+	background: #fff;
+	color: #0B2447;
+}
+
+.funeral-row .pool-form:has(input[name="order"]:checked) .pool-actions .button-compose {
+	background: var(--gregorian-solid);
+	color: var(--gregorian-solid-ink);
+}
+
+.funeral-row .pool-form:has(input[name="order"]:checked) .pool-actions .button-small:last-child {
+	border-color: color-mix(in srgb, #fff 45%, transparent);
+	background: transparent;
+	color: #fff;
 }
 
 .funeral-masses tbody tr,
@@ -4596,21 +4962,6 @@ a.series-day:hover {
 
 .funeral-row .pool-table tbody tr:has(input:checked) {
 	background: var(--accent-soft);
-}
-
-.funeral-counts {
-	color: var(--ink-2);
-	font-size: 14px;
-}
-
-.funeral-row .series-buttons form {
-	display: contents;
-}
-
-.funeral-row .series-buttons button.button-small {
-	background: var(--surface);
-	font-family: var(--font-ui);
-	cursor: pointer;
 }
 
 .funeral-masses {

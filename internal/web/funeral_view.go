@@ -205,7 +205,11 @@ type deceasedRow struct {
 	ID           int
 	Name         string
 	Sub          string
-	Counts       string
+	Chips        []funeralChip
+	MassesLabel  string
+	SheetDay     string
+	SheetMonth   string
+	SheetStatus  string
 	Status       string
 	IsOpen       bool
 	ToggleURL    string
@@ -338,6 +342,7 @@ type deceasedMass struct {
 	URL       string
 	OrdersURL string
 	HandedTo  string
+	Progress  int
 }
 
 type deceasedEntry struct {
@@ -390,31 +395,65 @@ func deceasedSub(d funeral.Deceased) string {
 	return sub
 }
 
-func deceasedCounts(s funeral.Summary) string {
-	parts := []string{countOf(s.Masses, "Msza", "Msze", "Mszy")}
-	if s.Done > 0 {
-		parts = append(parts, countOf(s.Done, "odprawiona", "odprawione", "odprawionych"))
+type funeralChip struct {
+	Text string
+	Kind string
+}
+
+func deceasedChips(s funeral.Summary) []funeralChip {
+	var chips []funeralChip
+	if s.Masses > 0 {
+		text := countOf(s.Masses, "Msza", "Msze", "Mszy")
+		switch {
+		case s.Done == s.Masses:
+			text += " · odprawione"
+		case s.Done > 0:
+			text += " · " + countOf(s.Done, "odprawiona", "odprawione", "odprawionych")
+		}
+		chips = append(chips, funeralChip{Text: text})
 	}
-	if s.Planned() > 0 {
-		parts = append(parts, countOf(s.Planned(), "zaplanowana", "zaplanowane", "zaplanowanych"))
-	}
-	if s.Outside > 0 {
-		parts = append(parts, strconv.Itoa(s.Outside)+" poza parafią")
-	}
-	if s.Masses == 0 {
-		parts = parts[:0]
+	switch {
+	case s.Series == 1:
+		chips = append(chips, funeralChip{Text: "gregorianka " + strconv.Itoa(s.Gregorian) + "/30", Kind: "gregorian"})
+	case s.Series > 1:
+		chips = append(chips, funeralChip{Text: countOf(s.Series, "gregorianka", "gregorianki", "gregorianek"), Kind: "gregorian"})
 	}
 	if s.Pool > 0 {
-		parts = append(parts, strconv.Itoa(s.Pool)+" bez terminu")
+		chips = append(chips, funeralChip{Text: strconv.Itoa(s.Pool) + " bez terminu", Kind: "pool"})
 	}
 	if s.Handed > 0 {
-		parts = append(parts, countOf(s.Handed, "przekazana", "przekazane", "przekazanych")+" poza parafię")
+		chips = append(chips, funeralChip{Text: countOf(s.Handed, "przekazana", "przekazane", "przekazanych") + " poza parafię"})
 	}
-	if len(parts) == 0 {
-		return "Brak Mszy"
+	if len(chips) == 0 {
+		chips = append(chips, funeralChip{Text: "Brak Mszy"})
+	}
+	if s.Amount > 0 {
+		chips = append(chips, funeralChip{Text: "ofiary " + s.Amount.String()})
 	}
 
-	return strings.Join(parts, " · ")
+	return chips
+}
+
+var romanMonths = [...]string{"I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII"}
+
+func deathSheet(d funeral.Deceased) (string, string) {
+	died := d.Died()
+	if died.IsZero() {
+		return "—", ""
+	}
+
+	return strconv.Itoa(died.Day()), romanMonths[died.Month()-1]
+}
+
+func sheetStatus(status funeral.Status) string {
+	switch status {
+	case funeral.StatusClosed:
+		return "done"
+	case funeral.StatusArchived:
+		return "archive"
+	default:
+		return "open"
+	}
 }
 
 func (h *handler) funeralsPage(w http.ResponseWriter, r *http.Request) {
@@ -606,12 +645,18 @@ func (h *handler) newDeceasedRow(s funeral.Summary, q funeralQuery, week string,
 		ID:       id,
 		Name:     deceasedName(s.Deceased),
 		Sub:      deceasedSub(s.Deceased),
-		Counts:   deceasedCounts(s),
+		Chips:    deceasedChips(s),
 		IsOpen:   q.open == id,
 		PrintURL: funeralPrintURL(id) + "?week=" + week,
 		EditURL:  funeralURL(week, q.tab, id) + "&form=edit",
 		AddURL:   newIntentionURL(intentions.NextWeekStart(now).Format(intentions.DateLayout), "", "") + "&deceased_id=" + strconv.Itoa(id) + listOrigin{Kind: fromFunerals, ID: id}.param(),
 	}
+	row.MassesLabel = countOf(s.Masses, "Msza", "Msze", "Mszy")
+	if s.Done > 0 {
+		row.MassesLabel += " · " + countOf(s.Done, "odprawiona", "odprawione", "odprawionych")
+	}
+	row.SheetDay, row.SheetMonth = deathSheet(s.Deceased)
+	row.SheetStatus = sheetStatus(s.Status)
 	row.ToggleURL = funeralURL(week, q.tab, id) + searchParam(q) + "#z-" + strconv.Itoa(id)
 	if row.IsOpen {
 		row.ToggleURL = funeralURL(week, q.tab, 0) + searchParam(q)
@@ -691,6 +736,7 @@ func (h *handler) newDeceasedRow(s funeral.Summary, q funeralQuery, week string,
 			mass.When = "Msze gregoriańskie (" + strconv.Itoa(e.Count) + "/30) · " + seriesSpan(e)
 			mass.URL = gregorianURL(week, seriesActive, e.SeriesID) + listOrigin{Kind: fromFunerals, ID: id}.param() + "#s-" + strconv.Itoa(e.SeriesID)
 			mass.Series = true
+			mass.Progress = e.Count
 			mass.OrdersURL = funeralURL(week, q.tab, id) + "&gorders=" + strconv.Itoa(e.SeriesID) + "#z-" + strconv.Itoa(id)
 			if q.seriesOrders == e.SeriesID {
 				row.SeriesOrders, err = h.newSeriesOrdersForm(id, e.SeriesID, week, funeralURL(week, q.tab, id)+"#z-"+strconv.Itoa(id))

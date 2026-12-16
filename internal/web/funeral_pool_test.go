@@ -67,7 +67,7 @@ func TestQuickTableAddsOrders(t *testing.T) {
 
 	window := getFunerals(t, h, "/funerals?week=2026-12-07&deceased="+id).Body.String()
 	checkBody(t, window,
-		`<span class="funeral-counts">3 bez terminu</span>`,
+		`<span class="chip is-pool">3 bez terminu</span>`,
 		`Zamówienia bez terminu <span>· 3 zamówienia · razem 150`,
 		`<input type="checkbox" name="order" value="`+strconv.Itoa(list[0].ID)+`" data-amount="10000" aria-label="Zaznacz: od rodziny Bielów">`,
 		`href="/?place=`+strconv.Itoa(list[0].ID)+`&amp;week=2026-12-07">Zaplanuj</a>`,
@@ -106,7 +106,8 @@ func TestHandOverAndReturnOrders(t *testing.T) {
 	checkBody(t, handed,
 		`<form class="series-undo" method="post" action="/funerals/`+id+`/orders/return" role="status">`,
 		`<span>Przekazano poza parafię: 1 zamówienie (o. Paweł, Kraków).</span>`,
-		`1 bez terminu · 1 przekazana poza parafię`,
+		`<span class="chip is-pool">1 bez terminu</span>`,
+		`<span class="chip">1 przekazana poza parafię</span>`,
 		`<tr><td class="num list-nr">1.</td><th scope="row">od sąsiadów</th><td class="num">50`+nbsp+`zł</td><td>o. Paweł, Kraków</td><td>3.12.2026</td>`,
 	)
 	if rec := post("/funerals/{id}/orders/handover", "/funerals/"+id+"/orders/handover", h.handOverOrders, url.Values{"order": {second}, "to": {"ktoś"}, "on": {"2026-12-03"}}); rec.Code != http.StatusConflict {
@@ -151,7 +152,7 @@ func TestHandOverAndReturnOrders(t *testing.T) {
 	}
 
 	window := getFunerals(t, h, "/funerals?week=2026-12-07&deceased="+id).Body.String()
-	checkBody(t, window, `<a class="link-action is-danger" href="/funerals?week=2026-12-07&amp;deceased=`+id+`&amp;delorder=`+first+`#z-`+id+`" aria-label="Usuń z puli: od rodziny Bielów">Usuń…</a>`)
+	checkBody(t, window, `<a class="more-menu-item is-danger" href="/funerals?week=2026-12-07&amp;deceased=`+id+`&amp;delorder=`+first+`#z-`+id+`" aria-label="Usuń z puli: od rodziny Bielów">`, `Usuń z puli…</a>`)
 	if strings.Contains(window, `formaction="/funerals/`+id+`/orders/`+first+`/delete"`) {
 		t.Error("the pool still deletes an order with one click")
 	}
@@ -255,7 +256,7 @@ func TestComposeGregorianFromPool(t *testing.T) {
 	a, b, c := strconv.Itoa(list[0].ID), strconv.Itoa(list[1].ID), strconv.Itoa(list[2].ID)
 
 	window := getFunerals(t, h, "/funerals?week=2026-12-07&deceased="+id).Body.String()
-	checkBody(t, window, `<button class="button-small button-compose" type="submit" name="compose" value="1">Złóż gregoriankę z zaznaczonych</button>`)
+	checkBody(t, window, `<button class="button-small button-compose" type="submit" name="compose" value="1">`, `Złóż gregoriankę z zaznaczonych</button>`)
 
 	choice := getFunerals(t, h, "/funerals?week=2026-12-07&deceased="+id+"&order="+a+"&order="+b+"&order="+c+"&compose=1")
 	if choice.Code != http.StatusOK {
@@ -314,7 +315,7 @@ func TestComposeGregorianFromPool(t *testing.T) {
 	}
 
 	listView := getFunerals(t, h, "/funerals?week=2026-12-07&deceased="+id).Body.String()
-	checkBody(t, listView, `<tr class="is-gregorian">`, `<span class="greg-mark" aria-hidden="true">`, `Msze gregoriańskie (2/30) · 8.12 – 9.12.2026</th><td>od rodzin Bielów, sąsiadów i kolegów</td><td class="num">2`+nbsp+`100`+nbsp+`zł</td>`, `&amp;gorders=`+strconv.Itoa(first.SeriesID)+`#z-`+id+`">Zamówienia</a>`, `>Pokaż serię</a>`)
+	checkBody(t, listView, `<tr class="is-gregorian">`, `<span class="greg-mark" aria-hidden="true">`, `Msze gregoriańskie (2/30) · 8.12 – 9.12.2026<progress class="greg-progress" value="2" max="30" aria-label="Msze gregoriańskie: 2 z 30"></progress></th><td>od rodzin Bielów, sąsiadów i kolegów</td><td class="num">2`+nbsp+`100`+nbsp+`zł</td>`, `&amp;gorders=`+strconv.Itoa(first.SeriesID)+`#z-`+id+`">Zamówienia</a>`, `>Pokaż serię</a>`)
 
 	masses, _ := funeral.Masses(h.db, jan.ID)
 	orders, _ := funeral.Orders(h.db, jan.ID)

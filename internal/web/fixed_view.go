@@ -25,6 +25,7 @@ const (
 )
 
 type fixedPageView struct {
+	Notice       string
 	ScheduleName string
 	Week         string
 	BackURL      string
@@ -314,6 +315,9 @@ func (h *handler) fixedPage(w http.ResponseWriter, r *http.Request) {
 	}
 
 	view := newFixedPageView(schedule, week, editing)
+	if name := query.Get("bak"); name != "" {
+		view.Notice = backupNotice(name)
+	}
 	if editing.ID == 0 {
 		view.selectMass(query.Get("mass"))
 	}
@@ -327,6 +331,7 @@ func (h *handler) fixedPage(w http.ResponseWriter, r *http.Request) {
 		view.Dialog = &settingsDialog{
 			Title:    "Usunąć stałą intencję?",
 			Text:     fmt.Sprintf("%s: „%s”. Intencje już wczytane do tygodni zostaną bez zmian.", massLabel(fixed.Weekday, fixed.Time), fixed.Content),
+			Note:     "Przed usunięciem program zapisze kopię danych (plik .bak w folderze danych).",
 			Action:   fixedPath(schedule.ID) + "/" + strconv.Itoa(fixed.ID) + "/delete",
 			Button:   "Usuń stałą intencję",
 			Week:     view.Week,
@@ -414,16 +419,27 @@ func (h *handler) deleteFixed(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	err = masses.DeleteFixed(h.db, scheduleID, id)
-	if errors.Is(err, masses.ErrFixedNotFound) {
-		http.Error(w, "nie znaleziono stałej intencji", http.StatusNotFound)
+	_, ok := h.loadFixed(w, scheduleID, strconv.Itoa(id))
+	if !ok {
 		return
 	}
+	name, err := h.backupBefore("przed-usunieciem-stalej-intencji")
+	if err != nil {
+		http.Error(w, "nie udało się zapisać kopii danych, więc stała intencja nie została usunięta", http.StatusInternalServerError)
+		return
+	}
+
+	err = masses.DeleteFixed(h.db, scheduleID, id)
 	if err != nil {
 		log.Printf("error deleting fixed intention %d: %v", id, err)
 		serverError(w)
 		return
 	}
 
-	http.Redirect(w, r, fixedPageURL(scheduleID, normalizeWeek(r.PostForm.Get("week"))), http.StatusSeeOther)
+	target := fixedPageURL(scheduleID, normalizeWeek(r.PostForm.Get("week")))
+	separator := "?"
+	if strings.Contains(target, "?") {
+		separator = "&"
+	}
+	http.Redirect(w, r, target+separator+"bak="+url.QueryEscape(name), http.StatusSeeOther)
 }

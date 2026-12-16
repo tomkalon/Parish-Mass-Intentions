@@ -821,6 +821,9 @@ func (h *handler) settingsPage(w http.ResponseWriter, r *http.Request) {
 		view.Notice = backupDaysNotice(n)
 	}
 	view.BackupError = backupErrorMessage(query.Get("backup_error"), view.BackupDir)
+	if name := query.Get("bak"); name != "" {
+		view.Notice = backupNotice(name)
+	}
 	if query.Get("wiped") != "" {
 		view.Notice = wipedNotice(query)
 	}
@@ -858,6 +861,7 @@ func (h *handler) settingsPage(w http.ResponseWriter, r *http.Request) {
 		view.Dialog = &settingsDialog{
 			Title:    "Usunąć porządek mszy?",
 			Text:     scheduleDeleteText(schedule),
+			Note:     "Przed usunięciem program zapisze kopię danych (plik .bak w folderze danych).",
 			Action:   "/settings/schedules/" + strconv.Itoa(id) + "/delete",
 			Button:   "Usuń porządek",
 			Week:     view.Week,
@@ -867,6 +871,7 @@ func (h *handler) settingsPage(w http.ResponseWriter, r *http.Request) {
 		view.Dialog = &settingsDialog{
 			Title:    "Przywrócić domyślne porządki?",
 			Text:     "Wszystkie porządki mszy zostaną zastąpione domyślnymi z programu. Własne zmiany w porządkach i stałe intencje przepadną.",
+			Note:     "Przed zmianą program zapisze kopię danych (plik .bak w folderze danych), z której można je odzyskać.",
 			Action:   "/settings/schedules/restore",
 			Button:   "Przywróć domyślne",
 			Week:     view.Week,
@@ -1069,24 +1074,42 @@ func (h *handler) deleteSchedule(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	err = masses.Delete(h.db, id)
+	_, err = masses.Find(h.db, id)
 	if errors.Is(err, masses.ErrScheduleNotFound) {
 		http.Error(w, "nie znaleziono porządku mszy", http.StatusNotFound)
 		return
 	}
+	if err != nil {
+		log.Printf("error loading schedule %d: %v", id, err)
+		serverError(w)
+		return
+	}
+	name, err := h.backupBefore("przed-usunieciem-porzadku")
+	if err != nil {
+		http.Error(w, "nie udało się zapisać kopii danych, więc porządek mszy nie został usunięty", http.StatusInternalServerError)
+		return
+	}
+
+	err = masses.Delete(h.db, id)
 	if err != nil {
 		log.Printf("error deleting schedule %d: %v", id, err)
 		serverError(w)
 		return
 	}
 
-	http.Redirect(w, r, settingsURL(r.PostForm.Get("week"), false)+"#porzadki", http.StatusSeeOther)
+	http.Redirect(w, r, settingsBackupURL(r.PostForm.Get("week"), name)+"#porzadki", http.StatusSeeOther)
 }
 
 func (h *handler) restoreSchedules(w http.ResponseWriter, r *http.Request) {
 	err := r.ParseForm()
 	if err != nil {
 		http.Error(w, "nieprawidłowe dane formularza", http.StatusBadRequest)
+		return
+	}
+
+	name, err := h.backupBefore("przed-przywroceniem-porzadkow")
+	if err != nil {
+		http.Error(w, "nie udało się zapisać kopii danych, więc porządki mszy zostały bez zmian", http.StatusInternalServerError)
 		return
 	}
 
@@ -1097,7 +1120,7 @@ func (h *handler) restoreSchedules(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	http.Redirect(w, r, settingsURL(r.PostForm.Get("week"), false)+"#porzadki", http.StatusSeeOther)
+	http.Redirect(w, r, settingsBackupURL(r.PostForm.Get("week"), name)+"#porzadki", http.StatusSeeOther)
 }
 
 func (h *handler) saveSettings(w http.ResponseWriter, r *http.Request) {

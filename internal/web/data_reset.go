@@ -59,6 +59,20 @@ func demoDialog(week, problem string) *settingsDialog {
 	}
 }
 
+func (h *handler) backupBefore(label string) (string, error) {
+	name := "data-" + h.now().In(intentions.TimeZone).Format("2006-01-02-150405") + "-" + label + ".db.bak"
+	err := database.Export(h.db, filepath.Join(h.dataDir, name))
+	if err != nil {
+		log.Printf("error backing up data %s: %v", label, err)
+	}
+
+	return name, err
+}
+
+func backupNotice(name string) string {
+	return "Przed tą zmianą zapisano kopię danych: " + name + " w folderze danych. Wrócisz do niej przez „Importuj dane…”."
+}
+
 func confirmed(r *http.Request, phrase string) bool {
 	return strings.TrimSpace(r.PostForm.Get("confirm")) == phrase
 }
@@ -77,8 +91,7 @@ func (h *handler) wipeData(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	name := "data-" + h.now().In(intentions.TimeZone).Format("2006-01-02-150405") + "-przed-czyszczeniem.db.bak"
-	err = database.Export(h.db, filepath.Join(h.dataDir, name))
+	name, err := h.backupBefore("przed-czyszczeniem")
 	if err != nil {
 		log.Printf("error backing up data before clearing: %v", err)
 		h.renderSettingsWith(w, http.StatusInternalServerError, week, func(view *settingsView) {

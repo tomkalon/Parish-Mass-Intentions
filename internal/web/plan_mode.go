@@ -7,12 +7,14 @@ import (
 )
 
 // planMode is a planning mode of the week view that must survive moving
-// around the calendar: placing pool orders (place=…) or starting a gregorian
-// series from the pool (greg=…, gout=1 outside the parish).
+// around the calendar: placing pool orders (place=…), starting a gregorian
+// series from the pool (greg=…, gout=1 outside the parish) or adding a Mass
+// for a deceased (mass_for=…).
 type planMode struct {
-	place   []int
-	greg    []int
-	outside bool
+	place    []int
+	greg     []int
+	outside  bool
+	deceased int
 }
 
 func parsePlanMode(values url.Values) (planMode, bool) {
@@ -24,15 +26,30 @@ func parsePlanMode(values url.Values) (planMode, bool) {
 	if !ok {
 		return planMode{}, false
 	}
-	if len(place) > 0 && len(greg) > 0 {
+	deceased, ok := positiveInts(values["mass_for"])
+	if !ok || len(deceased) > 1 {
 		return planMode{}, false
 	}
 
-	return planMode{place: place, greg: greg, outside: len(greg) > 0 && values.Get("gout") == "1"}, true
+	mode := planMode{place: place, greg: greg, outside: len(greg) > 0 && values.Get("gout") == "1"}
+	if len(deceased) == 1 {
+		mode.deceased = deceased[0]
+	}
+	kinds := 0
+	for _, on := range []bool{len(place) > 0, len(greg) > 0, mode.deceased > 0} {
+		if on {
+			kinds++
+		}
+	}
+	if kinds > 1 {
+		return planMode{}, false
+	}
+
+	return mode, true
 }
 
 func (m planMode) active() bool {
-	return len(m.place) > 0 || len(m.greg) > 0
+	return len(m.place) > 0 || len(m.greg) > 0 || m.deceased > 0
 }
 
 func (m planMode) query() string {
@@ -45,6 +62,8 @@ func (m planMode) query() string {
 		if m.outside {
 			values.Set("gout", "1")
 		}
+	case m.deceased > 0:
+		values = url.Values{"mass_for": {strconv.Itoa(m.deceased)}}
 	default:
 		return ""
 	}
@@ -62,6 +81,9 @@ func (m planMode) Fields() []previewField {
 	}
 	if m.outside {
 		fields = append(fields, previewField{Name: "gout", Value: "1"})
+	}
+	if m.deceased > 0 {
+		fields = append(fields, previewField{Name: "mass_for", Value: strconv.Itoa(m.deceased)})
 	}
 
 	return fields

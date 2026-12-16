@@ -95,6 +95,13 @@
 				<a class="button placing-end" href="{{.EndURL}}">Zakończ</a>
 			</div>
 			{{- end}}
+			{{- with .MassFor}}
+			<div class="toolbar-return placing-bar" role="status">
+				<span class="placing-icon" aria-hidden="true">{{template "placing-cross"}}</span>
+				<p class="placing-text"><strong>Dodajesz Mszę po pogrzebie:</strong> {{.Deceased}}. {{if eq $.Totals.Masses 0}}W tym tygodniu nie ma jeszcze godzin Mszy – wczytaj je w menu „Tydzień” albo użyj „+ Dodaj” przy dniu.{{else}}Kliknij fioletowy plus przy Mszy – otworzy się formularz, w którym wpiszesz, od kogo jest Msza.{{end}} Strzałkami i kalendarzem zmieniasz tydzień.</p>
+				<a class="button placing-end" href="{{.EndURL}}">Anuluj</a>
+			</div>
+			{{- end}}
 			{{- with .GregPlacing}}
 			<div class="toolbar-return placing-bar greg-bar" role="status">
 				<span class="placing-icon" aria-hidden="true">{{template "greg-candle"}}</span>
@@ -223,7 +230,7 @@
 					</div>
 					<div class="day-actions">
 						<a class="button-small day-print" href="{{.PrintURL}}" title="Drukuj intencje z tego dnia" aria-label="Drukuj intencje – {{.Label}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 8.5v-5h10v5M7 17H5a2 2 0 0 1-2-2v-4.5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2V15a2 2 0 0 1-2 2h-2"/><rect x="7" y="13.5" width="10" height="7" rx="1"/></svg></a>
-						<a class="button-small" href="{{if $.Placing}}{{$.Placing.PanelURL $.Week .Date}}{{else if $.GregPlacing}}{{$.GregPlacing.PanelURL $.Week .Date}}{{else}}{{.NewURL}}{{end}}" aria-label="Dodaj intencję – {{.Label}}">+ Dodaj</a>
+						<a class="button-small" href="{{if $.Placing}}{{$.Placing.PanelURL $.Week .Date}}{{else if $.GregPlacing}}{{$.GregPlacing.PanelURL $.Week .Date}}{{else if $.MassFor}}{{$.MassFor.PanelURL $.Week .Date ""}}{{else}}{{.NewURL}}{{end}}" aria-label="Dodaj intencję – {{.Label}}">+ Dodaj</a>
 					</div>
 					{{- if or .Stats.Masses .SeriesDue}}
 					<div class="day-meta">
@@ -274,6 +281,12 @@
 							{{- end}}
 							<button class="add-mass is-greg" type="submit" title="Zacznij tu gregoriankę (1/30)" aria-label="Zacznij gregoriankę: {{$dayLabel}}, godz. {{.Time}}">{{template "greg-candle"}}</button>
 						</form>
+						{{- end}}
+						{{- else if $.MassFor}}
+						{{- if .ParishGregorians}}
+						<span class="add-mass is-placing is-blocked" title="Na tej Mszy jest gregorianka – powinna być jedyną intencją swojej Mszy">{{template "placing-cross"}}</span>
+						{{- else}}
+						<a class="add-mass is-placing" href="{{$.MassFor.PanelURL $.Week $date .TimeValue}}" title="Dodaj tu Mszę po pogrzebie" aria-label="Dodaj tu Mszę po pogrzebie: {{$dayLabel}}, godz. {{.Time}}">{{template "placing-cross"}}</a>
 						{{- end}}
 						{{- else}}
 						<a class="add-mass" href="{{.NewURL}}" aria-label="Dodaj intencję na godz. {{.Time}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M12 4.5v15M4.5 12h15"/></svg></a>

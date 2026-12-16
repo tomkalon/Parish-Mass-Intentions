@@ -134,7 +134,7 @@ func TestSeriesPanelReturnsToTheList(t *testing.T) {
 	list := getPage(t, h, "/series?week=2026-11-09&series=1&saved=3").Body.String()
 	checkBody(t, list,
 		`<p class="funeral-placed" role="status">Zapisano „&#43; Jan Kowalski” – pn 9.11.2026, godz. 18:00. <a href="/?week=2026-11-09&amp;saved=3&amp;from=series&amp;back=1#i-3">Pokaż w tygodniu</a></p>`,
-		`<li class="series-row is-open" id="s-1">`,
+		`<li class="series-row greg-row is-open" id="s-1">`,
 	)
 
 	week := getWeek(t, h, "/?week=2026-11-09&saved=3&from=series&back=1").Body.String()
@@ -168,7 +168,7 @@ func TestFuneralPanelReturnsToTheList(t *testing.T) {
 
 	page := getFunerals(t, h, "/funerals?week=2026-12-07&deceased="+id).Body.String()
 	checkBody(t, page,
-		`<a class="button button-compact button-accent" href="/?new=1&amp;week=2026-12-07&amp;deceased_id=`+id+`&amp;from=funerals&amp;back=`+id+`">`,
+		`<a class="button button-compact button-accent" href="/?mass_for=`+id+`&amp;week=2026-12-07">`,
 		`<a class="link-action" href="/?edit=`+strconv.Itoa(mass.ID)+`&amp;week=2026-12-07&amp;from=funerals&amp;back=`+id+`">Edytuj</a>`,
 	)
 
@@ -280,7 +280,7 @@ func TestFuneralSeriesLinkReturnsToTheList(t *testing.T) {
 	series := getSeries(t, h, "/series?week=2026-12-07&series=1&from=funerals&back="+id).Body.String()
 	checkBody(t, series,
 		`<a class="button button-primary button-return" href="/funerals?week=2026-12-07&amp;deceased=`+id+`#z-`+id+`" title="Wróć do listy „Po pogrzebie”" data-close>`,
-		`<li class="series-row is-open" id="s-1">`,
+		`<li class="series-row greg-row is-open" id="s-1">`,
 	)
 
 	stop := getSeries(t, h, "/series?week=2026-12-07&series=1&stop=1&from=funerals&back="+id).Body.String()

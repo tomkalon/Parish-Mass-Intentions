@@ -43,6 +43,20 @@ func (p *placingView) PanelURL(week, date string) string {
 	return newIntentionURL(week, date, "") + "&deceased_id=" + strconv.Itoa(p.DeceasedID) + "&order=" + strconv.Itoa(p.IDs[0])
 }
 
+type massForView struct {
+	DeceasedID int
+	Deceased   string
+	EndURL     string
+}
+
+func massForURL(week string, deceasedID int) string {
+	return "/?" + url.Values{"week": {week}, "mass_for": {strconv.Itoa(deceasedID)}}.Encode()
+}
+
+func (v *massForView) PanelURL(week, date, massTime string) string {
+	return withMode(newIntentionURL(week, date, massTime), planMode{deceased: v.DeceasedID})
+}
+
 func placingURL(week string, ids []int) string {
 	values := url.Values{"week": {week}}
 	for _, id := range ids {

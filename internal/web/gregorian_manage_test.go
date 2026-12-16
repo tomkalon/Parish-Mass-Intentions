@@ -257,7 +257,7 @@ func TestClosedSeriesPagesAndArchive(t *testing.T) {
 		`>Archiwum · 1</a>`,
 		`<span>strona 1 z 2</span>`,
 		`<a class="button-small" href="/series?week=2026-11-02&amp;tab=done&amp;page=2">Starsze ›</a>`,
-		`<li class="series-row" id="s-1">`,
+		`<li class="series-row greg-row" id="s-1">`,
 	)
 	if got := strings.Count(page1, `<li class="series-row`); got != 20 {
 		t.Errorf("rows on page 1 = %d, want 20", got)
@@ -265,7 +265,7 @@ func TestClosedSeriesPagesAndArchive(t *testing.T) {
 
 	jump := getSeries(t, h, "/series?week=2026-11-02&series=23").Body.String()
 	checkBody(t, jump,
-		`<li class="series-row is-open" id="s-23">`,
+		`<li class="series-row greg-row is-open" id="s-23">`,
 		`<span>strona 2 z 2</span>`,
 		`<a class="series-summary" href="/series?week=2026-11-02&amp;tab=done&amp;page=2" aria-expanded="true">`,
 	)
@@ -283,7 +283,7 @@ func TestClosedSeriesPagesAndArchive(t *testing.T) {
 	checkBody(t, pinned,
 		`aria-current="page">Archiwum · 1</a>`,
 		`<p class="series-pinned">Seria z archiwum</p>`,
-		`<li class="series-row is-open" id="s-`+strconv.Itoa(old.ID)+`">`,
+		`<li class="series-row greg-row is-open" id="s-`+strconv.Itoa(old.ID)+`">`,
 	)
 
 	if rec := getSeries(t, h, "/series?week=2026-11-02&tab=done&page=0"); rec.Code != http.StatusBadRequest {

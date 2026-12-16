@@ -79,6 +79,11 @@
 						</span>
 					</a>
 					<div class="funeral-actions">
+						{{- if .IsOpen}}
+						<a class="button button-compact button-show" href="{{.ToggleURL}}" aria-expanded="true" aria-label="Zwiń: {{.Name}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 15l6-6 6 6"/></svg>Zwiń</a>
+						{{- else}}
+						<a class="button button-compact button-show" href="{{.ToggleURL}}" aria-expanded="false" aria-label="Pokaż: {{.Name}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.3-4.3"/></svg>Pokaż</a>
+						{{- end}}
 						<a class="button button-compact button-accent" href="{{.AddURL}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14"/></svg>Dodaj Mszę</a>
 						<a class="button button-compact" href="{{.PrintURL}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 8.5v-5h10v5M7 17H5a2 2 0 0 1-2-2v-4.5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2V15a2 2 0 0 1-2 2h-2"/><rect x="7" y="13.5" width="10" height="7" rx="1"/></svg>Drukuj listę</a>
 						<details class="more-menu" data-menu>

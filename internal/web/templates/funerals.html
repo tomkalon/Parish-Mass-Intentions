@@ -152,6 +152,7 @@
 					{{- with .OrdersForm}}
 					<form class="orders-form" method="post" action="{{.Action}}" data-orders>
 						<input type="hidden" name="week" value="{{$.Week}}">
+						<input type="hidden" name="form_token" value="{{.Token}}">
 						<div class="orders-accepted">
 							<label class="label" for="orders-accepted-{{$row.ID}}">Przyjęto</label>
 							<input class="input input-date{{if .Errors.accepted}} is-invalid{{end}}" type="date" id="orders-accepted-{{$row.ID}}" name="accepted" value="{{.Accepted}}" max="{{.Today}}">

@@ -1136,3 +1136,28 @@ if (deceasedSearch) {
 	});
 	filterDeceased();
 }
+
+for (const form of document.querySelectorAll('form[method="post"]')) {
+	form.addEventListener("submit", (event) => {
+		if (event.defaultPrevented) {
+			return;
+		}
+		if (form.dataset.sending) {
+			event.preventDefault();
+			return;
+		}
+		form.dataset.sending = "1";
+		form.classList.add("is-sending");
+		setTimeout(() => {
+			delete form.dataset.sending;
+			form.classList.remove("is-sending");
+		}, 5000);
+	});
+}
+
+window.addEventListener("pageshow", () => {
+	for (const form of document.querySelectorAll("form[data-sending]")) {
+		delete form.dataset.sending;
+		form.classList.remove("is-sending");
+	}
+});

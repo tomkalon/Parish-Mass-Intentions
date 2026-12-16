@@ -7412,3 +7412,10 @@ a.scal-cell.is-selected:hover {
 .list-page .pool-actions .button-small {
 	margin-left: 0;
 }
+
+/* A sent form waits for the answer; a second click does nothing. */
+form.is-sending button[type="submit"],
+form.is-sending input[type="submit"] {
+	cursor: progress;
+	opacity: .75;
+}

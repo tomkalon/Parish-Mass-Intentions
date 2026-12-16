@@ -82,6 +82,7 @@ type handler struct {
 	searches          searchMemory
 	fullScreen        func()
 	fonts             *fonts.Catalog
+	submitted         submissions
 }
 
 type Options struct {
@@ -1403,6 +1404,18 @@ func (h *handler) save(w http.ResponseWriter, r *http.Request, intention intenti
 		return
 	}
 
+	token := r.PostForm.Get("draft_token")
+	isNew := intention.ID == 0
+	if isNew {
+		if id, ok := h.submitted.lookup(token); ok {
+			var done intentions.Intention
+			if err := h.db.Limit(1).Find(&done, id).Error; err == nil && done.ID != 0 {
+				h.redirectSaved(w, r, done, r.PostForm.Get("copy") == "1")
+				return
+			}
+		}
+	}
+
 	day := r.PostForm.Get("day")
 	massTime := r.PostForm.Get("time")
 	content := r.PostForm.Get("content")
@@ -1746,8 +1759,15 @@ func (h *handler) save(w http.ResponseWriter, r *http.Request, intention intenti
 		serverError(w)
 		return
 	}
-	h.finishDraft(r.PostForm.Get("draft_token"))
+	h.finishDraft(token)
+	if isNew {
+		h.submitted.remember(token, intention.ID)
+	}
 
+	h.redirectSaved(w, r, intention, copying)
+}
+
+func (h *handler) redirectSaved(w http.ResponseWriter, r *http.Request, intention intentions.Intention, copying bool) {
 	week := intentions.WeekStart(intention.MassAt).Format(intentions.DateLayout)
 	if copying {
 		query := url.Values{}

@@ -305,6 +305,7 @@ type orderEditForm struct {
 
 type ordersForm struct {
 	Filled   string
+	Token    string
 	Action   string
 	Accepted string
 	Today    string
@@ -843,6 +844,7 @@ func (h *handler) addPool(row *deceasedRow, s funeral.Summary, q funeralQuery, w
 	row.Back = closeURL
 	if q.add {
 		form := &ordersForm{
+			Token:    newFormToken(),
 			Action:   "/funerals/" + strconv.Itoa(id) + "/orders",
 			Accepted: today,
 			Today:    today,
@@ -1594,6 +1596,11 @@ func (h *handler) addOrders(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	token := r.PostForm.Get("form_token")
+	if _, done := h.submitted.lookup(token); done {
+		h.funeralDone(w, r, start, id, nil)
+		return
+	}
 
 	errs := make(map[string]string)
 	accepted := strings.TrimSpace(r.PostForm.Get("accepted"))
@@ -1638,7 +1645,11 @@ func (h *handler) addOrders(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	h.funeralDone(w, r, start, id, funeral.AddOrders(h.db, id, orders, h.now()))
+	err := funeral.AddOrders(h.db, id, orders, h.now())
+	if err == nil {
+		h.submitted.remember(token, id)
+	}
+	h.funeralDone(w, r, start, id, err)
 }
 
 func (h *handler) handOverOrders(w http.ResponseWriter, r *http.Request) {

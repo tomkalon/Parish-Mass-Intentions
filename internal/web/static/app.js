@@ -160,20 +160,34 @@ if (railToggle) {
 	});
 }
 
-const weekMenu = document.querySelector(".week-menu");
-if (weekMenu) {
+const menus = [...document.querySelectorAll(".week-menu, details[data-menu]")];
+if (menus.length > 0) {
 	document.addEventListener("click", (event) => {
-		if (weekMenu.open && !weekMenu.contains(event.target)) {
-			weekMenu.open = false;
+		for (const menu of menus) {
+			if (menu.open && !menu.contains(event.target)) {
+				menu.open = false;
+			}
 		}
 	});
-	weekMenu.addEventListener("keydown", (event) => {
-		if (event.key === "Escape" && weekMenu.open) {
-			event.stopPropagation();
-			weekMenu.open = false;
-			weekMenu.querySelector("summary").focus();
-		}
-	});
+	for (const menu of menus) {
+		menu.addEventListener("toggle", () => {
+			if (!menu.open) {
+				return;
+			}
+			for (const other of menus) {
+				if (other !== menu && other.open) {
+					other.open = false;
+				}
+			}
+		});
+		menu.addEventListener("keydown", (event) => {
+			if (event.key === "Escape" && menu.open) {
+				event.stopPropagation();
+				menu.open = false;
+				menu.querySelector("summary").focus();
+			}
+		});
+	}
 }
 
 const selectedDay = document.querySelector(".day.is-selected");

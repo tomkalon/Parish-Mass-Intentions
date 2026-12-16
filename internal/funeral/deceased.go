@@ -58,15 +58,17 @@ const (
 )
 
 type Summary struct {
-	Deceased Deceased
-	Masses   int
-	Done     int
-	Outside  int
-	Amount   intentions.Grosze
-	Last     time.Time
-	Status   Status
-	ClosedAt time.Time
-	Manual   bool
+	Deceased  Deceased
+	Masses    int
+	Done      int
+	Outside   int
+	Gregorian int
+	Series    int
+	Amount    intentions.Grosze
+	Last      time.Time
+	Status    Status
+	ClosedAt  time.Time
+	Manual    bool
 
 	Pool         int
 	PoolAmount   intentions.Grosze
@@ -213,6 +215,8 @@ type totals struct {
 	Masses     int
 	Done       int
 	Outside    int
+	Gregorian  int
+	Series     int
 	Amount     int64
 	LastAt     string
 }
@@ -252,7 +256,7 @@ func summarize(db *gorm.DB, people []Deceased, now time.Time) ([]Summary, error)
 
 	var rows []totals
 	err := db.Model(&intentions.Intention{}).
-		Select("deceased_id, COUNT(*) AS masses, SUM(CASE WHEN mass_at < ? THEN 1 ELSE 0 END) AS done, SUM(CASE WHEN is_outside_parish THEN 1 ELSE 0 END) AS outside, COALESCE(SUM(amount), 0) AS amount, MAX(mass_at) AS last_at", now.In(intentions.TimeZone)).
+		Select("deceased_id, COUNT(*) AS masses, SUM(CASE WHEN mass_at < ? THEN 1 ELSE 0 END) AS done, SUM(CASE WHEN is_outside_parish THEN 1 ELSE 0 END) AS outside, SUM(CASE WHEN series_id > 0 THEN 1 ELSE 0 END) AS gregorian, COUNT(DISTINCT CASE WHEN series_id > 0 THEN series_id END) AS series, COALESCE(SUM(amount), 0) AS amount, MAX(mass_at) AS last_at", now.In(intentions.TimeZone)).
 		Where("deceased_id IN ? AND is_placeholder = ?", ids, false).
 		Group("deceased_id").
 		Scan(&rows).Error
@@ -283,6 +287,7 @@ func summarize(db *gorm.DB, people []Deceased, now time.Time) ([]Summary, error)
 		s := Summary{Deceased: d}
 		if row, ok := byID[d.ID]; ok {
 			s.Masses, s.Done, s.Outside, s.Amount = row.Masses, row.Done, row.Outside, intentions.Grosze(row.Amount)
+			s.Gregorian, s.Series = row.Gregorian, row.Series
 			s.Last, err = intentions.ParseStoredTime(row.LastAt)
 			if err != nil {
 				return nil, fmt.Errorf("reading the last Mass for deceased %d: %w", d.ID, err)

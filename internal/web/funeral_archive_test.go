@@ -21,7 +21,7 @@ func TestArchiveDeceasedByHand(t *testing.T) {
 	id := strconv.Itoa(jan.ID)
 
 	list := getFunerals(t, h, "/funerals?week=2026-12-07").Body.String()
-	checkBody(t, list, `<a class="button-small" href="/funerals?week=2026-12-07&amp;deceased=`+id+`&amp;archdeceased=1#z-`+id+`">Do archiwum…</a>`)
+	checkBody(t, list, `<a class="more-menu-item" href="/funerals?week=2026-12-07&amp;deceased=`+id+`&amp;archdeceased=1#z-`+id+`">`, `Do archiwum…</a>`)
 	if strings.Contains(list, `action="/funerals/`+id+`/archive`) {
 		t.Error("the list can be archived with one click")
 	}
@@ -56,7 +56,8 @@ func TestArchiveDeceasedByHand(t *testing.T) {
 	archive := getFunerals(t, h, "/funerals?week=2026-12-07&tab=archive").Body.String()
 	checkBody(t, archive,
 		`<span class="series-status">w archiwum od 3.12.2026</span>`,
-		`<form method="post" action="/funerals/`+id+`/unarchive"><input type="hidden" name="week" value="2026-12-07"><button class="button-small" type="submit">Przywróć z archiwum</button></form>`,
+		`<form method="post" action="/funerals/`+id+`/unarchive"><input type="hidden" name="week" value="2026-12-07"><button class="more-menu-item" type="submit">`,
+		`Przywróć z archiwum</button></form>`,
 	)
 	if strings.Contains(archive, "archdeceased=1") || strings.Contains(archive, `/funerals/`+id+`/reopen`) {
 		t.Error("an archived list offers „Do archiwum…” or „Otwórz ponownie”")

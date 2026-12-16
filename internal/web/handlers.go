@@ -204,7 +204,7 @@ func RegisterRoutes(router chi.Router, db *gorm.DB, opts Options) {
 	router.Get("/register.pdf", h.registerPDF)
 	router.Get("/print", h.printPreview)
 	router.Post("/print/font", h.savePrintFont)
-	router.Handle("/static/*", http.FileServerFS(staticFS))
+	router.Handle("/static/*", revalidate(http.FileServerFS(staticFS)))
 }
 
 func (h *handler) home(w http.ResponseWriter, r *http.Request) {

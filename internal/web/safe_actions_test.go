@@ -18,7 +18,7 @@ func TestDeletingAPoolOrderAsksFirst(t *testing.T) {
 	window := "/funerals?week=2026-12-07&deceased=" + id
 
 	body := getFunerals(t, w.h, window).Body.String()
-	checkBody(t, body, `href="/funerals?week=2026-12-07&amp;deceased=`+id+`&amp;delorder=`+first+`#z-`+id+`" aria-label="Usuń z puli: od rodziny Bielów">Usuń…</a>`)
+	checkBody(t, body, `href="/funerals?week=2026-12-07&amp;deceased=`+id+`&amp;delorder=`+first+`#z-`+id+`" aria-label="Usuń z puli: od rodziny Bielów">`, `Usuń z puli…</a>`)
 	if strings.Contains(body, `class="confirm-box"`) {
 		t.Error("the window opens with a confirmation already showing")
 	}
@@ -82,8 +82,9 @@ func TestEditingOrders(t *testing.T) {
 
 	body := getFunerals(t, w.h, window).Body.String()
 	checkBody(t, body,
-		`<a class="link-action" href="/funerals?week=2026-12-07&amp;deceased=`+id+`&amp;editorder=`+strconv.Itoa(pool.ID)+`#z-`+id+`" aria-label="Edytuj zamówienie: od sasiadow">Edytuj</a>`,
-		`aria-label="Edytuj zamówienie: od kolegow">Edytuj</a> <form class="inline-form" method="post" action="/funerals/`+id+`/orders/`+strconv.Itoa(handed.ID)+`/return">`,
+		`<a class="more-menu-item" href="/funerals?week=2026-12-07&amp;deceased=`+id+`&amp;editorder=`+strconv.Itoa(pool.ID)+`#z-`+id+`" aria-label="Edytuj zamówienie: od sasiadow">`,
+		`aria-label="Edytuj zamówienie: od kolegow">`,
+		`<form method="post" action="/funerals/`+id+`/orders/`+strconv.Itoa(handed.ID)+`/return">`,
 	)
 	form := getFunerals(t, w.h, window+"&editorder="+strconv.Itoa(pool.ID)).Body.String()
 	checkBody(t, form,
@@ -209,7 +210,7 @@ func TestDeletingAnEmptyDeceasedAsksFirst(t *testing.T) {
 	id := strconv.Itoa(empty.ID)
 
 	list := getFunerals(t, h, "/funerals?week=2026-12-07").Body.String()
-	checkBody(t, list, `<a class="button-small is-danger" href="/funerals?week=2026-12-07&amp;deceased=`+id+`&amp;deldeceased=1#z-`+id+`">Usuń…</a>`)
+	checkBody(t, list, `<a class="more-menu-item is-danger" href="/funerals?week=2026-12-07&amp;deceased=`+id+`&amp;deldeceased=1#z-`+id+`">`, `Usuń…</a>`)
 	if strings.Contains(list, `action="/funerals/`+id+`/delete"`) {
 		t.Error("the deceased can still be deleted with one click")
 	}

@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"go-parafia/internal/backup"
 	"go-parafia/internal/database"
 	"go-parafia/internal/funeral"
 	"go-parafia/internal/intentions"
@@ -149,5 +150,41 @@ func TestWipeAndDemoRoutesTrackChanges(t *testing.T) {
 	}
 	if has, _ := database.HasRecords(h.db); has {
 		t.Error("records left after wiping through the router")
+	}
+}
+
+func TestWipeAlsoLeavesACopyInTheBackupFolder(t *testing.T) {
+	h := newTestHandler(t, funeralNow)
+	folder := t.TempDir()
+	if err := h.backups.SetDir(folder); err != nil {
+		t.Fatal(err)
+	}
+	seedIntention(t, h.db, "2026-12-08 07:00", false, "Za parafian")
+
+	checkBody(t, settingsBody(t, h, "/settings?wipe=1"), `także w folderze kopii`)
+
+	rec := postForm(t, h.wipeData, "/settings/wipe", url.Values{"confirm": {"PotwierdzamUsuwanieBazyDanych"}})
+	if rec.Code != http.StatusSeeOther {
+		t.Fatalf("wipe: %d", rec.Code)
+	}
+	copied := filepath.Join(folder, "intencje-przed-czyszczeniem-2026-12-03-120000.db")
+	if info, err := os.Stat(copied); err != nil || info.Size() == 0 {
+		t.Fatalf("no copy in the backup folder: %v", err)
+	}
+	if days, _ := backup.DailyCopies(folder); len(days) != 0 {
+		t.Errorf("the copy is taken for a daily copy (%v) and could be pruned", days)
+	}
+	checkBody(t, settingsBody(t, h, strings.Split(rec.Header().Get("Location"), "#")[0]), `Ta sama kopia jest też w folderze kopii jako intencje-przed-czyszczeniem-2026-12-03-120000.db.`)
+
+	seedIntention(t, h.db, "2026-12-09 07:00", false, "Za parafian")
+	if err := os.RemoveAll(folder); err != nil {
+		t.Fatal(err)
+	}
+	rec = postForm(t, h.wipeData, "/settings/wipe", url.Values{"confirm": {"PotwierdzamUsuwanieBazyDanych"}})
+	if rec.Code != http.StatusSeeOther || strings.Contains(rec.Header().Get("Location"), "wc=") {
+		t.Errorf("wipe with the backup folder gone: %d %q", rec.Code, rec.Header().Get("Location"))
+	}
+	if has, _ := database.HasRecords(h.db); has {
+		t.Error("the wipe stopped because the backup folder was gone (the copy in the data folder is enough)")
 	}
 }

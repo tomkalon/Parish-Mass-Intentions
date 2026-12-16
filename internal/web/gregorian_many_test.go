@@ -82,6 +82,27 @@ func TestSeveralGregoriansFromOnePool(t *testing.T) {
 		checkBody(t, list, `&amp;gorders=`+strconv.Itoa(sid)+`#z-`+id+`">Zamówienia</a>`)
 	}
 
+	extra := seedPool(t, h, jan, funeral.Order{OrderedBy: "od sołectwa", Amount: 10000}, funeral.Order{OrderedBy: "od OSP", Amount: 10000})
+	single, normal := extra[len(extra)-2], extra[len(extra)-1]
+	seedPlaceholder(t, h.db, "2026-12-10 18:00")
+	placed := postRoute(t, "/funerals/{id}/orders/{order}/place", "/funerals/"+id+"/orders/"+strconv.Itoa(normal.ID)+"/place", h.placeOrder, url.Values{"week": {"2026-12-07"}, "day": {"2026-12-10"}, "time": {"18:00"}})
+	if placed.Code != http.StatusSeeOther {
+		t.Fatalf("planning „od OSP” as a normal Mass: %d", placed.Code)
+	}
+	form := getFunerals(t, h, "/funerals?week=2026-12-07&deceased="+id+"&gorders="+strconv.Itoa(b.SeriesID)).Body.String()
+	for _, mine := range []funeral.Order{o[3], o[4]} {
+		checkBody(t, form, `<input type="checkbox" name="order" value="`+strconv.Itoa(mine.ID)+`" checked>`)
+	}
+	checkBody(t, form, `<input type="checkbox" name="order" value="`+strconv.Itoa(single.ID)+`"> od sołectwa`)
+	for _, taken := range []funeral.Order{o[0], o[1], o[2], o[5], normal} {
+		if strings.Contains(form, `name="order" value="`+strconv.Itoa(taken.ID)+`"`) {
+			t.Errorf("B's orders form offers „%s”, which is already in another gregorian or a planned Mass", taken.OrderedBy)
+		}
+	}
+	if code := postRoute(t, "/funerals/{id}/series/{series}/orders", "/funerals/"+id+"/series/"+strconv.Itoa(b.SeriesID)+"/orders", h.saveSeriesOrders, url.Values{"week": {"2026-12-07"}, "order": {strconv.Itoa(o[3].ID), strconv.Itoa(o[4].ID), strconv.Itoa(normal.ID)}}).Code; code != http.StatusConflict {
+		t.Errorf("taking an order planned as a normal Mass into B: %d, want 409", code)
+	}
+
 	saveOrders := func(seriesID int, orders ...funeral.Order) int {
 		t.Helper()
 		values := url.Values{"week": {"2026-12-07"}}
@@ -110,20 +131,20 @@ func TestSeveralGregoriansFromOnePool(t *testing.T) {
 		t.Fatalf("deleting B: %d %s", deleted.Code, deleted.Body.String())
 	}
 	pool, _ := funeral.Orders(h.db, jan.ID)
-	if len(pool) != 2 || pool[0].ID != o[3].ID || pool[1].ID != o[4].ID {
-		t.Fatalf("pool after deleting B = %+v, want only B's orders", pool)
+	if len(pool) != 3 || pool[0].ID != o[3].ID || pool[1].ID != o[4].ID || pool[2].ID != single.ID {
+		t.Fatalf("pool after deleting B = %+v, want B's orders and „od sołectwa”", pool)
 	}
 	check("A after deleting B", a, 150000, "od rodziny, od sąsiadów", o[0], o[1])
 	check("C after deleting B", c, 25000, "od chóru, od Róży", o[2], o[5])
-	checkBody(t, getFunerals(t, h, "/funerals?week=2026-12-07&deceased="+id).Body.String(), `2 gregorianki</span>`, `<span class="chip is-pool">2 bez terminu</span>`)
+	checkBody(t, getFunerals(t, h, "/funerals?week=2026-12-07&deceased="+id).Body.String(), `2 gregorianki</span>`, `<span class="chip is-pool">3 bez terminu</span>`)
 
 	batch := deleted.Header().Get("Location")
 	batch = batch[strings.Index(batch, "deleted=")+len("deleted="):]
 	if rec := postRoute(t, "/trash/{batch}/restore", "/trash/"+batch+"/restore", h.restoreTrash, url.Values{}); rec.Code != http.StatusSeeOther {
 		t.Fatalf("undo: %d %s", rec.Code, rec.Body.String())
 	}
-	if pool, _ := funeral.Orders(h.db, jan.ID); len(pool) != 0 {
-		t.Errorf("after „Cofnij” the pool still has %d orders", len(pool))
+	if pool, _ := funeral.Orders(h.db, jan.ID); len(pool) != 1 || pool[0].ID != single.ID {
+		t.Errorf("after „Cofnij” the pool = %+v, want only „od sołectwa”", pool)
 	}
 	checkBody(t, getFunerals(t, h, "/funerals?week=2026-12-07&deceased="+id).Body.String(), `3 gregorianki</span>`)
 }

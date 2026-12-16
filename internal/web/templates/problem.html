@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="pl">
+<head>
+	<meta charset="utf-8">
+	<title>Nie udało się – Go Parafia</title>
+	<link rel="icon" href="/static/logo.svg" type="image/svg+xml">
+	<link rel="stylesheet" href="/static/app.css">
+	<link rel="stylesheet" href="/theme.css" id="theme-css">
+</head>
+<body>
+	<main class="start">
+		<div class="start-content">
+			<img class="start-logo" src="/static/logo.svg" width="88" height="88" alt="">
+			<h1>Nie udało się</h1>
+			<p class="start-parish problem-message" role="alert">{{.Message}}</p>
+			<p class="start-address">Nic nie zostało zepsute – wróć i spróbuj jeszcze raz.</p>
+			<nav class="start-actions" aria-label="Co dalej">
+				<a class="button button-primary" href="{{.BackURL}}" autofocus>← Wróć</a>
+				<a class="button" href="/start">Strona główna</a>
+			</nav>
+		</div>
+	</main>
+</body>
+</html>

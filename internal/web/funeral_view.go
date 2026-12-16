@@ -57,6 +57,7 @@ type funeralQuery struct {
 	archiveDeceased bool
 	archived        int
 	seriesOrders    int
+	planHanded      int
 
 	undo    string
 	undoIDs []int
@@ -111,7 +112,7 @@ func parseFuneralQuery(query url.Values) (funeralQuery, error) {
 	q.add = query.Get("add") == "1"
 	q.deleteDeceased = query.Get("deldeceased") == "1"
 	q.archiveDeceased = query.Get("archdeceased") == "1"
-	for param, target := range map[string]*int{"editorder": &q.editOrder, "delorder": &q.deleteOrder, "archived": &q.archived, "gorders": &q.seriesOrders} {
+	for param, target := range map[string]*int{"editorder": &q.editOrder, "delorder": &q.deleteOrder, "archived": &q.archived, "gorders": &q.seriesOrders, "planhanded": &q.planHanded} {
 		if value := query.Get(param); value != "" {
 			id, err := strconv.Atoi(value)
 			if err != nil || id <= 0 {
@@ -120,7 +121,7 @@ func parseFuneralQuery(query url.Values) (funeralQuery, error) {
 			*target = id
 		}
 	}
-	if (q.hand || q.compose || q.plan || q.undo != "" || q.add || q.deleteDeceased || q.archiveDeceased || q.seriesOrders > 0 || q.editOrder > 0 || q.deleteOrder > 0 || q.placed > 0) && q.open == 0 {
+	if (q.hand || q.compose || q.plan || q.undo != "" || q.add || q.deleteDeceased || q.archiveDeceased || q.seriesOrders > 0 || q.planHanded > 0 || q.editOrder > 0 || q.deleteOrder > 0 || q.placed > 0) && q.open == 0 {
 		return funeralQuery{}, errInvalidFuneral
 	}
 
@@ -175,7 +176,7 @@ func (v funeralView) HasDialog() bool {
 
 func (v funeralView) HasInlineForm() bool {
 	for _, row := range v.Rows {
-		if row.OrdersForm != nil || row.HandForm != nil || row.OrderEdit != nil || row.OrderDelete != nil || row.DeleteConfirm != nil || row.ArchiveConfirm != nil || row.Compose != nil || row.SeriesOrders != nil {
+		if row.OrdersForm != nil || row.HandForm != nil || row.OrderEdit != nil || row.OrderDelete != nil || row.DeleteConfirm != nil || row.ArchiveConfirm != nil || row.Compose != nil || row.SeriesOrders != nil || row.HandedPlan != nil {
 			return true
 		}
 	}
@@ -223,6 +224,7 @@ type deceasedRow struct {
 	ArchiveConfirm *confirmBox
 	Compose        *composeChoice
 	SeriesOrders   *seriesOrdersForm
+	HandedPlan     *handedPlanForm
 	OrderEdit      *orderEditForm
 	OrderDelete    *confirmBox
 
@@ -257,6 +259,18 @@ type handedOrder struct {
 	On           string
 	ReturnAction string
 	EditURL      string
+	PlanURL      string
+}
+
+type handedPlanForm struct {
+	Week      string
+	RowID     int
+	Action    string
+	OrderedBy string
+	To        string
+	Day       string
+	Times     []timeOption
+	CloseURL  string
 }
 
 type confirmBox struct {
@@ -323,6 +337,7 @@ type deceasedMass struct {
 	Series    bool
 	URL       string
 	OrdersURL string
+	HandedTo  string
 }
 
 type deceasedEntry struct {
@@ -657,6 +672,10 @@ func (h *handler) newDeceasedRow(s funeral.Summary, q funeralQuery, week string,
 	if err != nil {
 		return deceasedRow{}, err
 	}
+	handedTo, err := funeral.HandedMasses(h.db, id)
+	if err != nil {
+		return deceasedRow{}, err
+	}
 	for _, e := range groupMasses(masses) {
 		at := e.First.MassAt.In(intentions.TimeZone)
 		mass := deceasedMass{
@@ -666,6 +685,7 @@ func (h *handler) newDeceasedRow(s funeral.Summary, q funeralQuery, week string,
 			Outside:   e.First.IsOutsideParish,
 			Done:      e.Last.MassAt.Before(now),
 			URL:       editURL(intentions.WeekStart(at).Format(intentions.DateLayout), e.First.ID) + listOrigin{Kind: fromFunerals, ID: id}.param(),
+			HandedTo:  handedTo[e.First.ID],
 		}
 		if e.SeriesID > 0 {
 			mass.When = "Msze gregoriańskie (" + strconv.Itoa(e.Count) + "/30) · " + seriesSpan(e)
@@ -720,7 +740,20 @@ func (h *handler) addPool(row *deceasedRow, s funeral.Summary, q funeralQuery, w
 				On:           shortDay(o.HandedOn),
 				ReturnAction: orderPath + "/return",
 				EditURL:      base + "&editorder=" + strconv.Itoa(o.ID) + anchor,
+				PlanURL:      base + "&planhanded=" + strconv.Itoa(o.ID) + anchor,
 			})
+			if q.planHanded == o.ID {
+				row.HandedPlan = &handedPlanForm{
+					Week:      week,
+					RowID:     id,
+					Action:    orderPath + "/place",
+					OrderedBy: o.OrderedBy,
+					To:        o.HandedTo,
+					Day:       today,
+					Times:     timeOptions("18:00"),
+					CloseURL:  base + anchor,
+				}
+			}
 			continue
 		}
 		if q.deleteOrder == o.ID {

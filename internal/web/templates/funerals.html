@@ -97,7 +97,7 @@
 					<thead><tr><th scope="col" class="num list-nr">Nr</th><th scope="col">Termin</th><th scope="col">Od kogo</th><th scope="col" class="num">Ofiara</th><th scope="col" class="num"><span class="visually-hidden">Akcje</span></th></tr></thead>
 					<tbody>
 						{{- range .Masses}}
-						<tr{{if or .Done .Series}} class="{{if .Done}}is-done{{end}}{{if and .Done .Series}} {{end}}{{if .Series}}is-gregorian{{end}}"{{end}}><td class="num list-nr">{{.Number}}.</td><th scope="row">{{if .Series}}<span class="greg-mark" aria-hidden="true">{{template "greg-candle"}}</span>{{end}}{{.When}}{{if .Outside}} <span class="badge badge-outside">poza parafią</span>{{end}}</th><td>{{.OrderedBy}}</td><td class="num">{{with .Amount}}{{.}}{{else}}—{{end}}</td><td class="num">{{with .OrdersURL}}<a class="link-action" href="{{.}}">Zamówienia</a> {{end}}<a class="link-action" href="{{.URL}}">{{if .Series}}Pokaż serię{{else}}Edytuj{{end}}</a></td></tr>
+						<tr{{if or .Done .Series}} class="{{if .Done}}is-done{{end}}{{if and .Done .Series}} {{end}}{{if .Series}}is-gregorian{{end}}"{{end}}><td class="num list-nr">{{.Number}}.</td><th scope="row">{{if .Series}}<span class="greg-mark" aria-hidden="true">{{template "greg-candle"}}</span>{{end}}{{.When}}{{if .Outside}} <span class="badge badge-outside">poza parafią</span>{{end}}{{with .HandedTo}} <span class="mass-handed">przekazana: {{.}}</span>{{end}}</th><td>{{.OrderedBy}}</td><td class="num">{{with .Amount}}{{.}}{{else}}—{{end}}</td><td class="num">{{with .OrdersURL}}<a class="link-action" href="{{.}}">Zamówienia</a> {{end}}<a class="link-action" href="{{.URL}}">{{if .Series}}Pokaż serię{{else}}Edytuj{{end}}</a></td></tr>
 						{{- end}}
 					</tbody>
 				</table>
@@ -244,13 +244,34 @@
 						<thead><tr><th scope="col" class="num list-nr">Nr</th><th scope="col">Od kogo</th><th scope="col" class="num">Ofiara</th><th scope="col">Komu</th><th scope="col">Dnia</th><th scope="col" class="num"><span class="visually-hidden">Akcje</span></th></tr></thead>
 						<tbody>
 							{{- range .Handed}}
-							<tr><td class="num list-nr">{{.Number}}.</td><th scope="row">{{.OrderedBy}}</th><td class="num">{{.Amount}}</td><td>{{.To}}</td><td>{{.On}}</td><td class="num"><a class="link-action" href="{{.EditURL}}" aria-label="Edytuj zamówienie: {{.OrderedBy}}">Edytuj</a> <form class="inline-form" method="post" action="{{.ReturnAction}}"><input type="hidden" name="week" value="{{$.Week}}"><button class="link-action" type="submit">Cofnij do puli</button></form></td></tr>
+							<tr><td class="num list-nr">{{.Number}}.</td><th scope="row">{{.OrderedBy}}</th><td class="num">{{.Amount}}</td><td>{{.To}}</td><td>{{.On}}</td><td class="num"><a class="link-action" href="{{.PlanURL}}" aria-label="Zaplanuj termin: {{.OrderedBy}}">Zaplanuj</a> <a class="link-action" href="{{.EditURL}}" aria-label="Edytuj zamówienie: {{.OrderedBy}}">Edytuj</a> <form class="inline-form" method="post" action="{{.ReturnAction}}"><input type="hidden" name="week" value="{{$.Week}}"><button class="link-action" type="submit">Cofnij do puli</button></form></td></tr>
 							{{- end}}
 						</tbody>
 					</table>
 					{{- with .OrderEdit}}{{if .Handed}}
 					{{template "order-edit" .}}
 					{{- end}}{{end}}
+					{{- with .HandedPlan}}
+					<form class="hand-form handed-plan" method="post" action="{{.Action}}">
+						<input type="hidden" name="week" value="{{.Week}}">
+						<p class="hand-title">Termin Mszy poza parafią: {{.OrderedBy}}</p>
+						<p class="hint">Przekazana: {{.To}}. Msza poza parafią nie zajmuje naszej Mszy, więc możesz wpisać dowolny dzień i godzinę – trafi do tygodnia jako „poza parafią”.</p>
+						<div class="handed-plan-fields">
+							<label class="label" for="handed-day-{{.RowID}}">Dzień</label>
+							<input class="input input-date" type="date" id="handed-day-{{.RowID}}" name="day" value="{{.Day}}" required autofocus>
+							<label class="label" for="handed-time-{{.RowID}}">Godzina</label>
+							<select class="select" id="handed-time-{{.RowID}}" name="time">
+								{{- range .Times}}
+								<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>
+								{{- end}}
+							</select>
+						</div>
+						<div class="dialog-actions">
+							<button class="button button-primary" type="submit">Zapisz termin</button>
+							<a class="button" href="{{.CloseURL}}" data-close>Anuluj</a>
+						</div>
+					</form>
+					{{- end}}
 					{{- end}}
 				</section>
 				{{- end}}

@@ -266,3 +266,41 @@ func TestSetSeriesOrders(t *testing.T) {
 		t.Errorf("emptying: removed %d, err %v", len(removed), err)
 	}
 }
+
+func TestHandedOrdersOnlyForMassesOutsideTheParish(t *testing.T) {
+	db := newTestDB(t)
+	now := at(t, "2026-12-03 12:00")
+	jan := newDeceased(t, db, "Jan Kowalski", "2026-11-28", "", now)
+	if err := AddOrders(db, jan.ID, []Order{{OrderedBy: "od wnuków"}}, now); err != nil {
+		t.Fatal(err)
+	}
+	list, _ := Orders(db, jan.ID)
+	if err := HandOver(db, jan.ID, []int{list[0].ID}, "o. Paweł", "2026-12-02"); err != nil {
+		t.Fatal(err)
+	}
+	if o, _ := FindOrder(db, jan.ID, list[0].ID); !o.Handed() || o.InPool() {
+		t.Fatalf("handed order = %+v", o)
+	}
+
+	if err := TakeOrders(db, jan.ID, []int{list[0].ID}, intentions.Intention{ID: 5}); !errors.Is(err, ErrOrderTaken) {
+		t.Errorf("a parish Mass took a handed order: %v", err)
+	}
+	if err := TakeOrders(db, jan.ID, []int{list[0].ID}, intentions.Intention{ID: 5, IsOutsideParish: true}); err != nil {
+		t.Fatalf("an outside Mass could not take a handed order: %v", err)
+	}
+	o, _ := FindOrder(db, jan.ID, list[0].ID)
+	if o.Handed() || o.IntentionID != 5 || o.HandedTo != "o. Paweł" {
+		t.Errorf("planned handed order = %+v", o)
+	}
+	handed, err := HandedMasses(db, jan.ID)
+	if err != nil || handed[5] != "o. Paweł" {
+		t.Errorf("HandedMasses = %v, %v", handed, err)
+	}
+
+	if _, err := Release(db, []intentions.Intention{{ID: 5}}); err != nil {
+		t.Fatal(err)
+	}
+	if o, _ := FindOrder(db, jan.ID, list[0].ID); !o.Handed() {
+		t.Errorf("after deleting its Mass the order is not handed again: %+v", o)
+	}
+}

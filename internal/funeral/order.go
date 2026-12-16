@@ -36,6 +36,10 @@ func (o Order) InPool() bool {
 	return o.HandedTo == "" && !o.Planned()
 }
 
+func (o Order) Handed() bool {
+	return o.HandedTo != "" && !o.Planned()
+}
+
 func (o Order) Planned() bool {
 	return o.IntentionID > 0 || o.SeriesID > 0
 }
@@ -204,9 +208,11 @@ func TakeOrders(tx *gorm.DB, deceasedID int, ids []int, planned intentions.Inten
 	if planned.SeriesID > 0 {
 		link = map[string]any{"intention_id": 0, "series_id": planned.SeriesID}
 	}
-	result := tx.Model(&Order{}).
-		Where("deceased_id = ? AND id IN ? AND handed_to = '' AND "+unplanned, deceasedID, ids).
-		Updates(link)
+	query := tx.Model(&Order{}).Where("deceased_id = ? AND id IN ? AND "+unplanned, deceasedID, ids)
+	if !planned.IsOutsideParish {
+		query = query.Where("handed_to = ''")
+	}
+	result := query.Updates(link)
 	if result.Error != nil {
 		return result.Error
 	}
@@ -367,4 +373,19 @@ func SetSeriesOrders(tx *gorm.DB, deceasedID, seriesID int, ids []int) (added, r
 	}
 
 	return added, removed, nil
+}
+
+func HandedMasses(db *gorm.DB, deceasedID int) (map[int]string, error) {
+	var list []Order
+	err := db.Where("deceased_id = ? AND intention_id > 0 AND handed_to <> ''", deceasedID).Find(&list).Error
+	if err != nil {
+		return nil, err
+	}
+
+	handed := make(map[int]string, len(list))
+	for _, o := range list {
+		handed[o.IntentionID] = o.HandedTo
+	}
+
+	return handed, nil
 }

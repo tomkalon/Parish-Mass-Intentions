@@ -330,6 +330,9 @@ func TestStaticFiles(t *testing.T) {
 	if !strings.Contains(rec.Body.String(), "--accent: #1E5FD0;") {
 		t.Error("app.css does not contain the --accent token")
 	}
+	if !strings.Contains(rec.Body.String(), ".segmented input,\n.segmented input:disabled {\n\tposition: absolute;\n\topacity: 0;") {
+		t.Error("a disabled radio of a segmented control shows through (the global :disabled opacity wins)")
+	}
 	if !strings.Contains(rec.Body.String(), "flex: none;\n\twhite-space: nowrap;") {
 		t.Error("app.css does not keep buttons on one line (flex: none, white-space: nowrap)")
 	}

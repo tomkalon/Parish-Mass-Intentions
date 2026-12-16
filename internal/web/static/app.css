@@ -2689,7 +2689,8 @@ a.badge-funeral:hover {
 	background: var(--line-soft);
 }
 
-.segmented input {
+.segmented input,
+.segmented input:disabled {
 	position: absolute;
 	opacity: 0;
 	pointer-events: none;

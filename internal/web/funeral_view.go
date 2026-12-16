@@ -1437,7 +1437,7 @@ func (h *handler) funeralPrintPage(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	renderPreview(w, previewView{
+	renderPreview(w, r, previewView{
 		Title:     "Msze za " + deceasedName(d),
 		BackURL:   funeralURL(week, funeralOpen, id) + "#z-" + strconv.Itoa(id),
 		BackLabel: "Wróć do listy",
@@ -1451,6 +1451,7 @@ func (h *handler) funeralPrintPage(w http.ResponseWriter, r *http.Request) {
 			{Name: "handed", Label: "Przekazane poza parafię", Checked: opts.handed},
 			{Name: "amount", Label: "Ofiary", Checked: opts.amount},
 		},
+		DOCX: newDocxSave(r, "/funerals/"+strconv.Itoa(id)+"/list.docx?"+pdfQuery.Encode()),
 		Font: h.printFontBar(r),
 	})
 }
@@ -1467,61 +1468,86 @@ func countSeries(masses []intentions.Intention) int {
 }
 
 func (h *handler) funeralPDF(w http.ResponseWriter, r *http.Request) {
-	id, ok := h.funeralID(w, r)
+	view, look, name, ok := h.funeralPrint(w, r)
 	if !ok {
 		return
+	}
+
+	var buf bytes.Buffer
+	err := writeFuneralPDF(&buf, view, look)
+	if err != nil {
+		log.Printf("error generating the list of %s: %v", view.Name, err)
+		serverError(w)
+		return
+	}
+
+	writePDFResponse(w, &buf, name+".pdf")
+}
+
+func (h *handler) funeralDOCX(w http.ResponseWriter, r *http.Request) {
+	view, look, name, ok := h.funeralPrint(w, r)
+	if !ok {
+		return
+	}
+
+	file, err := funeralDOCX(view, look, name+".docx")
+	if err != nil {
+		log.Printf("error generating the docx list of %s: %v", view.Name, err)
+		serverError(w)
+		return
+	}
+
+	h.sendDOCX(w, r, file)
+}
+
+func (h *handler) funeralPrint(w http.ResponseWriter, r *http.Request) (funeralListView, pdfLook, string, bool) {
+	id, ok := h.funeralID(w, r)
+	if !ok {
+		return funeralListView{}, pdfLook{}, "", false
 	}
 	d, err := funeral.Find(h.db, id)
 	if errors.Is(err, funeral.ErrNotFound) {
 		http.Error(w, "nie znaleziono zmarłego", http.StatusNotFound)
-		return
+		return funeralListView{}, pdfLook{}, "", false
 	}
 	if err != nil {
 		log.Printf("error loading deceased %d: %v", id, err)
 		serverError(w)
-		return
+		return funeralListView{}, pdfLook{}, "", false
 	}
 
 	masses, err := funeral.Masses(h.db, id)
 	if err != nil {
 		log.Printf("error loading masses of deceased %d: %v", id, err)
 		serverError(w)
-		return
+		return funeralListView{}, pdfLook{}, "", false
 	}
 	setting, err := settings.Load(h.db)
 	if err != nil {
 		log.Printf("error loading settings: %v", err)
 		serverError(w)
-		return
+		return funeralListView{}, pdfLook{}, "", false
 	}
 
 	orders, err := funeral.Orders(h.db, id)
 	if err != nil {
 		log.Printf("error loading orders of deceased %d: %v", id, err)
 		serverError(w)
-		return
+		return funeralListView{}, pdfLook{}, "", false
 	}
 	inSeries, err := funeral.OrdersInSeries(h.db, id)
 	if err != nil {
 		log.Printf("error loading gregorian orders of deceased %d: %v", id, err)
 		serverError(w)
-		return
+		return funeralListView{}, pdfLook{}, "", false
 	}
 
 	view := newFuneralListView(d, masses, orders, inSeries, parseListOptions(r.URL.Query(), !setting.FuneralGregJoined))
 	view.ParishName = setting.ParishName
 	view.Address = setting.Address
-
-	var buf bytes.Buffer
 	look, _ := h.printLook(setting)
-	err = writeFuneralPDF(&buf, view, look)
-	if err != nil {
-		log.Printf("error generating the list of deceased %d: %v", id, err)
-		serverError(w)
-		return
-	}
 
-	writePDFResponse(w, &buf, "msze-za-"+fileSlug(d.Name)+".pdf")
+	return view, look, "msze-za-" + fileSlug(d.Name), true
 }
 
 type listOptions struct {

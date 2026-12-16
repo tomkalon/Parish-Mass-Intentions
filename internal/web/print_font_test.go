@@ -191,7 +191,8 @@ func TestReceiptShrinksBackToFitItsPage(t *testing.T) {
 	view := receiptView{Lines: []receiptLine{{Label: "Intencja:", Value: strings.Repeat("bardzo długa intencja ", 40)}}}
 
 	page := layoutReceipt(view, fakeMeasurer{scale: 1.5})
-	_, bottom := layoutReceiptAt(view, 1.5, fakeMeasurer{})
+	_, unfitted := layoutReceiptAt(view, 1.5, fakeMeasurer{})
+	bottom := unfitted.bottom
 	if bottom <= receiptPageSize.H-8*mm {
 		t.Fatal("the test receipt fits at 150 %, cannot test shrinking")
 	}

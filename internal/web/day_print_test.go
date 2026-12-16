@@ -120,11 +120,11 @@ func TestPrintFileName(t *testing.T) {
 		opts printOptions
 		want string
 	}{
-		{printOptions{}, "intencje-2026-11-02.pdf"},
-		{printOptions{Hidden: hiddenInclude}, "intencje-2026-11-02.pdf"},
-		{printOptions{Day: day}, "intencje-2026-11-04.pdf"},
-		{printOptions{Day: day, Hidden: hiddenOnly}, "intencje-2026-11-04-ukryte.pdf"},
-		{printOptions{Blanks: true}, "intencje-2026-11-02-do-wpisania.pdf"},
+		{printOptions{}, "intencje-2026-11-02"},
+		{printOptions{Hidden: hiddenInclude}, "intencje-2026-11-02"},
+		{printOptions{Day: day}, "intencje-2026-11-04"},
+		{printOptions{Day: day, Hidden: hiddenOnly}, "intencje-2026-11-04-ukryte"},
+		{printOptions{Blanks: true}, "intencje-2026-11-02-do-wpisania"},
 	}
 
 	for _, tt := range tests {

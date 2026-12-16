@@ -57,13 +57,10 @@ func splitWeeks(year int, list []intentions.Intention) []weekView {
 func layoutYear(year int, weeks []weekView, opts pdfOptions, m textMeasurer) []pdfPage {
 	var pages []pdfPage
 	for _, view := range weeks {
-		days := slices.DeleteFunc(printableDays(view, opts), func(d printedDay) bool {
-			return d.date.Year() != year
-		})
-		if !slices.ContainsFunc(days, func(d printedDay) bool { return len(d.masses) > 0 }) {
+		days := yearDays(year, view, opts)
+		if days == nil {
 			continue
 		}
-		days[len(days)-1].ruleBelow = false
 
 		header := layoutHeaderRange(view, rangeInWords(days[0].date, days[len(days)-1].date), m)
 		pages = append(pages, layoutPrintedDays(header, days, m)...)
@@ -81,6 +78,18 @@ func layoutYear(year int, weeks []weekView, opts pdfOptions, m textMeasurer) []p
 	}
 
 	return pages
+}
+
+func yearDays(year int, view weekView, opts pdfOptions) []printedDay {
+	days := slices.DeleteFunc(printableDays(view, opts), func(d printedDay) bool {
+		return d.date.Year() != year
+	})
+	if !slices.ContainsFunc(days, func(d printedDay) bool { return len(d.masses) > 0 }) {
+		return nil
+	}
+	days[len(days)-1].ruleBelow = false
+
+	return days
 }
 
 func writeYearPDF(w io.Writer, year int, weeks []weekView, opts pdfOptions) error {
@@ -204,13 +213,38 @@ func (h *handler) yearPrintPage(w http.ResponseWriter, r *http.Request) {
 			Disabled: hidden == 0,
 		}},
 		Save: &previewSave{Action: "/print/year/save", Hidden: saveFields},
+		DOCX: newDocxSave(r, "/print/year.docx?"+pdfQuery.Encode()),
 		Font: h.printFontBar(r),
 	}
-	if path := query.Get("saved"); path != "" {
-		view.Message = "Zapisano plik: " + path
+
+	renderPreview(w, r, view)
+}
+
+func (h *handler) yearDOCX(w http.ResponseWriter, r *http.Request) {
+	year, ok := h.printYear(w, r.URL.Query())
+	if !ok {
+		return
 	}
 
-	renderPreview(w, view)
+	weeks, err := h.yearWeeks(year)
+	if err != nil {
+		log.Printf("error loading the year %d: %v", year, err)
+		serverError(w)
+		return
+	}
+	opts := pdfOptions{hidden: hiddenSkip, look: h.loadPrintLook()}
+	if r.URL.Query().Get("hidden") == "1" {
+		opts.hidden = hiddenInclude
+	}
+
+	file, err := yearDOCX(year, weeks, opts)
+	if err != nil {
+		log.Printf("error generating the docx of year %d: %v", year, err)
+		serverError(w)
+		return
+	}
+
+	h.sendDOCX(w, r, file)
 }
 
 func (h *handler) yearPDF(w http.ResponseWriter, r *http.Request) {

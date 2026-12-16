@@ -202,10 +202,12 @@ func (w *desktopWindow) saveFile(name string) (string, error) {
 		return "", err
 	}
 
+	dialog := saveDialogFor(name)
+
 	return runtime.SaveFileDialog(ctx, runtime.SaveDialogOptions{
-		Title:           "Eksport danych",
+		Title:           dialog.title,
 		DefaultFilename: name,
-		Filters:         []runtime.FileFilter{{DisplayName: "Kopia danych Go Parafia (*.db)", Pattern: "*.db"}},
+		Filters:         []runtime.FileFilter{{DisplayName: dialog.display, Pattern: dialog.pattern}},
 	})
 }
 

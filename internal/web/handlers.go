@@ -1279,17 +1279,32 @@ func (h *handler) clearWeek(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	onlyEmpty := r.PostForm.Get("only") == "empty"
 	var batch int64
 	err = h.db.Transaction(func(tx *gorm.DB) error {
 		list, err := intentions.ForWeek(tx, start)
 		if err != nil {
 			return err
 		}
+		if onlyEmpty {
+			list = slices.DeleteFunc(list, func(i intentions.Intention) bool { return !i.IsPlaceholder })
+			if len(list) == 0 {
+				return nil
+			}
+		}
 		batch, err = trash.Move(tx, list, start, h.now())
 		if err != nil {
 			return err
 		}
-		err = intentions.DeleteWeek(tx, start)
+		if onlyEmpty {
+			ids := make([]int, 0, len(list))
+			for _, i := range list {
+				ids = append(ids, i.ID)
+			}
+			err = tx.Delete(&intentions.Intention{}, ids).Error
+		} else {
+			err = intentions.DeleteWeek(tx, start)
+		}
 		if err != nil {
 			return err
 		}

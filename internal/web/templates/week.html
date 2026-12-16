@@ -446,8 +446,14 @@
 				<input type="hidden" name="{{.Name}}" value="{{.Value}}">
 				{{- end}}
 				<button class="button button-danger" type="submit">Wyczyść tydzień</button>
+				{{- if .OnlyEmpty}}
+				<button class="button" type="submit" name="only" value="empty">Usuń tylko puste godziny ({{.Placeholders}})</button>
+				{{- end}}
 				<a class="button" href="{{$.WeekURL}}" data-close autofocus>Anuluj</a>
 			</form>
+			{{- if .OnlyEmpty}}
+			<p class="hint">„Usuń tylko puste godziny” zostawia wszystkie intencje i zabiera tylko Msze „do uzupełnienia” – przydaje się po wczytaniu złego porządku Mszy. Potem wczytasz właściwy.</p>
+			{{- end}}
 		</div>
 	</div>
 	{{- end}}

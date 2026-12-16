@@ -2392,6 +2392,7 @@ a.badge-funeral:hover {
 
 .dialog-actions {
 	display: flex;
+	flex-wrap: wrap;
 	gap: 12px;
 }
 

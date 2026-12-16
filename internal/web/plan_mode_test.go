@@ -166,6 +166,11 @@ func TestParsePlanMode(t *testing.T) {
 		{"place=3&greg=4", false, ""},
 		{"place=x", false, ""},
 		{"greg=-1", false, ""},
+		{"mass_for=5", true, "&mass_for=5"},
+		{"mass_for=5&place=3", false, ""},
+		{"mass_for=5&greg=3", false, ""},
+		{"mass_for=5&mass_for=6", false, ""},
+		{"mass_for=x", false, ""},
 	}
 	for _, tt := range tests {
 		values, _ := url.ParseQuery(tt.query)

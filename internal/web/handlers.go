@@ -373,7 +373,11 @@ func (h *handler) week(w http.ResponseWriter, r *http.Request) {
 		if id, err := strconv.Atoi(query.Get("series")); err == nil && id > 0 {
 			f.SeriesID = id
 		}
-		if id, err := strconv.Atoi(query.Get("deceased_id")); err == nil && id > 0 {
+		id, err := strconv.Atoi(query.Get("deceased_id"))
+		if mode, ok := parsePlanMode(query); (err != nil || id <= 0) && ok && mode.deceased > 0 {
+			id, err = mode.deceased, nil
+		}
+		if err == nil && id > 0 {
 			f.IsFuneral = true
 			f.IsDeceased = true
 			f.DeceasedID = id
@@ -456,7 +460,7 @@ func (h *handler) week(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			state.placing = placing
-		} else {
+		} else if len(mode.greg) > 0 {
 			placing, deceasedID, err := h.newGregPlacing(query["greg"], mode.outside, week)
 			switch {
 			case errors.Is(err, errInvalidFuneral), errors.Is(err, errMixedPlacing):
@@ -474,6 +478,22 @@ func (h *handler) week(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			state.gregPlacing = placing
+		} else {
+			d, err := funeral.Find(h.db, mode.deceased)
+			switch {
+			case errors.Is(err, funeral.ErrNotFound):
+				http.Error(w, "nie znaleziono zmarłego", http.StatusNotFound)
+				return
+			case err != nil:
+				log.Printf("error loading deceased %d: %v", mode.deceased, err)
+				serverError(w)
+				return
+			}
+			state.massFor = &massForView{
+				DeceasedID: d.ID,
+				Deceased:   deceasedName(d),
+				EndURL:     funeralURL(week, funeralOpen, d.ID) + "#z-" + strconv.Itoa(d.ID),
+			}
 		}
 	}
 
@@ -1874,6 +1894,10 @@ func (h *handler) redirectSaved(w http.ResponseWriter, r *http.Request, intentio
 		http.Redirect(w, r, savedListURL(origin, week, intention.ID), http.StatusSeeOther)
 		return
 	}
+	if mode, ok := parsePlanMode(r.PostForm); ok && mode.deceased > 0 && intention.DeceasedID == mode.deceased {
+		http.Redirect(w, r, savedListURL(listOrigin{Kind: fromFunerals, ID: mode.deceased}, week, intention.ID), http.StatusSeeOther)
+		return
+	}
 
 	http.Redirect(w, r, keepMode(fmt.Sprintf("/?week=%s&saved=%d#i-%d", week, intention.ID, intention.ID), r.PostForm), http.StatusSeeOther)
 }
@@ -1920,6 +1944,7 @@ type weekState struct {
 	notices      bool
 	placing      *placingView
 	gregPlacing  *gregPlacing
+	massFor      *massForView
 	mode         planMode
 }
 
@@ -2061,6 +2086,7 @@ func (h *handler) renderWeek(w http.ResponseWriter, status int, start time.Time,
 	notices := h.notices(view.Week())
 	view.Placing = state.placing
 	view.GregPlacing = state.gregPlacing
+	view.MassFor = state.massFor
 	view.Mode = state.mode
 	keepModeInWeek(&view, state.mode)
 	if view.Calendar != nil {

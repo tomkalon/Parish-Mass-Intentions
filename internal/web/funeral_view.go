@@ -661,7 +661,7 @@ func (h *handler) newDeceasedRow(s funeral.Summary, q funeralQuery, week string,
 		IsOpen:   q.open == id,
 		PrintURL: funeralPrintURL(id) + "?week=" + week,
 		EditURL:  funeralURL(week, q.tab, id) + "&form=edit",
-		AddURL:   newIntentionURL(intentions.NextWeekStart(now).Format(intentions.DateLayout), "", "") + "&deceased_id=" + strconv.Itoa(id) + listOrigin{Kind: fromFunerals, ID: id}.param(),
+		AddURL:   massForURL(intentions.NextWeekStart(now).Format(intentions.DateLayout), id),
 	}
 	row.MassesLabel = countOf(s.Masses, "Msza", "Msze", "Mszy")
 	if s.Done > 0 {

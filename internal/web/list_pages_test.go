@@ -168,7 +168,7 @@ func TestFuneralPanelReturnsToTheList(t *testing.T) {
 
 	page := getFunerals(t, h, "/funerals?week=2026-12-07&deceased="+id).Body.String()
 	checkBody(t, page,
-		`<a class="button button-compact button-accent" href="/?new=1&amp;week=2026-12-07&amp;deceased_id=`+id+`&amp;from=funerals&amp;back=`+id+`">`,
+		`<a class="button button-compact button-accent" href="/?mass_for=`+id+`&amp;week=2026-12-07">`,
 		`<a class="link-action" href="/?edit=`+strconv.Itoa(mass.ID)+`&amp;week=2026-12-07&amp;from=funerals&amp;back=`+id+`">Edytuj</a>`,
 	)
 

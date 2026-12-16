@@ -42,6 +42,7 @@ type weekView struct {
 
 	Placing       *placingView
 	GregPlacing   *gregPlacing
+	MassFor       *massForView
 	Mode          planMode
 	Notices       *noticesView
 	ActiveSeries  int

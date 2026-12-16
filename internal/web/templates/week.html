@@ -145,6 +145,16 @@
 		</dl>
 		{{- end}}
 
+		{{- with .EditUndo}}
+		<form class="week-notice undo-bar" method="post" action="{{.Action}}" role="status">
+			{{- range .Fields}}
+			<input type="hidden" name="{{.Name}}" value="{{.Value}}">
+			{{- end}}
+			<span>{{.Text}}</span>
+			<button class="button" type="submit">Cofnij zmianę</button>
+		</form>
+		{{- end}}
+
 		{{- with .Undo}}
 		<form class="week-notice undo-bar" method="post" action="{{.Action}}" role="status">
 			{{- range $.Mode.Fields}}

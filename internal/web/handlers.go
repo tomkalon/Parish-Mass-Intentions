@@ -83,6 +83,7 @@ type handler struct {
 	fullScreen        func()
 	fonts             *fonts.Catalog
 	submitted         submissions
+	edits             editMemory
 }
 
 type Options struct {
@@ -1444,6 +1445,7 @@ func (h *handler) save(w http.ResponseWriter, r *http.Request, intention intenti
 
 	token := r.PostForm.Get("draft_token")
 	isNew := intention.ID == 0
+	before := intentionValues(intention)
 	if isNew {
 		if id, ok := h.submitted.lookup(token); ok {
 			var done intentions.Intention
@@ -1800,6 +1802,11 @@ func (h *handler) save(w http.ResponseWriter, r *http.Request, intention intenti
 	h.finishDraft(token)
 	if isNew {
 		h.submitted.remember(token, intention.ID)
+	} else if !copying {
+		var saved intentions.Intention
+		if err := h.db.Limit(1).Find(&saved, intention.ID).Error; err == nil && saved.ID != 0 {
+			h.edits.remember(intention.ID, before, intentionValues(saved))
+		}
 	}
 
 	h.redirectSaved(w, r, intention, copying)
@@ -2010,6 +2017,9 @@ func (h *handler) renderWeek(w http.ResponseWriter, status int, start time.Time,
 	}
 	view.ImportError = state.importError
 	view.Undo = state.undo
+	if state.undo == nil {
+		view.EditUndo = h.editUndo(state.saved, state.mode)
+	}
 	markSaved(view.Days, state.saved)
 	notices := h.notices(view.Week())
 	view.Placing = state.placing

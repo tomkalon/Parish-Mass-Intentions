@@ -593,16 +593,16 @@ if (seriesForm) {
 		if (!day) {
 			return next
 				? { step: days.length + 1, meta: "następna: " + shortDate(next) + " · " + clock(radio.dataset.time) }
-				: { step: days.length, meta: "ma już 30 Mszy", disabled: true };
+				: { step: days.length, meta: "ma już 30 Mszy", disabled: true, hidden: true };
 		}
 		if (days.includes(day)) {
-			return { step, meta: "już dodana na ten dzień", disabled: true };
+			return { step, meta: "już dodana na ten dzień", disabled: true, hidden: true };
 		}
 		if (day < radio.dataset.first) {
 			return { step: 0, meta: "", disabled: true, hidden: true };
 		}
 		if (!next) {
-			return { step: days.length, meta: "ma już 30 Mszy", disabled: true };
+			return { step: days.length, meta: "ma już 30 Mszy", disabled: true, hidden: true };
 		}
 		if (day === next) {
 			return { step, meta: "na ten dzień · " + clock(radio.dataset.time), kind: "due" };
@@ -1120,6 +1120,7 @@ if (kindFilter) {
 const deceasedSearch = document.querySelector("[data-deceased-search]");
 if (deceasedSearch) {
 	const options = [...document.querySelectorAll(".deceased-options .series-option[data-search]")];
+	const groups = [...document.querySelectorAll("[data-deceased-group]")];
 	const nothing = document.querySelector("[data-deceased-none]");
 	const highlight = (name, query) => {
 		const text = name.dataset.text ?? name.textContent;
@@ -1148,6 +1149,9 @@ if (deceasedSearch) {
 			}
 			option.hidden = !visible;
 			highlight(option.querySelector(".series-name"), query);
+		}
+		for (const group of groups) {
+			group.hidden = Boolean(query);
 		}
 		nothing.hidden = !query || found > 0;
 	};

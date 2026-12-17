@@ -3,6 +3,7 @@ package web
 import (
 	"net/http"
 	"net/url"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -401,6 +402,13 @@ func TestPanelShowsSeriesPicker(t *testing.T) {
 		`<input type="radio" id="series-none" name="series" value="" checked>`,
 		`<span class="panel-step" id="series-step" hidden></span>`,
 	)
+
+	if !regexp.MustCompile(`<div class="series-option" hidden>\s*<input type="radio" id="series-2"`).MatchString(body) {
+		t.Error("a series already added on the chosen day is still offered")
+	}
+	if regexp.MustCompile(`<div class="series-option" hidden>\s*<input type="radio" id="series-1"`).MatchString(body) {
+		t.Error("the series due on the chosen day is hidden")
+	}
 
 	late := getWeek(t, h, "/?week=2026-11-09&new=1&day=2026-11-12").Body.String()
 	checkBody(t, late, `<span class="series-meta is-late">zaległa od 10.11</span>`)

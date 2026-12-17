@@ -3,6 +3,7 @@ package web
 import (
 	"net/http"
 	"net/url"
+	"regexp"
 	"strconv"
 	"strings"
 	"testing"
@@ -21,29 +22,61 @@ func TestPanelFindsEveryDeceased(t *testing.T) {
 	}
 	closed := seedDeceased(t, h, "Stanisław Wiśniewski", "2026-09-28", "z Bratucic", time.Date(2026, 10, 1, 10, 0, 0, 0, intentions.TimeZone))
 	archived := seedDeceased(t, h, "Helena Wójcik", "2025-12-28", "", time.Date(2026, 1, 2, 10, 0, 0, 0, intentions.TimeZone))
+	jan, jozef, anna, zofia, maria, tadeusz := open[0], open[1], open[2], open[3], open[4], open[5]
+	seedFuneralMass(t, h, maria, "2026-12-10 18:00", "od rodziny", 0)
+	seedFuneralMass(t, h, tadeusz, "2026-12-11 18:00", "od sąsiadów", 0)
+	seedFuneralMass(t, h, closed, "2026-10-05 18:00", "od rodziny", 0)
+	seedFuneralMass(t, h, archived, "2026-01-10 18:00", "od rodziny", 0)
 
-	body := getWeek(t, h, "/?week=2026-12-07&new=1&deceased_id="+strconv.Itoa(open[0].ID)).Body.String()
+	option := func(d funeral.Deceased) string {
+		return `<input type="radio" id="deceased-` + strconv.Itoa(d.ID) + `"`
+	}
+	order := func(t *testing.T, body string, want ...string) {
+		t.Helper()
+		at := -1
+		for _, w := range want {
+			i := strings.Index(body, w)
+			if i < 0 {
+				t.Fatalf("no %q", w)
+			}
+			if i < at {
+				t.Errorf("%q comes too early", w)
+			}
+			at = i
+		}
+	}
+	const picked = `<p class="deceased-group" data-deceased-group>Ostatnio wybierani</p>`
+	const added = `<p class="deceased-group" data-deceased-group>Ostatnio dodani</p>`
+
+	body := getWeek(t, h, "/?week=2026-12-07&new=1&deceased_id="+strconv.Itoa(zofia.ID)).Body.String()
 	checkBody(t, body,
 		`<input class="input deceased-search" type="search" placeholder="Szukaj zmarłego po nazwisku…" aria-label="Szukaj zmarłego" autocomplete="off" data-deceased-search>`,
 		`<p class="hint deceased-none" data-deceased-none hidden>Nikogo takiego nie ma – sprawdź pisownię albo dodaj nowego zmarłego.</p>`,
 		`<span class="deceased-status" title="Lista zakończona 31.10.2026 – wybór otworzy ją ponownie">zakończona</span>`,
 		`<span class="deceased-status" title="Lista w archiwum od 1.2.2026 – wybór otworzy ją ponownie">archiwum</span>`,
-		`data-search="Stanisław Wiśniewski z Bratucic 28.9.2026" data-more>`,
+		`data-search="Stanisław Wiśniewski z Bratucic 28.9.2026" data-more hidden>`,
 	)
-	for _, d := range []funeral.Deceased{closed, archived} {
-		checkBody(t, body, `id="deceased-`+strconv.Itoa(d.ID)+`"`)
-	}
+	order(t, body, picked, option(zofia), option(tadeusz), option(maria), added, option(jan), option(jozef), option(anna))
 	if got := strings.Count(body, `<div class="series-option" data-search=`); got != 8 {
-		t.Errorf("deceased offered = %d, want all 8", got)
+		t.Errorf("deceased offered = %d, want all 8 for the search", got)
 	}
-	if got := strings.Count(body, `" data-more>`); got != 3 {
-		t.Errorf("deceased behind the search = %d, want 3 (all but the five most recent)", got)
+	if got := strings.Count(body, `" data-more hidden>`); got != 2 {
+		t.Errorf("deceased behind the search = %d, want 2 (the closed and the archived list)", got)
+	}
+
+	plain := getWeek(t, h, "/?week=2026-12-07&new=1").Body.String()
+	order(t, plain, picked, option(tadeusz), option(maria), added, option(jan), option(jozef), option(anna))
+	for _, d := range []funeral.Deceased{zofia, closed, archived} {
+		if !strings.Contains(plain, `data-search="`+d.Name+` `) || !regexp.MustCompile(`data-search="`+regexp.QuoteMeta(d.Name)+` [^"]*" data-more hidden>`).MatchString(plain) {
+			t.Errorf("%s is not hidden behind the search", d.Name)
+		}
 	}
 
 	few := newTestHandler(t, funeralNow)
 	only := seedDeceased(t, few, "Jan Kowalski", "2026-11-28", "", funeralNow)
-	if strings.Contains(getWeek(t, few, "/?week=2026-12-07&new=1&deceased_id="+strconv.Itoa(only.ID)).Body.String(), "data-deceased-search") {
-		t.Error("a short list shows a search field")
+	fewBody := getWeek(t, few, "/?week=2026-12-07&new=1&deceased_id="+strconv.Itoa(only.ID)).Body.String()
+	if strings.Contains(fewBody, "data-deceased-search") || strings.Contains(fewBody, "data-more") {
+		t.Error("a short list shows a search field or hides someone")
 	}
 }
 

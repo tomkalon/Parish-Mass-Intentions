@@ -70,6 +70,8 @@ type Summary struct {
 	ClosedAt  time.Time
 	Manual    bool
 
+	LastPicked int
+
 	Pool         int
 	PoolAmount   intentions.Grosze
 	Handed       int
@@ -219,6 +221,7 @@ type totals struct {
 	Series     int
 	Amount     int64
 	LastAt     string
+	LastID     int
 }
 
 func Lists(db *gorm.DB, now time.Time) ([]Summary, error) {
@@ -256,7 +259,7 @@ func summarize(db *gorm.DB, people []Deceased, now time.Time) ([]Summary, error)
 
 	var rows []totals
 	err := db.Model(&intentions.Intention{}).
-		Select("deceased_id, COUNT(*) AS masses, SUM(CASE WHEN mass_at < ? THEN 1 ELSE 0 END) AS done, SUM(CASE WHEN is_outside_parish THEN 1 ELSE 0 END) AS outside, SUM(CASE WHEN series_id > 0 THEN 1 ELSE 0 END) AS gregorian, COUNT(DISTINCT CASE WHEN series_id > 0 THEN series_id END) AS series, COALESCE(SUM(amount), 0) AS amount, MAX(mass_at) AS last_at", now.In(intentions.TimeZone)).
+		Select("deceased_id, COUNT(*) AS masses, SUM(CASE WHEN mass_at < ? THEN 1 ELSE 0 END) AS done, SUM(CASE WHEN is_outside_parish THEN 1 ELSE 0 END) AS outside, SUM(CASE WHEN series_id > 0 THEN 1 ELSE 0 END) AS gregorian, COUNT(DISTINCT CASE WHEN series_id > 0 THEN series_id END) AS series, COALESCE(SUM(amount), 0) AS amount, MAX(mass_at) AS last_at, MAX(id) AS last_id", now.In(intentions.TimeZone)).
 		Where("deceased_id IN ? AND is_placeholder = ?", ids, false).
 		Group("deceased_id").
 		Scan(&rows).Error
@@ -287,7 +290,7 @@ func summarize(db *gorm.DB, people []Deceased, now time.Time) ([]Summary, error)
 		s := Summary{Deceased: d}
 		if row, ok := byID[d.ID]; ok {
 			s.Masses, s.Done, s.Outside, s.Amount = row.Masses, row.Done, row.Outside, intentions.Grosze(row.Amount)
-			s.Gregorian, s.Series = row.Gregorian, row.Series
+			s.Gregorian, s.Series, s.LastPicked = row.Gregorian, row.Series, row.LastID
 			s.Last, err = intentions.ParseStoredTime(row.LastAt)
 			if err != nil {
 				return nil, fmt.Errorf("reading the last Mass for deceased %d: %w", d.ID, err)

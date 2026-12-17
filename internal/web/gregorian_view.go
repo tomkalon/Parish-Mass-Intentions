@@ -378,15 +378,15 @@ func seriesOptionState(s gregorian.Summary, day string) (step int, meta, kind st
 	switch {
 	case day == "":
 		if next == "" {
-			return s.Count(), "ma już 30 Mszy", "", true, false
+			return s.Count(), "ma już 30 Mszy", "", true, true
 		}
 		return s.Count() + 1, "następna: " + shortDate(s.NextDay) + " · " + clockText(s.NextTime()), "", false, false
 	case s.HasDay(day):
-		return step, "już dodana na ten dzień", "", true, false
+		return step, "już dodana na ten dzień", "", true, true
 	case day < first:
 		return 0, "", "", true, true
 	case next == "":
-		return s.Count(), "ma już 30 Mszy", "", true, false
+		return s.Count(), "ma już 30 Mszy", "", true, true
 	case day == next:
 		return step, "na ten dzień · " + clockText(s.NextTime()), "due", false, false
 	case day > next:

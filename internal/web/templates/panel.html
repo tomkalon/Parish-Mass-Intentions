@@ -144,7 +144,10 @@
 						{{- end}}
 						<div class="series-options deceased-options">
 							{{- range .DeceasedOptions}}
-							<div class="series-option" data-search="{{.Search}}"{{if not .Recent}} data-more{{end}}>
+							{{- with .Group}}
+							<p class="deceased-group" data-deceased-group>{{.}}</p>
+							{{- end}}
+							<div class="series-option" data-search="{{.Search}}"{{if not .Recent}} data-more{{if not .Checked}} hidden{{end}}{{end}}>
 								<input type="radio" id="deceased-{{.ID}}" name="deceased_id" value="{{.ID}}"{{if .Checked}} checked{{end}}{{if $.PoolLocked}} disabled{{end}} data-name="{{.Name}}">
 								<label for="deceased-{{.ID}}">
 									<span class="series-radio" aria-hidden="true"></span>

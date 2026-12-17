@@ -57,7 +57,7 @@ func (s *fakeSite) serve(w http.ResponseWriter, r *http.Request) {
 		answer(status, map[string]any{"code": code, "message": message, "data": map[string]int{"status": status}})
 	}
 
-	if login, pass, ok := r.BasicAuth(); !ok || login != "kancelaria" || pass != "haslo aplikacji" {
+	if login, pass, ok := r.BasicAuth(); !ok || login != "kancelaria" || strings.ReplaceAll(pass, " ", "") != "hasloaplikacji" {
 		problem(http.StatusUnauthorized, "pim_forbidden", "Brak dostępu.")
 		return
 	}
@@ -472,18 +472,18 @@ func TestSiteSettings(t *testing.T) {
 		t.Error("nothing to remove yet")
 	}
 
-	rec := postForm(t, h.saveSiteSettings, "/settings/website", url.Values{"week": {siteWeek}, "site_host": {" www.parafia.pl "}, "site_login": {"kancelaria"}, "site_password": {"abcd efgh"}, "action": {"save"}})
+	rec := postForm(t, h.saveSiteSettings, "/settings/website", url.Values{"week": {siteWeek}, "site_host": {" www.parafia.pl "}, "site_login": {"kancelaria"}, "site_password": {" abcd efgh\tijkl\nmnop "}, "action": {"save"}})
 	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/settings?site=saved&week=2026-12-21#strona" {
 		t.Fatalf("save = %d %q", rec.Code, rec.Header().Get("Location"))
 	}
 	cfg, err := website.LoadConfig(path)
-	if err != nil || cfg != (website.Config{Host: "www.parafia.pl", Login: "kancelaria", Password: "abcd efgh"}) {
+	if err != nil || cfg != (website.Config{Host: "www.parafia.pl", Login: "kancelaria", Password: "abcdefghijklmnop"}) {
 		t.Fatalf("config = %+v, %v", cfg, err)
 	}
 
 	body = getSettings(t, h, "/settings?site=saved&week="+siteWeek).Body.String()
 	checkBody(t, body, "Zapisano dane połączenia ze stroną parafii.", `value="www.parafia.pl"`, `value="kancelaria"`, "zapisane – wpisz nowe", "Usuń dane połączenia")
-	if strings.Contains(body, "abcd efgh") {
+	if strings.Contains(body, "abcdefghijklmnop") || strings.Contains(body, "abcd efgh") {
 		t.Error("the password must never go back to the page")
 	}
 
@@ -491,7 +491,7 @@ func TestSiteSettings(t *testing.T) {
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("save without a new password = %d", rec.Code)
 	}
-	if cfg, _ := website.LoadConfig(path); cfg.Password != "abcd efgh" || cfg.Login != "proboszcz" {
+	if cfg, _ := website.LoadConfig(path); cfg.Password != "abcdefghijklmnop" || cfg.Login != "proboszcz" {
 		t.Errorf("an empty password field must keep the saved one: %+v", cfg)
 	}
 

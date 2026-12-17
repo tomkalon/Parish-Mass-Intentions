@@ -579,7 +579,7 @@ func (h *handler) saveSiteSettings(w http.ResponseWriter, r *http.Request) {
 	cfg := website.Config{
 		Host:     strings.TrimSpace(r.PostForm.Get("site_host")),
 		Login:    strings.TrimSpace(r.PostForm.Get("site_login")),
-		Password: strings.TrimSpace(r.PostForm.Get("site_password")),
+		Password: strings.Join(strings.Fields(r.PostForm.Get("site_password")), ""),
 	}
 	if cfg.Password == "" {
 		cfg.Password = current.Password

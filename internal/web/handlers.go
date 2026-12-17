@@ -2133,16 +2133,20 @@ func (h *handler) renderWeek(w http.ResponseWriter, status int, start time.Time,
 	view.Topbar.Nav.setNotices(notices)
 	view.Topbar.Nav.CalendarURL = withMode(view.Topbar.Nav.CalendarURL, state.mode)
 	view.Topbar.Nav.UpcomingURL = withMode(view.Topbar.Nav.UpcomingURL, state.mode)
+	hoursLoaded, hoursKnown := len(schedules) == 0, true
+	if !hoursLoaded {
+		loaded, err := masses.LoadedSchedule(h.db, start)
+		if err != nil {
+			log.Printf("error checking loaded Mass hours of week %s: %v", view.Week(), err)
+			hoursKnown = false
+		}
+		hoursLoaded = loaded > 0
+	}
 	if !start.Before(intentions.WeekStart(h.now())) {
 		view.FeastsMissing = view.FeastImport == nil
-		if len(schedules) > 0 {
-			loaded, err := masses.LoadedSchedule(h.db, start)
-			if err != nil {
-				log.Printf("error checking loaded Mass hours of week %s: %v", view.Week(), err)
-			}
-			view.HoursMissing = err == nil && loaded == 0
-		}
+		view.HoursMissing = hoursKnown && !hoursLoaded
 	}
+	view.WeekDone = hoursKnown && hoursLoaded && view.FeastImport != nil
 
 	render(w, status, weekTemplate, view)
 }

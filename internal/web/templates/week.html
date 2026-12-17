@@ -28,8 +28,10 @@
 			</div>
 			<div class="toolbar-actions">
 				<details class="week-menu">
-					<summary class="button week-menu-button{{if .WeekMenuAlert}} is-alert{{end}}"{{with .WeekMenuTitle}} title="{{.}}"{{end}}>Tydzień
+					<summary class="button week-menu-button{{if .WeekMenuAlert}} is-alert{{else if .WeekDone}} is-done{{end}}"{{with .WeekMenuTitle}} title="{{.}}"{{end}}>Tydzień
+						{{- with .WeekMenuCount}}<span class="week-menu-count" aria-label="do zrobienia: {{.}}">{{.}}</span>{{end}}
 						<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6"/></svg>
+						{{- if and .WeekDone (not .WeekMenuAlert)}}<span class="state-badge is-done" aria-hidden="true"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>{{end}}
 					</summary>
 					<div class="week-actions">
 						{{- if .Schedules}}
@@ -83,7 +85,7 @@
 					{{- end}}
 					<button class="button button-icon site-button is-{{.Site.State}}" type="submit" title="{{.Site.Title}}" aria-label="Strona parafii: {{.Site.Title}}">
 						{{template "globe-icon"}}
-						{{- if eq .Site.State "sent"}}<span class="site-badge" aria-hidden="true"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>{{end}}
+						{{- if eq .Site.State "sent"}}<span class="state-badge is-done" aria-hidden="true"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>{{else if eq .Site.State "todo"}}<span class="state-badge is-todo" aria-hidden="true">!</span>{{end}}
 					</button>
 				</form>
 				<a class="button toolbar-print" href="{{.PrintURL}}" title="Wydruk tego tygodnia">

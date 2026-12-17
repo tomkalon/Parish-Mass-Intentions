@@ -750,36 +750,80 @@ h1 {
 	background: var(--accent-soft);
 }
 
-.week-menu[open] summary svg {
+.week-menu[open] summary > svg {
 	transform: rotate(180deg);
+}
+
+.week-menu-button {
+	position: relative;
 }
 
 /* Something still waits in this week: hours not loaded or feasts not downloaded. */
 .week-menu-button.is-alert,
-.week-menu[open] .week-menu-button.is-alert {
-	border-color: var(--alert-ring);
+.week-menu[open] .week-menu-button.is-alert,
+.site-button.is-todo {
+	border: 2px solid var(--amber);
+	background: var(--amber-bg);
+	color: var(--ink);
+}
+
+.week-menu-button.is-alert:hover,
+.site-button.is-todo:hover {
+	background: color-mix(in srgb, var(--amber) 28%, var(--surface));
+}
+
+.week-menu-count {
+	display: inline-grid;
+	place-items: center;
+	min-width: 22px;
+	height: 22px;
+	padding: 0 6px;
+	border-radius: var(--radius-pill);
 	background: var(--amber);
-	box-shadow: 0 0 0 2px var(--alert-ring);
-	animation: alert-ring 1.8s ease-in-out infinite alternate;
 	color: var(--navy);
+	font-size: 12px;
 	font-weight: 800;
 }
 
-@keyframes alert-ring {
-	to {
-		border-color: var(--alert-ring-soft);
-		box-shadow: 0 0 0 2px var(--alert-ring-soft);
-	}
+/* Done: hours loaded and feasts downloaded, or the week is on the parish website. */
+.week-menu-button.is-done,
+.week-menu[open] .week-menu-button.is-done,
+.site-button.is-sent {
+	border: 2px solid var(--relation-current);
+	background: color-mix(in srgb, var(--relation-current) 12%, var(--surface));
 }
 
-@media (prefers-reduced-motion: reduce) {
-	.week-menu-button.is-alert {
-		animation: none;
-	}
+.week-menu-button.is-done:hover,
+.site-button.is-sent:hover {
+	background: color-mix(in srgb, var(--relation-current) 20%, var(--surface));
 }
 
-.week-menu-button.is-alert:hover {
-	background: var(--amber-hover);
+.state-badge {
+	position: absolute;
+	right: -4px;
+	bottom: -4px;
+	display: grid;
+	place-items: center;
+	min-width: 18px;
+	height: 18px;
+	padding: 0 4px;
+	border-radius: var(--radius-pill);
+	box-shadow: 0 0 0 2px var(--surface);
+	font: 800 11px/1 var(--font-ui);
+}
+
+.state-badge.is-done {
+	background: var(--relation-current);
+	color: #fff;
+}
+
+.state-badge.is-todo {
+	background: var(--amber);
+	color: var(--navy);
+}
+
+.state-badge svg {
+	display: block;
 }
 
 .bar-action.is-todo .bar-action-icon {
@@ -1297,59 +1341,30 @@ body:has(.toolbar-return) .intention {
 	min-width: 44px;
 }
 
-.site-button svg {
+.site-button > svg {
 	color: var(--accent);
 }
 
-.site-button.is-off svg {
+.site-button.is-off {
+	border-style: dashed;
+	border-color: var(--line-strong);
+}
+
+.site-button.is-off > svg {
 	color: var(--muted);
 }
 
-.site-button.is-sent {
-	border-color: color-mix(in srgb, var(--relation-current) 45%, var(--line));
+.site-button.is-todo > svg {
+	color: var(--ink);
 }
 
-.site-button.is-sent svg {
+.site-button.is-sent > svg {
 	color: var(--relation-current);
 }
 
-.site-badge {
-	position: absolute;
-	right: -3px;
-	bottom: -3px;
-	display: grid;
-	place-items: center;
-	width: 16px;
-	height: 16px;
-	border-radius: 50%;
-	background: var(--relation-current);
-	box-shadow: 0 0 0 2px var(--surface);
-}
-
-.site-badge svg,
-.site-button.is-sent .site-badge svg {
-	color: #fff;
-}
-
-.site-button.is-todo {
-	border-color: var(--alert-ring);
-	background: var(--amber);
-	box-shadow: 0 0 0 2px var(--alert-ring);
-	animation: alert-ring 1.8s ease-in-out infinite alternate;
-}
-
-.site-button.is-todo svg {
-	color: var(--navy);
-}
-
-.site-button.is-todo:hover {
-	background: var(--amber-hover);
-}
-
-@media (prefers-reduced-motion: reduce) {
-	.site-button.is-todo {
-		animation: none;
-	}
+.site-button.is-busy {
+	border-color: var(--sky);
+	background: var(--accent-soft);
 }
 
 .dialog-site .dialog-content p {

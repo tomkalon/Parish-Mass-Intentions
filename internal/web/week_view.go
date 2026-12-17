@@ -55,6 +55,7 @@ type weekView struct {
 	Theme         string
 	HoursMissing  bool
 	FeastsMissing bool
+	WeekDone      bool
 }
 
 // WeekMenuAlert lights up the „Tydzień” menu while this or a later week still
@@ -64,8 +65,23 @@ func (v weekView) WeekMenuAlert() bool {
 	return v.HoursMissing || v.FeastsMissing
 }
 
+// WeekMenuCount is how many things still wait in the „Tydzień” menu.
+func (v weekView) WeekMenuCount() int {
+	count := 0
+	if v.HoursMissing {
+		count++
+	}
+	if v.FeastsMissing {
+		count++
+	}
+
+	return count
+}
+
 func (v weekView) WeekMenuTitle() string {
 	switch {
+	case v.WeekDone && !v.WeekMenuAlert():
+		return "Gotowe: godziny Mszy wczytane, święta pobrane"
 	case v.HoursMissing && v.FeastsMissing:
 		return "Do zrobienia: wczytaj godziny Mszy i pobierz święta"
 	case v.HoursMissing:

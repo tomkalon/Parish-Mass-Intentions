@@ -323,7 +323,7 @@ func TestSendWeekToWebsite(t *testing.T) {
 	s := newFakeSite(t)
 	connectSite(t, h, s, "haslo aplikacji")
 
-	checkBody(t, getWeek(t, h, "/?week="+siteWeek).Body.String(), "site-button is-todo", `name="site" value="1"`)
+	checkBody(t, getWeek(t, h, "/?week="+siteWeek).Body.String(), "site-button is-todo", `<span class="state-badge is-todo" aria-hidden="true">!</span>`, `name="site" value="1"`)
 
 	rec := getWeek(t, h, "/?week="+siteWeek+"&site=1")
 	if rec.Code != http.StatusOK {
@@ -348,7 +348,7 @@ func TestSendWeekToWebsite(t *testing.T) {
 		t.Fatalf("website week = %+v", week)
 	}
 
-	checkBody(t, getWeek(t, h, "/?week="+siteWeek).Body.String(), "site-button is-sent", "site-badge")
+	checkBody(t, getWeek(t, h, "/?week="+siteWeek).Body.String(), "site-button is-sent", "state-badge is-done")
 	checkBody(t, getWeek(t, h, "/?week="+siteWeek+"&site=done").Body.String(), "Wysłano na stronę parafii", "Tydzień jest opublikowany na stronie parafii (wersja 1).")
 
 	rec = getWeek(t, h, "/?week="+siteWeek+"&site=1")

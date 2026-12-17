@@ -369,19 +369,19 @@ func TestWeekMenuLightsUpUntilHoursAndFeastsAreThere(t *testing.T) {
 	h := newTestHandler(t, time.Date(2026, 10, 29, 10, 0, 0, 0, intentions.TimeZone))
 
 	checkBody(t, getWeek(t, h, "/?week=2026-11-02").Body.String(),
-		`<summary class="button week-menu-button is-alert" title="Do zrobienia: wczytaj godziny Mszy i pobierz święta">Tydzień`)
+		`<summary class="button week-menu-button is-alert" title="Do zrobienia: wczytaj godziny Mszy i pobierz święta">Tydzień<span class="week-menu-count" aria-label="do zrobienia: 2">2</span>`)
 
 	postSlots(t, h, url.Values{"week": {"2026-11-02"}, "schedule": {"1"}})
 	checkBody(t, getWeek(t, h, "/?week=2026-11-02").Body.String(),
-		`<summary class="button week-menu-button is-alert" title="Do zrobienia: pobierz święta">Tydzień`)
+		`<summary class="button week-menu-button is-alert" title="Do zrobienia: pobierz święta">Tydzień<span class="week-menu-count" aria-label="do zrobienia: 1">1</span>`)
 
 	err := calendar.MarkImported(h.db, time.Date(2026, 11, 2, 0, 0, 0, 0, intentions.TimeZone), 0, h.now())
 	if err != nil {
 		t.Fatal(err)
 	}
 	body := getWeek(t, h, "/?week=2026-11-02").Body.String()
-	checkBody(t, body, `<summary class="button week-menu-button">Tydzień`)
-	if strings.Contains(body, "is-todo") {
+	checkBody(t, body, `<summary class="button week-menu-button is-done" title="Gotowe: godziny Mszy wczytane, święta pobrane">Tydzień`, `<span class="state-badge is-done" aria-hidden="true">`)
+	if strings.Contains(body, "is-todo") || strings.Contains(body, "week-menu-count") {
 		t.Error("menu items stay marked after loading hours and feasts")
 	}
 }

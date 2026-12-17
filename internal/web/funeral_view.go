@@ -1219,7 +1219,7 @@ func (h *handler) deceasedAction(w http.ResponseWriter, r *http.Request, action 
 	http.Redirect(w, r, target, http.StatusSeeOther)
 }
 
-const recentDeceased = 5
+const recentDeceased = 3
 
 type deceasedOption struct {
 	ID      int
@@ -1230,6 +1230,7 @@ type deceasedOption struct {
 	Search  string
 	Recent  bool
 	Closed  bool
+	Group   string
 
 	Status      string
 	StatusTitle string
@@ -1254,9 +1255,17 @@ func (h *handler) prepareFuneralForm(form *formView) error {
 	}
 
 	form.DeceasedOptions = form.DeceasedOptions[:0]
-	form.DeceasedSearch = len(all) > recentDeceased
-	recent := 0
+	picked, added := recentlyUsed(all, form)
+	form.DeceasedSearch = len(all) > len(picked)+len(added)
+	ordered := make([]funeral.Summary, 0, len(all))
+	ordered = append(ordered, picked...)
+	ordered = append(ordered, added...)
 	for _, s := range all {
+		if !slices.ContainsFunc(ordered, func(o funeral.Summary) bool { return o.Deceased.ID == s.Deceased.ID }) {
+			ordered = append(ordered, s)
+		}
+	}
+	for i, s := range ordered {
 		meta := deceasedSub(s.Deceased)
 		if s.Masses > 0 {
 			meta += " · " + countOf(s.Masses, "Msza", "Msze", "Mszy")
@@ -1281,10 +1290,13 @@ func (h *handler) prepareFuneralForm(form *formView) error {
 			Search:      s.Deceased.Name + " " + s.Deceased.Note + " " + s.Deceased.Died().Format("2.1.2006"),
 			Closed:      s.Status != funeral.StatusOpen,
 		}
-		if recent < recentDeceased {
-			option.Recent = true
-			recent++
+		switch {
+		case i == 0 && len(picked) > 0:
+			option.Group = "Ostatnio wybierani"
+		case i == len(picked) && len(added) > 0:
+			option.Group = "Ostatnio dodani"
 		}
+		option.Recent = i < len(picked)+len(added)
 		if option.Checked && form.IsFuneral && form.EditID == 0 && strings.TrimSpace(form.Content) == "" {
 			form.Content = "+ " + s.Deceased.Name
 		}
@@ -1324,6 +1336,48 @@ func (h *handler) prepareFuneralForm(form *formView) error {
 	}
 
 	return h.prepareCompose(form)
+}
+
+// recentlyUsed picks the open lists shown without a search: the deceased
+// most recently chosen for a Mass and the ones most recently added, three
+// each; the one already chosen in the form always comes first.
+func recentlyUsed(all []funeral.Summary, form *formView) (picked, added []funeral.Summary) {
+	var open []funeral.Summary
+	for _, s := range all {
+		chosen := !form.NewDeceased && s.Deceased.ID == form.DeceasedID
+		switch {
+		case chosen:
+			picked = append(picked, s)
+		case s.Status == funeral.StatusOpen:
+			open = append(open, s)
+		}
+	}
+
+	byPick := slices.Clone(open)
+	slices.SortStableFunc(byPick, func(a, b funeral.Summary) int { return b.LastPicked - a.LastPicked })
+	for _, s := range byPick {
+		if s.LastPicked > 0 && len(picked) < recentDeceased {
+			picked = append(picked, s)
+		}
+	}
+
+	byAdded := slices.Clone(open)
+	slices.SortStableFunc(byAdded, func(a, b funeral.Summary) int {
+		if order := b.Deceased.CreatedAt.Compare(a.Deceased.CreatedAt); order != 0 {
+			return order
+		}
+		return b.Deceased.ID - a.Deceased.ID
+	})
+	for _, s := range byAdded {
+		if len(added) == recentDeceased {
+			break
+		}
+		if !slices.ContainsFunc(picked, func(p funeral.Summary) bool { return p.Deceased.ID == s.Deceased.ID }) {
+			added = append(added, s)
+		}
+	}
+
+	return picked, added
 }
 
 func (h *handler) prepareCompose(form *formView) error {

@@ -7593,6 +7593,42 @@ a.scal-cell.is-selected:hover {
 	white-space: nowrap;
 }
 
+.deceased-group {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	margin: 6px 2px 0;
+	color: var(--funeral-ink);
+	font-size: 12px;
+	font-weight: 800;
+	letter-spacing: .06em;
+	text-transform: uppercase;
+}
+
+.deceased-group::after {
+	content: "";
+	flex: 1;
+	height: 1px;
+	background: var(--funeral-row-line);
+}
+
+.deceased-group:first-child {
+	margin-top: 0;
+}
+
+.deceased-options .series-option:has(#deceased-new) {
+	margin-top: 6px;
+}
+
+.deceased-options #deceased-new + label {
+	border-style: dashed;
+	border-color: var(--funeral-row-line);
+}
+
+.deceased-options #deceased-new:checked + label {
+	border-style: solid;
+}
+
 .deceased-none {
 	margin: 2px 4px;
 }

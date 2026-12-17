@@ -53,7 +53,7 @@ func TestSeriesOptionState(t *testing.T) {
 		{day: "2026-11-08", step: 7, meta: "na ten dzień · 18:00", kind: "due"},
 		{day: "2026-11-12", step: 7, meta: "zaległa od 8.11", kind: "late"},
 		{day: "2026-11-03", step: 3, meta: "uzupełnia przerwę w serii", kind: "gap"},
-		{day: "2026-11-04", step: 3, meta: "już dodana na ten dzień", disabled: true},
+		{day: "2026-11-04", step: 3, meta: "już dodana na ten dzień", disabled: true, hidden: true},
 		{day: "2026-10-31", disabled: true, hidden: true},
 	}
 
@@ -65,8 +65,10 @@ func TestSeriesOptionState(t *testing.T) {
 	}
 
 	full := summaryOf(t, "2026-10-01", 30)
-	if _, meta, _, disabled, _ := seriesOptionState(full, "2026-11-08"); !disabled || meta != "ma już 30 Mszy" {
-		t.Errorf("full series: %q, disabled %v; want ma już 30 Mszy, disabled", meta, disabled)
+	for _, day := range []string{"2026-11-08", ""} {
+		if _, meta, _, disabled, hidden := seriesOptionState(full, day); !disabled || !hidden || meta != "ma już 30 Mszy" {
+			t.Errorf("full series on %q: %q, disabled %v, hidden %v; want ma już 30 Mszy, hidden", day, meta, disabled, hidden)
+		}
 	}
 }
 

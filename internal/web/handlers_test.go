@@ -33,6 +33,7 @@ import (
 	"go-parafia/internal/settings"
 	"go-parafia/internal/trash"
 	"go-parafia/internal/update"
+	"go-parafia/internal/website"
 )
 
 var testSchedules = []masses.Schedule{
@@ -48,7 +49,7 @@ func newTestHandler(t *testing.T, now time.Time) *handler {
 		t.Fatalf("opening test database: %v", err)
 	}
 
-	err = db.AutoMigrate(&intentions.Intention{}, &settings.Setting{}, &calendar.Day{}, &calendar.FeastImport{}, &gregorian.Series{}, &trash.Entry{}, &funeral.Deceased{}, &funeral.Order{})
+	err = db.AutoMigrate(&intentions.Intention{}, &settings.Setting{}, &calendar.Day{}, &calendar.FeastImport{}, &gregorian.Series{}, &trash.Entry{}, &funeral.Deceased{}, &funeral.Order{}, &website.Sent{})
 	if err != nil {
 		t.Fatalf("migrating test database: %v", err)
 	}

@@ -44,6 +44,7 @@ type Setting struct {
 	GregorianNoticeDays int  `json:"gregorian_notice_days" gorm:"not null;default:0"`
 	ExportReminderOff   bool `json:"export_reminder_off" gorm:"not null;default:false"`
 	ExportReminderDays  int  `json:"export_reminder_days" gorm:"not null;default:0"`
+	WebsiteNoticeOff    bool `json:"website_notice_off" gorm:"not null;default:false"`
 }
 
 // GregorianDays is how many days before the last planned Mass of a gregorian series to warn.
@@ -107,7 +108,7 @@ func SaveFuneralGregJoined(db *gorm.DB, joined bool) error {
 }
 
 func SaveNotices(db *gorm.DB, setting Setting) error {
-	return upsert(db, setting, "gregorian_notice_off", "gregorian_notice_days", "export_reminder_off", "export_reminder_days")
+	return upsert(db, setting, "gregorian_notice_off", "gregorian_notice_days", "export_reminder_off", "export_reminder_days", "website_notice_off")
 }
 
 func SavePrintLook(db *gorm.DB, font string, scale int) error {

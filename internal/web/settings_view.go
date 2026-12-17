@@ -65,6 +65,9 @@ type settingsView struct {
 	ExportDays      string
 	ExportMax       int
 	LastExport      string
+	WebsiteNotice   bool
+
+	Site siteSettingsView
 
 	Saved   bool
 	Notice  string
@@ -158,6 +161,7 @@ func newSettingsView(setting settings.Setting, schedules []masses.Schedule, week
 	view.ExportReminder = !setting.ExportReminderOff
 	view.ExportDays = strconv.Itoa(setting.ExportDays())
 	view.ExportMax = settings.MaxExportReminderDays
+	view.WebsiteNotice = !setting.WebsiteNoticeOff
 
 	view.Schedules = scheduleItems(schedules, view.Week)
 	view.NewScheduleURL = withWeek("/settings/schedules/new", view.Week)
@@ -195,6 +199,7 @@ func settingsFromForm(form url.Values) (settings.Setting, map[string]string) {
 	if form.Has("notices") {
 		setting.GregorianNoticeOff = form.Get("notice_gregorian") != "on"
 		setting.ExportReminderOff = form.Get("notice_export") != "on"
+		setting.WebsiteNoticeOff = form.Get("notice_website") != "on"
 		setting.GregorianNoticeDays, message = parseDays(form.Get("gregorian_days"), settings.MaxGregorianNoticeDays)
 		if message != "" {
 			errs["gregorian_days"] = message

@@ -1287,6 +1287,102 @@ body:has(.toolbar-return) .intention {
 	}
 }
 
+.site-form {
+	display: flex;
+}
+
+.site-button {
+	position: relative;
+	justify-content: center;
+	min-width: 44px;
+}
+
+.site-button svg {
+	color: var(--accent);
+}
+
+.site-button.is-off svg {
+	color: var(--muted);
+}
+
+.site-button.is-sent {
+	border-color: color-mix(in srgb, var(--relation-current) 45%, var(--line));
+}
+
+.site-button.is-sent svg {
+	color: var(--relation-current);
+}
+
+.site-badge {
+	position: absolute;
+	right: -3px;
+	bottom: -3px;
+	display: grid;
+	place-items: center;
+	width: 16px;
+	height: 16px;
+	border-radius: 50%;
+	background: var(--relation-current);
+	box-shadow: 0 0 0 2px var(--surface);
+}
+
+.site-badge svg,
+.site-button.is-sent .site-badge svg {
+	color: #fff;
+}
+
+.site-button.is-todo {
+	border-color: var(--alert-ring);
+	background: var(--amber);
+	box-shadow: 0 0 0 2px var(--alert-ring);
+	animation: alert-ring 1.8s ease-in-out infinite alternate;
+}
+
+.site-button.is-todo svg {
+	color: var(--navy);
+}
+
+.site-button.is-todo:hover {
+	background: var(--amber-hover);
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.site-button.is-todo {
+		animation: none;
+	}
+}
+
+.dialog-site .dialog-content p {
+	margin: 0;
+}
+
+.dialog-site .dialog-content > * + * {
+	margin-top: 10px;
+}
+
+.dialog-site .dialog-content:has(.form-alert) {
+	padding: 0;
+	background: none;
+}
+
+.site-state.is-same {
+	color: var(--relation-current);
+	font-weight: 600;
+}
+
+.site-state.is-warning {
+	color: var(--amber-ink);
+	font-weight: 600;
+}
+
+.site-send .checkbox {
+	margin: 0 0 18px;
+}
+
+.site-settings .settings-section-actions {
+	flex-wrap: wrap;
+}
+
 .button-icon {
 	padding: 0 11px;
 }

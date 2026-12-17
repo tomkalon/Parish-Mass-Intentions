@@ -277,6 +277,10 @@ for (const form of busyForms) {
 			button.title = form.dataset.busy;
 			icon.replaceChildren(spinner);
 			text.textContent = form.dataset.busy;
+		} else if (button.classList.contains("button-icon")) {
+			button.dataset.title = button.title;
+			button.title = form.dataset.busy;
+			button.replaceChildren(spinner);
 		} else {
 			button.replaceChildren(spinner, form.dataset.busy);
 		}

@@ -342,13 +342,13 @@ func TestSettingsLayout(t *testing.T) {
 		`<nav class="settings-nav" aria-label="Sekcje ustawień">`,
 		`<p class="app-credit">Go Parafia 1.0.2 · autor: Tomasz Kaliński, Rzezawa</p>`,
 	)
-	for _, id := range []string{"parafia", "wplaty", "swieta", "powiadomienia", "porzadki", "kosz", "kopia", "baza", "aktualizacje"} {
+	for _, id := range []string{"parafia", "wplaty", "swieta", "powiadomienia", "strona", "porzadki", "kosz", "kopia", "baza", "aktualizacje"} {
 		checkBody(t, body, `<li><a href="#`+id+`">`, `id="`+id+`"`)
 	}
-	if got := strings.Count(body, `<section class="settings-section`); got != 9 {
-		t.Errorf("sections = %d, want 9 cards", got)
+	if got := strings.Count(body, `<section class="settings-section`); got != 10 {
+		t.Errorf("sections = %d, want 10 cards", got)
 	}
-	if got := strings.Count(body, `<header class="settings-section-head">`); got != 9 {
+	if got := strings.Count(body, `<header class="settings-section-head">`); got != 10 {
 		t.Errorf("section headers = %d, want one per card", got)
 	}
 	if strings.Contains(body, "<legend>") {

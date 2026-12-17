@@ -28,6 +28,7 @@
 					<li><a href="#wplaty">Wpłaty</a></li>
 					<li><a href="#swieta">Święta z GCatholic</a></li>
 					<li><a href="#powiadomienia">Powiadomienia</a></li>
+					<li><a href="#strona">Strona parafii</a></li>
 					<li><a href="#porzadki">Porządki Mszy</a></li>
 					<li><a href="#kosz">Kosz</a></li>
 					<li><a href="#kopia">Kopia danych</a></li>
@@ -175,11 +176,72 @@
 							<p class="hint">Kopią jest każde „Eksportuj dane” w sekcji Kopia danych. Ostatnia: {{.LastExport}}.</p>
 						</div>
 
+						<div class="notice-setting">
+							<label class="checkbox"><input type="checkbox" name="notice_website"{{if .WebsiteNotice}} checked{{end}}> <span>Intencje na przyszły tydzień niewysłane na stronę parafii</span></label>
+							<p class="hint">Gdy są dane połączenia ze stroną, a intencji na przyszły tydzień jeszcze nie wysłano albo zmieniono je po wysłaniu. Program nie łączy się przy tym ze stroną – pamięta, co sam wysłał.</p>
+						</div>
+
 						<div class="settings-section-actions">
 							<button class="button button-primary" type="submit">Zapisz</button>
 						</div>
 					</section>
 				</form>
+
+				{{- with .Site}}
+				<form class="settings-form" method="post" action="/settings/website">
+					<input type="hidden" name="week" value="{{$.Week}}">
+					<section class="settings-section site-settings" id="strona" aria-labelledby="site-title">
+						<header class="settings-section-head">
+							<h2 class="settings-heading" id="site-title">Strona parafii</h2>
+							<p class="hint">Wysyłanie intencji na stronę parafii z wtyczką „Intencje mszalne” – kółkiem obok przycisku „Tydzień”.</p>
+						</header>
+						{{- with .Notice}}
+						<p class="notice" role="status">{{.}}</p>
+						{{- end}}
+						{{- with .Error}}
+						<div class="form-alert" role="alert">
+							<span class="form-alert-icon" aria-hidden="true">!</span>
+							<p>{{.}}</p>
+						</div>
+						{{- end}}
+
+						<div class="field">
+							<label class="label" for="site_host">Adres strony</label>
+							<input class="input{{if .Errors.site_host}} is-invalid{{end}}" type="text" id="site_host" name="site_host" value="{{.Host}}" placeholder="www.parafia.pl" autocomplete="url" spellcheck="false" aria-describedby="{{if .Errors.site_host}}site_host-error {{end}}site_host-hint"{{if .Errors.site_host}} aria-invalid="true"{{end}}>
+							{{- with .Errors.site_host}}
+							<p class="field-error" id="site_host-error">{{.}}</p>
+							{{- end}}
+							<p class="hint" id="site_host-hint">Tak jak w przeglądarce. Program łączy się tylko szyfrowanym połączeniem (https).</p>
+						</div>
+
+						<div class="field">
+							<label class="label" for="site_login">Login</label>
+							<input class="input{{if .Errors.site_login}} is-invalid{{end}}" type="text" id="site_login" name="site_login" value="{{.Login}}" autocomplete="username" spellcheck="false" aria-describedby="{{if .Errors.site_login}}site_login-error {{end}}site_login-hint"{{if .Errors.site_login}} aria-invalid="true"{{end}}>
+							{{- with .Errors.site_login}}
+							<p class="field-error" id="site_login-error">{{.}}</p>
+							{{- end}}
+							<p class="hint" id="site_login-hint">Konto WordPressa z rolą „Intencje (API)”.</p>
+						</div>
+
+						<div class="field">
+							<label class="label" for="site_password">Hasło aplikacji</label>
+							<input class="input{{if .Errors.site_password}} is-invalid{{end}}" type="password" id="site_password" name="site_password" value="" placeholder="{{if .HasPassword}}zapisane – wpisz nowe, żeby je zmienić{{end}}" autocomplete="new-password" spellcheck="false" aria-describedby="{{if .Errors.site_password}}site_password-error {{end}}site_password-hint"{{if .Errors.site_password}} aria-invalid="true"{{end}}>
+							{{- with .Errors.site_password}}
+							<p class="field-error" id="site_password-error">{{.}}</p>
+							{{- end}}
+							<p class="hint" id="site_password-hint">Hasło aplikacji z WordPressa (Użytkownicy → konto → „Hasła aplikacji”), nie hasło do konta. Zostaje tylko na tym komputerze, poza bazą danych – nie trafia do eksportu ani do kopii.</p>
+						</div>
+
+						<div class="settings-section-actions">
+							<button class="button button-primary" type="submit" name="action" value="save">Zapisz</button>
+							<button class="button" type="submit" name="action" value="test">Zapisz i sprawdź połączenie</button>
+							{{- if or .Host .Login .HasPassword}}
+							<button class="button button-soft-danger" type="submit" name="action" value="forget" formnovalidate>Usuń dane połączenia</button>
+							{{- end}}
+						</div>
+					</section>
+				</form>
+				{{- end}}
 
 				<section class="settings-section schedules" id="porzadki" aria-labelledby="schedules-title">
 					<header class="settings-section-head">

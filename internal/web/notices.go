@@ -117,6 +117,9 @@ func (h *handler) notices(week string) []notice {
 			list = append(list, *n)
 		}
 	}
+	if n := h.websiteNotice(setting); n != nil {
+		list = append(list, *n)
+	}
 
 	return list
 }

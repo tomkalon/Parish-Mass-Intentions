@@ -20,6 +20,7 @@ import (
 	"go-parafia/internal/safefile"
 	"go-parafia/internal/settings"
 	"go-parafia/internal/trash"
+	"go-parafia/internal/website"
 )
 
 var (
@@ -70,7 +71,7 @@ func Check(db *gorm.DB) error {
 }
 
 func Migrate(db *gorm.DB) error {
-	err := db.AutoMigrate(&intentions.Intention{}, &settings.Setting{}, &calendar.Day{}, &calendar.FeastImport{}, &gregorian.Series{}, &trash.Entry{}, &funeral.Deceased{}, &funeral.Order{})
+	err := db.AutoMigrate(&intentions.Intention{}, &settings.Setting{}, &calendar.Day{}, &calendar.FeastImport{}, &gregorian.Series{}, &trash.Entry{}, &funeral.Deceased{}, &funeral.Order{}, &website.Sent{})
 	if err != nil {
 		return err
 	}

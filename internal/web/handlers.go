@@ -84,6 +84,7 @@ type handler struct {
 	fonts             *fonts.Catalog
 	submitted         submissions
 	edits             editMemory
+	siteHTTP          *http.Client
 }
 
 type Options struct {
@@ -119,6 +120,7 @@ func RegisterRoutes(router chi.Router, db *gorm.DB, opts Options) {
 		updater:    opts.Updater,
 		fullScreen: opts.FullScreen,
 		fonts:      opts.Fonts,
+		siteHTTP:   &http.Client{Timeout: siteTimeout},
 	}
 	if h.updater == nil {
 		h.updater = update.New(opts.Version, "", nil)
@@ -192,6 +194,8 @@ func RegisterRoutes(router chi.Router, db *gorm.DB, opts Options) {
 		router.Get("/settings/schedules/{id}", h.scheduleForm)
 		router.Get("/settings/schedules/{id}/fixed", h.fixedPage)
 		router.Post("/settings/export", h.exportData)
+		router.Post("/settings/website", h.saveSiteSettings)
+		router.Post("/website/send", h.sendToSite)
 		router.Post("/settings/import", h.importData)
 		router.Post("/settings/backup/dir", h.setBackupDir)
 		router.Post("/settings/backup/days", h.setBackupDays)
@@ -430,6 +434,18 @@ func (h *handler) week(w http.ResponseWriter, r *http.Request) {
 		return
 	case query.Get("notices") == "1":
 		state.notices = true
+	case query.Get("site") != "":
+		if !slices.Contains([]string{"1", "confirm", "done"}, query.Get("site")) {
+			http.Error(w, "nieprawidłowy krok wysyłania na stronę, oczekiwano site=1|confirm|done", http.StatusBadRequest)
+			return
+		}
+		dialog, err := h.newSiteDialog(r.Context(), start, query)
+		if err != nil {
+			log.Printf("error preparing the website dialog for %s: %v", start.Format(intentions.DateLayout), err)
+			serverError(w)
+			return
+		}
+		state.site = dialog
 	}
 
 	mode, ok := parsePlanMode(query)
@@ -888,6 +904,7 @@ func (h *handler) settingsPage(w http.ResponseWriter, r *http.Request) {
 	if query.Get("demo_added") != "" {
 		view.Notice = demoNotice(query)
 	}
+	view.Site.Notice = siteSettingsNotice(query.Get("site"))
 
 	closeURL := settingsURL(view.Week, false) + "#porzadki"
 	switch {
@@ -984,6 +1001,7 @@ func (h *handler) settingsView(w http.ResponseWriter, setting settings.Setting, 
 	view.DailyList = dailyCopiesLabel(state)
 	view.Update = newUpdateView(h.updater, h.now())
 	view.Version = h.version
+	view.Site = newSiteSettingsView(h.siteConfig())
 
 	return view, true
 }
@@ -1946,6 +1964,7 @@ type weekState struct {
 	gregPlacing  *gregPlacing
 	massFor      *massForView
 	mode         planMode
+	site         *siteDialog
 }
 
 func (h *handler) renderWeek(w http.ResponseWriter, status int, start time.Time, state weekState) {
@@ -2009,6 +2028,8 @@ func (h *handler) renderWeek(w http.ResponseWriter, status int, start time.Time,
 		return
 	}
 	setSeriesSteps(view.Days, steps)
+	view.Site, _ = h.siteButton(start, newSitePayload(view))
+	view.SiteDialog = state.site
 	setFixedLinks(view.Days, schedules, view.Week())
 	view.ActiveSeries = len(active)
 	markSeriesDue(view.Days, active, view.Week())

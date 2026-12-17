@@ -948,6 +948,20 @@ for (const pool of document.querySelectorAll("[data-pool]")) {
 	for (const box of boxes) {
 		box.addEventListener("change", update);
 	}
+	pool.querySelector("tbody").addEventListener("click", (event) => {
+		if (event.target.closest("a, button, input, summary, details")) {
+			return;
+		}
+		if (pool.querySelector("details[data-menu][open]")) {
+			return;
+		}
+		const box = event.target.closest("tr")?.querySelector('input[name="order"]');
+		if (!box) {
+			return;
+		}
+		box.checked = !box.checked;
+		box.dispatchEvent(new Event("change", { bubbles: true }));
+	});
 	update();
 }
 

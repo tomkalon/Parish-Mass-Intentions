@@ -5206,8 +5206,7 @@ a.series-day:hover {
 	transition: background-color .1s ease;
 }
 
-.funeral-masses tbody tr:hover,
-.funeral-row .pool-table tbody tr:hover {
+.funeral-masses tbody tr:hover {
 	background: var(--row-hover);
 }
 
@@ -5215,8 +5214,21 @@ a.series-day:hover {
 	background: color-mix(in srgb, var(--gregorian-solid) 18%, var(--surface));
 }
 
+.funeral-row .pool-table tbody tr {
+	cursor: pointer;
+	user-select: none;
+}
+
+.funeral-row .pool-table tbody tr:hover {
+	background: var(--hover);
+}
+
 .funeral-row .pool-table tbody tr:has(input:checked) {
 	background: var(--accent-soft);
+}
+
+.funeral-row .pool-table tbody tr:has(input:checked):hover {
+	background: var(--accent-soft-2);
 }
 
 .funeral-masses {

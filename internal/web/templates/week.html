@@ -75,6 +75,17 @@
 						{{- end}}
 					</div>
 				</details>
+				<form class="site-form" method="get" action="/" data-busy="Łączę ze stroną parafii…">
+					<input type="hidden" name="week" value="{{.Week}}">
+					<input type="hidden" name="site" value="1">
+					{{- range $.Mode.Fields}}
+					<input type="hidden" name="{{.Name}}" value="{{.Value}}">
+					{{- end}}
+					<button class="button button-icon site-button is-{{.Site.State}}" type="submit" title="{{.Site.Title}}" aria-label="Strona parafii: {{.Site.Title}}">
+						{{template "globe-icon"}}
+						{{- if eq .Site.State "sent"}}<span class="site-badge" aria-hidden="true"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>{{end}}
+					</button>
+				</form>
 				<a class="button toolbar-print" href="{{.PrintURL}}" title="Wydruk tego tygodnia">
 					<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 8.5v-5h10v5M7 17H5a2 2 0 0 1-2-2v-4.5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2V15a2 2 0 0 1-2 2h-2"/><rect x="7" y="13.5" width="10" height="7" rx="1"/></svg>
 					<span class="toolbar-print-label">Drukuj</span>
@@ -481,6 +492,104 @@
 	</div>
 	{{- end}}
 
+	{{- with .SiteDialog}}
+	<div class="dialog-backdrop">
+		<div class="dialog dialog-site" role="{{if .Is "confirm"}}alertdialog{{else}}dialog{{end}}" aria-modal="true" aria-labelledby="site-title" aria-describedby="site-content">
+			<h2 class="dialog-title" id="site-title">
+				{{- if .Is "confirm"}}{{if .Overwrite}}Nadpisać tydzień na stronie parafii?{{else}}Wysłać tydzień na stronę parafii?{{end}}
+				{{- else if .Is "done"}}Wysłano na stronę parafii
+				{{- else}}Strona parafii{{end -}}
+			</h2>
+			<p class="dialog-when">{{$.Range}}</p>
+			<div class="dialog-content" id="site-content">
+				{{- if .Is "setup"}}
+				<p>{{.Error}}</p>
+				{{- else if .Is "error"}}
+				<div class="form-alert" role="alert">
+					<span class="form-alert-icon" aria-hidden="true">!</span>
+					<p>{{.Error}}</p>
+				</div>
+				{{- else if .Is "check"}}
+				{{- if .Overlap}}
+				<p class="site-state is-warning">Na stronie jest tydzień {{.Overlap}}, który obejmuje część tego tygodnia. Program wysyła tygodnie od poniedziałku do niedzieli – popraw albo usuń tamten tydzień w WordPressie.</p>
+				{{- else if .OnSite}}
+				<p class="site-state">Ten tydzień jest już na stronie: <strong>{{.SiteStatus}}</strong>{{with .SiteSaved}}, zapisany {{.}}{{end}} (wersja {{.SiteVersion}}).</p>
+				{{- if .Same}}
+				<p class="site-state is-same">Na stronie są te same intencje co w programie.</p>
+				{{- else}}
+				<p class="site-state is-warning">Na stronie są inne intencje niż w programie. „Nadpisz” zastąpi je tymi z programu.</p>
+				{{- end}}
+				{{- else}}
+				<p class="site-state">Tego tygodnia nie ma jeszcze na stronie parafii.</p>
+				{{- end}}
+				{{- if .CanSend}}
+				<p class="hint">Do wysłania: {{.Summary}} – tak jak na wydruku, bez ukrytych intencji i bez kwot.</p>
+				{{- else if not .Overlap}}
+				<p class="hint">W tym tygodniu nie ma intencji do wysłania – ukryte intencje i puste Msze nie trafiają na stronę.</p>
+				{{- end}}
+				{{- else if .Is "confirm"}}
+				<p>Do wysłania: {{.Summary}}.{{if .Overwrite}} Intencje, które są teraz na stronie, zostaną zastąpione.{{end}}</p>
+				<p class="hint">{{if .Publish}}Tydzień będzie od razu widoczny na stronie parafii.{{else}}Tydzień trafi na stronę jako szkic – nie będzie widoczny, dopóki nie opublikujesz go w WordPressie.{{end}}</p>
+				{{- else if .Is "done"}}
+				<p>{{.Done}}</p>
+				{{- end}}
+			</div>
+			{{- if .Is "setup"}}
+			<div class="dialog-actions">
+				<a class="button button-primary" href="{{.SettingsURL}}" autofocus>Przejdź do ustawień</a>
+				<a class="button" href="{{$.WeekURL}}" data-close>Zamknij</a>
+			</div>
+			{{- else if .Is "error"}}
+			<form class="dialog-actions" method="get" action="/" data-busy="Łączę ze stroną parafii…">
+				<input type="hidden" name="week" value="{{$.Week}}">
+				<input type="hidden" name="site" value="1">
+				{{- range $.Mode.Fields}}
+				<input type="hidden" name="{{.Name}}" value="{{.Value}}">
+				{{- end}}
+				<button class="button button-primary" type="submit" autofocus>Sprawdź ponownie</button>
+				<a class="button" href="{{.SettingsURL}}">Ustawienia połączenia</a>
+				<a class="button" href="{{$.WeekURL}}" data-close>Zamknij</a>
+			</form>
+			{{- else if and (.Is "check") .CanSend}}
+			<form class="site-send" method="get" action="/">
+				<input type="hidden" name="week" value="{{$.Week}}">
+				<input type="hidden" name="site" value="confirm">
+				<input type="hidden" name="id" value="{{.ID}}">
+				<input type="hidden" name="version" value="{{.Version}}">
+				{{- range $.Mode.Fields}}
+				<input type="hidden" name="{{.Name}}" value="{{.Value}}">
+				{{- end}}
+				<label class="checkbox"><input type="checkbox" name="publish" value="1"{{if .Publish}} checked{{end}}> Opublikuj od razu (widoczny dla wszystkich na stronie)</label>
+				<div class="dialog-actions">
+					<button class="button button-primary" type="submit" autofocus>{{if .OnSite}}Nadpisz…{{else}}Wyślij…{{end}}</button>
+					<a class="button" href="{{$.WeekURL}}" data-close>Zamknij</a>
+				</div>
+			</form>
+			{{- else if .Is "confirm"}}
+			<form class="dialog-actions" method="post" action="/website/send" data-busy="Wysyłam…">
+				<input type="hidden" name="week" value="{{$.Week}}">
+				<input type="hidden" name="id" value="{{.ID}}">
+				<input type="hidden" name="version" value="{{.Version}}">
+				{{- if .Publish}}
+				<input type="hidden" name="publish" value="1">
+				{{- end}}
+				{{- range $.Mode.Fields}}
+				<input type="hidden" name="{{.Name}}" value="{{.Value}}">
+				{{- end}}
+				{{- if .CanSend}}
+				<button class="button button-primary" type="submit">{{if .Overwrite}}Tak, nadpisz{{else}}Tak, wyślij{{end}}</button>
+				{{- end}}
+				<a class="button" href="{{$.WeekURL}}" data-close autofocus>Anuluj</a>
+			</form>
+			{{- else}}
+			<div class="dialog-actions">
+				<a class="button" href="{{$.WeekURL}}" data-close autofocus>Zamknij</a>
+			</div>
+			{{- end}}
+		</div>
+	</div>
+	{{- end}}
+
 	{{- with .Calendar}}
 	<div class="dialog-backdrop">
 		<div class="dialog dialog-calendar" role="dialog" aria-modal="true" aria-labelledby="calendar-title">
@@ -556,6 +665,8 @@
 				<span class="notice-icon" aria-hidden="true">
 					{{- if eq .Kind "gregorian"}}
 					<svg width="16" height="22" viewBox="0 0 12 16" focusable="false"><path d="M6 .5C7.9 2.6 8.3 4.3 6 6.1 3.7 4.3 4.1 2.6 6 .5z" fill="#F08A00"/><rect x="3.3" y="7.2" width="5.4" height="8.3" rx="1" fill="currentColor"/></svg>
+					{{- else if eq .Kind "website"}}
+					{{template "globe-icon"}}
 					{{- else}}
 					<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M9 2.5h6v5H9z"/><rect x="6" y="7.5" width="12" height="14" rx="2.5"/><path d="M10 12h4"/></svg>
 					{{- end}}

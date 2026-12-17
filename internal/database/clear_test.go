@@ -14,6 +14,7 @@ import (
 	"go-parafia/internal/masses"
 	"go-parafia/internal/settings"
 	"go-parafia/internal/trash"
+	"go-parafia/internal/website"
 )
 
 func TestClearRecordsKeepsSettingsAndSchedules(t *testing.T) {
@@ -45,6 +46,9 @@ func TestClearRecordsKeepsSettingsAndSchedules(t *testing.T) {
 	if has, _ := HasRecords(db); !has {
 		t.Fatal("HasRecords = false after seeding")
 	}
+	if err := website.SaveSent(db, website.Sent{Week: "2026-12-14", SiteID: 1, Version: 1, Status: website.StatusPublished, Fingerprint: "a", SentAt: now}); err != nil {
+		t.Fatal(err)
+	}
 
 	cleared, err := ClearRecords(db)
 	if err != nil {
@@ -56,7 +60,7 @@ func TestClearRecordsKeepsSettingsAndSchedules(t *testing.T) {
 
 	for name, model := range map[string]any{
 		"intentions": &intentions.Intention{}, "series": &gregorian.Series{}, "deceased": &funeral.Deceased{},
-		"feasts": &calendar.Day{}, "feast imports": &calendar.FeastImport{}, "trash": &trash.Entry{},
+		"feasts": &calendar.Day{}, "feast imports": &calendar.FeastImport{}, "trash": &trash.Entry{}, "sent to the website": &website.Sent{},
 	} {
 		var count int64
 		if err := db.Model(model).Count(&count).Error; err != nil || count != 0 {

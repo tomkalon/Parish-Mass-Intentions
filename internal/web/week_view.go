@@ -45,6 +45,8 @@ type weekView struct {
 	MassFor       *massForView
 	Mode          planMode
 	Notices       *noticesView
+	Site          siteButton
+	SiteDialog    *siteDialog
 	ActiveSeries  int
 	SeriesNotices []seriesNotice
 
@@ -241,7 +243,7 @@ func (v weekView) railNav(now time.Time) railNav {
 }
 
 func (v weekView) HasDialog() bool {
-	return v.Delete != nil || v.Clear != nil || v.Feast != nil || v.Calendar != nil || v.Notices != nil
+	return v.Delete != nil || v.Clear != nil || v.Feast != nil || v.Calendar != nil || v.Notices != nil || v.SiteDialog != nil
 }
 
 func (v weekView) urlFor(start time.Time) string {

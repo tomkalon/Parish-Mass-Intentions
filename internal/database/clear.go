@@ -9,6 +9,7 @@ import (
 	"go-parafia/internal/intentions"
 	"go-parafia/internal/masses"
 	"go-parafia/internal/trash"
+	"go-parafia/internal/website"
 )
 
 type Cleared struct {
@@ -53,7 +54,7 @@ func ClearRecords(db *gorm.DB) (Cleared, error) {
 		}
 		cleared.Feasts = result.RowsAffected
 
-		for _, model := range []any{&calendar.FeastImport{}, &trash.Entry{}} {
+		for _, model := range []any{&calendar.FeastImport{}, &trash.Entry{}, &website.Sent{}} {
 			err = all.Delete(model).Error
 			if err != nil {
 				return err

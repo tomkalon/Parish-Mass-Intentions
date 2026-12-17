@@ -357,10 +357,13 @@ func scaledStyle(style pdfStyle, m textMeasurer) pdfStyle {
 	style.padTop *= k
 	style.padBottom *= k
 
-	style.dayColumn = 112 * px * k
-	for _, name := range weekdayNames {
-		_, end := smallCaps(name, fontBold, dayNameSize*k, 0.06*dayNameSize*k, 0, 0, m)
-		style.dayColumn = max(style.dayColumn, m.width(name, fontBold, dayNameSize*k, 0), end)
+	style.dayColumn = 0
+	for day, name := range weekdayNames {
+		width := m.width(name, fontBold, dayNameSize*k, 0)
+		if time.Weekday(day) == time.Sunday {
+			_, width = smallCaps(name, fontBold, dayNameSize*k, 0.06*dayNameSize*k, 0, 0, m)
+		}
+		style.dayColumn = max(style.dayColumn, width)
 	}
 	for _, month := range monthsGenitive {
 		style.dayColumn = max(style.dayColumn, m.width("28 "+month, fontRegular, dayDateSize*k, 0))

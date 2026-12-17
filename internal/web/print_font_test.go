@@ -132,7 +132,7 @@ func TestWeekLayoutKeepsDayColumnClear(t *testing.T) {
 	}
 }
 
-func TestDefaultLookKeepsTheOriginalColumns(t *testing.T) {
+func TestDefaultLookColumns(t *testing.T) {
 	pdf, err := newPDFDocument(fonts.Faces{})
 	if err != nil {
 		t.Fatal(err)
@@ -140,8 +140,9 @@ func TestDefaultLookKeepsTheOriginalColumns(t *testing.T) {
 	m := &gopdfMeasurer{pdf: pdf}
 
 	style := scaledStyle(pdfStyles[0], m)
-	if style.dayColumn != 112*px || style.timeColumn != 46*px || style.textSize != pdfStyles[0].textSize {
-		t.Errorf("default style = %+v, want the day column 112 px and the time column 46 px", style)
+	widest := max(m.width("Poniedziałek", fontBold, dayNameSize, 0), m.width("28 października", fontRegular, dayDateSize, 0))
+	if style.dayColumn != widest || style.timeColumn != 46*px || style.textSize != pdfStyles[0].textSize {
+		t.Errorf("default style = %+v, want the day column as wide as „Poniedziałek” or „28 października” (%.1f) and the time column 46 px", style, widest)
 	}
 	if m.err != nil {
 		t.Fatal(m.err)

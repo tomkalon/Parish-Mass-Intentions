@@ -2,7 +2,9 @@ package web
 
 import (
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/hex"
+	"net/url"
 	"sync"
 	"time"
 )
@@ -15,11 +17,14 @@ type submissions struct {
 }
 
 type submission struct {
-	id int
-	at time.Time
+	id   int
+	form [sha256.Size]byte
+	at   time.Time
 }
 
-func (s *submissions) lookup(token string) (int, bool) {
+// lookup finds what the same form saved a moment ago. The same token with other
+// data is a new entry: the browser reopened a form that was already sent.
+func (s *submissions) lookup(token string, form url.Values) (int, bool) {
 	if token == "" {
 		return 0, false
 	}
@@ -27,14 +32,14 @@ func (s *submissions) lookup(token string) (int, bool) {
 	defer s.mu.Unlock()
 
 	done, ok := s.done[token]
-	if !ok || time.Since(done.at) > submissionMemory {
+	if !ok || time.Since(done.at) > submissionMemory || done.form != formSum(form) {
 		return 0, false
 	}
 
 	return done.id, true
 }
 
-func (s *submissions) remember(token string, id int) {
+func (s *submissions) remember(token string, form url.Values, id int) {
 	if token == "" {
 		return
 	}
@@ -49,7 +54,11 @@ func (s *submissions) remember(token string, id int) {
 			delete(s.done, key)
 		}
 	}
-	s.done[token] = submission{id: id, at: time.Now()}
+	s.done[token] = submission{id: id, form: formSum(form), at: time.Now()}
+}
+
+func formSum(form url.Values) [sha256.Size]byte {
+	return sha256.Sum256([]byte(form.Encode()))
 }
 
 func newFormToken() string {

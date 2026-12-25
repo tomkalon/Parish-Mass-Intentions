@@ -145,6 +145,7 @@ func (h *handler) restoredForm(w http.ResponseWriter, start time.Time) (*formVie
 			form.EditID = intention.ID
 			form.placeholder = intention.IsPlaceholder
 			form.SeriesID = intention.SeriesID
+			form.FromFixed, form.FixedReplaced, form.SavedContent = intention.FromFixed(), d.Replaced, intention.Content
 		}
 	}
 
@@ -194,6 +195,7 @@ func draftFromForm(form url.Values) (draft.Draft, bool) {
 		Gregorian: form.Get("gregorian") == "on",
 		Hidden:    form.Get("hidden") == "on",
 		Amount:    form.Get("amount"),
+		Replaced:  form.Get("fixed_replaced") == "on",
 		SeriesID:  positiveInt(form.Get("series")),
 		Accepted:  form.Get("accepted"),
 

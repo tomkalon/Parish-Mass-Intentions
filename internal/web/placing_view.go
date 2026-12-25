@@ -40,7 +40,9 @@ func (p *placingView) More() string {
 }
 
 func (p *placingView) PanelURL(week, date string) string {
-	return newIntentionURL(week, date, "") + "&deceased_id=" + strconv.Itoa(p.DeceasedID) + "&order=" + strconv.Itoa(p.IDs[0])
+	target := newIntentionURL(week, date, "") + "&deceased_id=" + strconv.Itoa(p.DeceasedID) + "&order=" + strconv.Itoa(p.IDs[0])
+
+	return withMode(target, planMode{place: p.IDs})
 }
 
 type massForView struct {
@@ -147,7 +149,7 @@ func (h *handler) placeOrder(w http.ResponseWriter, r *http.Request) {
 		h.funeralDone(w, r, start, id, err)
 		return
 	}
-	d, err := funeral.Find(h.db, id)
+	list, err := funeral.Load(h.db, id, h.now())
 	if err != nil {
 		h.funeralDone(w, r, start, id, err)
 		return
@@ -174,7 +176,7 @@ func (h *handler) placeOrder(w http.ResponseWriter, r *http.Request) {
 	}
 	input := intentions.Input{
 		MassAt:          massAt.Format(intentions.MassAtLayout),
-		Content:         "+ " + d.Name,
+		Content:         "+ " + list.Deceased.Name,
 		IsOutsideParish: outside,
 		IsDeceased:      true,
 		Amount:          order.Amount,
@@ -196,6 +198,11 @@ func (h *handler) placeOrder(w http.ResponseWriter, r *http.Request) {
 			return err
 		}
 
+		err = h.reopenClosed(tx, list)
+		if err != nil {
+			return err
+		}
+
 		return funeral.TakeOrders(tx, id, []int{orderID}, intention)
 	})
 	if err != nil {
@@ -212,6 +219,14 @@ func (h *handler) placeOrder(w http.ResponseWriter, r *http.Request) {
 
 	target := funeralURL(start.Format(intentions.DateLayout), funeralOpen, id) + "&placed=" + strconv.Itoa(intention.ID) + "#z-" + strconv.Itoa(id)
 	http.Redirect(w, r, target, http.StatusSeeOther)
+}
+
+func (h *handler) reopenClosed(tx *gorm.DB, list funeral.Summary) error {
+	if list.Status == funeral.StatusOpen {
+		return nil
+	}
+
+	return funeral.Reopen(tx, list.Deceased.ID, h.now())
 }
 
 func mapValues(messages map[string]string) []string {

@@ -102,7 +102,37 @@ func NewClient(cfg Config, httpClient *http.Client) (*Client, error) {
 		return nil, err
 	}
 
-	return &Client{baseURL: base, login: cfg.Login, password: cfg.Password, http: httpClient}, nil
+	guarded := *httpClient
+	guarded.CheckRedirect = checkRedirect
+
+	return &Client{baseURL: base, login: cfg.Login, password: cfg.Password, http: &guarded}, nil
+}
+
+// RedirectError stops a request that the website sent to another address.
+type RedirectError struct {
+	Host     string
+	Insecure bool
+}
+
+func (e *RedirectError) Error() string {
+	return "website API: refused redirect to " + e.Host
+}
+
+// checkRedirect keeps the password on encrypted connections and refuses
+// redirects that would turn a PUT or POST into a GET.
+func checkRedirect(req *http.Request, via []*http.Request) error {
+	if req.URL.Scheme != "https" && !isLoopback(req.URL.Hostname()) {
+		return &RedirectError{Host: req.URL.Host, Insecure: true}
+	}
+	if len(via) >= 10 {
+		return errors.New("website API: too many redirects")
+	}
+	switch req.Response.StatusCode {
+	case http.StatusTemporaryRedirect, http.StatusPermanentRedirect:
+		return nil
+	}
+
+	return &RedirectError{Host: req.URL.Host}
 }
 
 // WeekAt returns the week on the website that contains day, or nil when there is none.
@@ -188,7 +218,12 @@ func (c *Client) do(ctx context.Context, method, path string, body, out any) err
 // Message describes err in words for the parish office.
 func Message(err error) string {
 	var apiErr *Error
+	var redirect *RedirectError
 	switch {
+	case errors.As(err, &redirect) && redirect.Insecure:
+		return "Strona parafii przekierowuje na połączenie bez szyfrowania, więc program nie wysłał tam hasła. Zgłoś to osobie, która opiekuje się stroną."
+	case errors.As(err, &redirect):
+		return fmt.Sprintf("Strona parafii przekierowuje pod inny adres (%s). Wpisz w Ustawieniach, w części „Strona parafii”, dokładnie ten adres, pod którym strona się otwiera.", redirect.Host)
 	case errors.Is(err, ErrNotConfigured):
 		return "Program nie ma jeszcze danych do połączenia ze stroną parafii. Wpisz je w Ustawieniach, w części „Strona parafii”."
 	case errors.As(err, &apiErr):

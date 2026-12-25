@@ -118,7 +118,7 @@ func newSiteButton(ready bool, sent website.Sent, found bool, p sitePayload, sta
 		return siteButton{State: siteOff, Title: "Strona parafii – najpierw wpisz dane połączenia w Ustawieniach"}
 	case found && sent.Fingerprint == p.fingerprint:
 		return siteButton{State: siteSent, Title: "Wysłano na stronę parafii " + backupTime(sent.SentAt, now) + " – kliknij, aby sprawdzić"}
-	case p.intentions == 0:
+	case p.intentions == 0 && !found:
 		return siteButton{State: siteIdle, Title: "Strona parafii – w tym tygodniu nie ma intencji do wysłania"}
 	}
 
@@ -162,6 +162,7 @@ type siteDialog struct {
 
 	Summary string
 	CanSend bool
+	Clears  bool
 	Publish bool
 
 	OnSite      bool
@@ -318,13 +319,14 @@ func (h *handler) newSiteDialog(ctx context.Context, start time.Time, query url.
 		}
 		d.Step = siteStepConfirm
 		d.Summary = p.summary()
-		d.CanSend = p.intentions > 0
 		d.Publish = query.Get("publish") == "1"
 		d.ID, _ = strconv.Atoi(query.Get("id"))
 		d.Version, _ = strconv.Atoi(query.Get("version"))
 		if d.ID < 0 || d.Version < 0 {
 			d.ID, d.Version = 0, 0
 		}
+		d.Clears = p.intentions == 0 && d.Overwrite()
+		d.CanSend = p.intentions > 0 || d.Clears
 		return d, nil
 	}
 
@@ -389,6 +391,8 @@ func (h *handler) checkSite(ctx context.Context, cfg website.Config, start time.
 			d.SiteSaved = at.Format("2.1.2006") + ", " + clockLabel(at)
 		}
 		d.Same = website.Same(onSite.Days, p.days)
+		d.Clears = p.intentions == 0 && !d.Same
+		d.CanSend = d.CanSend || d.Clears
 		switch {
 		case d.Same:
 			at := h.now()
@@ -459,7 +463,7 @@ func (h *handler) sendToSite(w http.ResponseWriter, r *http.Request) {
 		serverError(w)
 		return
 	}
-	if p.intentions == 0 {
+	if p.intentions == 0 && id == 0 {
 		fail(http.StatusConflict, "W tym tygodniu nie ma intencji do wysłania – ukryte intencje i puste Msze nie trafiają na stronę.")
 		return
 	}

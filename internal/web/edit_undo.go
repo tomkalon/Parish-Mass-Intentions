@@ -75,6 +75,12 @@ func intentionValues(i intentions.Intention) url.Values {
 			values.Set(name, "on")
 		}
 	}
+	if i.FromFixed() {
+		values.Set("from_fixed", "1")
+	}
+	if i.FixedReplaced() {
+		values.Set("fixed_replaced", "on")
+	}
 	if i.DeceasedID > 0 {
 		values.Set("deceased_id", strconv.Itoa(i.DeceasedID))
 	}

@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"gorm.io/gorm"
@@ -353,12 +354,33 @@ func status(d Deceased, last, now time.Time) (Status, time.Time) {
 
 // MassesNamed counts the Masses of a deceased whose text holds the name.
 func MassesNamed(db *gorm.DB, id int, name string) (int64, error) {
+	list, err := namedMasses(db, id, name)
+	if err != nil {
+		return 0, err
+	}
+
 	var count int64
+	for _, row := range list {
+		if replaceName(row.Content, name, "") != row.Content {
+			count++
+		}
+	}
+
+	return count, nil
+}
+
+type namedRow struct {
+	ID      int
+	Content string
+}
+
+func namedMasses(db *gorm.DB, id int, name string) ([]namedRow, error) {
+	var list []namedRow
 	err := db.Model(&intentions.Intention{}).
 		Where("deceased_id = ? AND is_placeholder = ? AND instr(content, ?) > 0", id, false, name).
-		Count(&count).Error
+		Find(&list).Error
 
-	return count, err
+	return list, err
 }
 
 // RenameInMasses puts the new name in place of the old one in the text of
@@ -368,16 +390,80 @@ func RenameInMasses(tx *gorm.DB, id int, old, name string) (int64, error) {
 		return 0, nil
 	}
 
+	var series []namedRow
 	err := tx.Table("gregorian_series").
 		Where("id IN (?) AND instr(content, ?) > 0", tx.Model(&intentions.Intention{}).Distinct("series_id").Where("deceased_id = ? AND series_id > 0", id), old).
-		Update("content", gorm.Expr("REPLACE(content, ?, ?)", old, name)).Error
+		Find(&series).Error
+	if err != nil {
+		return 0, err
+	}
+	_, err = renameRows(tx, "gregorian_series", series, old, name)
 	if err != nil {
 		return 0, err
 	}
 
-	result := tx.Model(&intentions.Intention{}).
-		Where("deceased_id = ? AND is_placeholder = ? AND instr(content, ?) > 0", id, false, old).
-		Update("content", gorm.Expr("REPLACE(content, ?, ?)", old, name))
+	list, err := namedMasses(tx, id, old)
+	if err != nil {
+		return 0, err
+	}
 
-	return result.RowsAffected, result.Error
+	return renameRows(tx, "intentions", list, old, name)
+}
+
+func renameRows(tx *gorm.DB, table string, rows []namedRow, old, name string) (int64, error) {
+	var changed int64
+	for _, row := range rows {
+		content := replaceName(row.Content, old, name)
+		if content == row.Content {
+			continue
+		}
+		err := tx.Table(table).Where("id = ?", row.ID).Update("content", content).Error
+		if err != nil {
+			return 0, err
+		}
+		changed++
+	}
+
+	return changed, nil
+}
+
+// replaceName changes old to name where old stands as whole words and is not
+// already a part of name.
+func replaceName(text, old, name string) string {
+	var b strings.Builder
+	before := ' '
+	for rest := text; rest != ""; {
+		free := !isNameRune(before)
+		switch {
+		case free && strings.Contains(name, old) && startsWithName(rest, name):
+			b.WriteString(name)
+			rest = rest[len(name):]
+			before, _ = utf8.DecodeLastRuneInString(name)
+		case free && startsWithName(rest, old):
+			b.WriteString(name)
+			rest = rest[len(old):]
+			before, _ = utf8.DecodeLastRuneInString(old)
+		default:
+			r, size := utf8.DecodeRuneInString(rest)
+			b.WriteString(rest[:size])
+			rest = rest[size:]
+			before = r
+		}
+	}
+
+	return b.String()
+}
+
+func startsWithName(text, name string) bool {
+	rest, ok := strings.CutPrefix(text, name)
+	if !ok {
+		return false
+	}
+	next, _ := utf8.DecodeRuneInString(rest)
+
+	return rest == "" || !isNameRune(next)
+}
+
+func isNameRune(r rune) bool {
+	return unicode.IsLetter(r) || unicode.IsDigit(r) || r == '-'
 }

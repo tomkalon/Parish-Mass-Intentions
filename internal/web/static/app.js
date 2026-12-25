@@ -145,6 +145,21 @@ if (draftForm) {
 	}
 }
 
+const replacedBox = document.querySelector('input[name="fixed_replaced"]');
+if (replacedBox) {
+	const content = document.getElementById("content");
+	const changed = () => content.value.trim() !== replacedBox.dataset.savedContent.trim();
+	let chosen = replacedBox.checked !== changed();
+	replacedBox.addEventListener("change", () => {
+		chosen = true;
+	});
+	content.addEventListener("input", () => {
+		if (!chosen) {
+			replacedBox.checked = changed();
+		}
+	});
+}
+
 const railToggle = document.querySelector("[data-rail-toggle]");
 if (railToggle) {
 	const setRail = (open) => {

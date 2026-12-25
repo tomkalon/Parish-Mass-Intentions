@@ -60,7 +60,7 @@ func TestPlanningOneOrderWithThePurplePlus(t *testing.T) {
 		`<input type="hidden" name="day" value="2026-12-07">`,
 		`<input type="hidden" name="time" value="06:30">`,
 		`aria-label="Zaplanuj tu: Poniedziałek 7.12., godz. 6:30"`,
-		`href="/?day=2026-12-07&amp;new=1&amp;week=2026-12-07&amp;deceased_id=`+id+`&amp;order=`+strconv.Itoa(orders[0].ID)+`" aria-label="Dodaj intencję – Poniedziałek 7.12."`,
+		`href="/?day=2026-12-07&amp;new=1&amp;week=2026-12-07&amp;deceased_id=`+id+`&amp;order=`+strconv.Itoa(orders[0].ID)+`&amp;place=`+strconv.Itoa(orders[0].ID)+`" aria-label="Dodaj intencję – Poniedziałek 7.12."`,
 	)
 	if strings.Contains(week, `placing-more`) || strings.Contains(week, `name="next"`) {
 		t.Error("a single order shows a queue")

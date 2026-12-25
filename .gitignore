@@ -3,3 +3,8 @@
 *.syso
 /data.db
 /szkic-intencji.json*
+/strona.json*
+/kopia.json*
+/import.db*
+/export-*.db*
+/data-*.db.bak

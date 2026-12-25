@@ -103,6 +103,14 @@
 				<p class="hint" id="content-series-hint"{{if not .ContentLocked}} hidden{{end}}>Treść i „Poza parafią” pochodzą z serii. Zmienisz je, edytując pierwszą Mszę serii (1/30).</p>
 			</div>
 
+			{{- if .FromFixed}}
+			<div class="field">
+				<input type="hidden" name="from_fixed" value="1">
+				<label class="checkbox"><input type="checkbox" name="fixed_replaced" data-saved-content="{{.SavedContent}}"{{if .FixedReplaced}} checked{{end}}> To już zwykła intencja (przypominaj o ofierze)</label>
+				<p class="hint">Ta Msza pochodzi ze stałej intencji, a przy stałych program nie przypomina o braku ofiary. Po zmianie treści pole zaznacza się samo – odznacz je, jeśli tylko poprawiasz tekst.</p>
+			</div>
+			{{- end}}
+
 			<div class="kind-options">
 				<div class="checkboxes">
 					<label class="checkbox"><input type="checkbox" name="outside"{{if .IsOutsideParish}} checked{{end}}{{if .OutsideLocked}} disabled{{end}}> Poza parafią</label>
@@ -227,6 +235,14 @@
 						{{- end}}
 					</fieldset>
 				</div>
+				{{- if .PoolLocked}}
+				<input type="hidden" name="funeral" value="on">
+				<input type="hidden" name="deceased_id" value="{{.DeceasedID}}">
+				{{- end}}
+				{{- if .HandedLocked}}
+				<input type="hidden" name="outside" value="on">
+				<p class="hint">Tę Mszę przekazano innemu kapłanowi, więc zostaje „Poza parafią”.</p>
+				{{- end}}
 				<div class="kind-sub is-gregorian" id="gregorian-sub"{{if not (or .IsGregorian .SeriesID .Errors.series)}} hidden{{end}}>
 					{{- if .SeriesOptions}}
 					<fieldset class="series-picker"{{if .Errors.series}} aria-describedby="series-error"{{end}}>

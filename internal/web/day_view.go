@@ -288,7 +288,7 @@ func appendIntention(list []intentionView, intention intentions.Intention, week 
 		IsFuneral:  intention.DeceasedID > 0,
 		FuneralURL: funeralLink(week, intention.DeceasedID),
 
-		FixedID: intention.FixedID,
+		FixedID: max(intention.FixedID, 0),
 
 		IsPlaceholder: intention.IsPlaceholder,
 		IsGregorian:   intention.IsGregorian,

@@ -56,7 +56,7 @@ func fixedLoaded(f FixedIntention, at time.Time, existing []intentions.Intention
 	content := strings.TrimSpace(f.Content)
 
 	return slices.ContainsFunc(existing, func(intention intentions.Intention) bool {
-		if f.ID != 0 && intention.FixedID == f.ID {
+		if f.ID != 0 && (intention.FixedID == f.ID || intention.FixedID == -f.ID) {
 			return true
 		}
 

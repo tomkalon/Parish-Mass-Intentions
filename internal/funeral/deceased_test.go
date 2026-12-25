@@ -337,3 +337,19 @@ type seriesRow struct {
 func (seriesRow) TableName() string {
 	return "gregorian_series"
 }
+
+func TestReplaceName(t *testing.T) {
+	tests := []struct{ text, old, name, want string }{
+		{"+ Anna Nowak", "Anna Nowak", "Anna Nowakowska", "+ Anna Nowakowska"},
+		{"+ Anna Nowakowska", "Anna Nowak", "Anna Nowakowska", "+ Anna Nowakowska"},
+		{"+ Anna Nowak-Lis i Anna Nowak", "Anna Nowak", "Anna Nowak-Lis", "+ Anna Nowak-Lis i Anna Nowak-Lis"},
+		{"+ ks. Jan Lis, Jan Lis", "Jan Lis", "ks. Jan Lis", "+ ks. Jan Lis, ks. Jan Lis"},
+		{"+ Jan Kowalski senior", "Jan Kowalski", "Jan Kowalski senior", "+ Jan Kowalski senior"},
+		{"+Józef Żak.", "Józef Żak", "Józef Rak", "+Józef Rak."},
+	}
+	for _, tt := range tests {
+		if got := replaceName(tt.text, tt.old, tt.name); got != tt.want {
+			t.Errorf("replaceName(%q, %q, %q) = %q, want %q", tt.text, tt.old, tt.name, got, tt.want)
+		}
+	}
+}

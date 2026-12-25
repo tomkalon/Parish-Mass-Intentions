@@ -1785,7 +1785,7 @@ func (h *handler) addOrders(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	token := r.PostForm.Get("form_token")
-	if _, done := h.submitted.lookup(token); done {
+	if _, done := h.submitted.lookup(token, r.PostForm); done {
 		h.funeralDone(w, r, start, id, nil)
 		return
 	}
@@ -1835,7 +1835,7 @@ func (h *handler) addOrders(w http.ResponseWriter, r *http.Request) {
 
 	err := funeral.AddOrders(h.db, id, orders, h.now())
 	if err == nil {
-		h.submitted.remember(token, id)
+		h.submitted.remember(token, r.PostForm, id)
 	}
 	h.funeralDone(w, r, start, id, err)
 }
@@ -1997,12 +1997,16 @@ func (h *handler) deleteOrder(w http.ResponseWriter, r *http.Request) {
 }
 
 func composeURL(week string, deceasedID int, orders []int) string {
-	target := newIntentionURL(week, "", "") + "&deceased_id=" + strconv.Itoa(deceasedID) + "&gregorian=1"
-	for _, id := range orders {
-		target += "&orders=" + strconv.Itoa(id)
+	return newIntentionURL(week, "", "") + "&deceased_id=" + strconv.Itoa(deceasedID) + "&gregorian=1" + ordersParam(orders)
+}
+
+func ordersParam(ids []int) string {
+	param := ""
+	for _, id := range ids {
+		param += "&orders=" + strconv.Itoa(id)
 	}
 
-	return target
+	return param
 }
 
 type composeView struct {
@@ -2062,6 +2066,13 @@ func (h *handler) poolUndo(q funeralQuery) (*poolUndo, error) {
 		fields := make([]previewField, 0, len(q.undoIDs))
 		for _, id := range q.undoIDs {
 			fields = append(fields, previewField{Name: "order", Value: strconv.Itoa(id)})
+		}
+		handed, err := funeral.LoadOrders(h.db, q.undoIDs)
+		if err != nil {
+			return nil, err
+		}
+		if len(handed) != len(q.undoIDs) || slices.ContainsFunc(handed, func(o funeral.Order) bool { return !o.Handed() }) {
+			return nil, nil
 		}
 		text := "Przekazano poza parafię: " + countOf(len(q.undoIDs), "zamówienie", "zamówienia", "zamówień")
 		if q.undoTo != "" {

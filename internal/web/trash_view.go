@@ -250,7 +250,7 @@ func (h *handler) restoreTrash(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if errors.Is(err, funeral.ErrOrderTaken) {
-		http.Error(w, "nie można przywrócić: zamówienie z puli, które wróciło po usunięciu tej Mszy, jest już zaplanowane, przekazane albo usunięte – zostaw je tak albo cofnij tamtą zmianę", http.StatusConflict)
+		http.Error(w, "nie można przywrócić: zamówienie z puli, które wróciło po usunięciu tej Mszy, jest już zaplanowane albo przekazane – zostaw je tak albo cofnij tamtą zmianę", http.StatusConflict)
 		return
 	}
 	if err != nil {
@@ -259,11 +259,16 @@ func (h *handler) restoreTrash(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	kept := ""
+	if left, err := trash.Load(h.db, batch); err == nil {
+		kept = "&kept=" + strconv.Itoa(len(left.Intentions))
+	}
+
 	_ = r.ParseForm()
 	for _, intention := range restored {
 		if !intention.IsPlaceholder {
 			week := intentions.WeekStart(intention.MassAt).Format(intentions.DateLayout)
-			http.Redirect(w, r, keepMode(fmt.Sprintf("/?week=%s&saved=%d#i-%d", week, intention.ID, intention.ID), r.PostForm), http.StatusSeeOther)
+			http.Redirect(w, r, keepMode(fmt.Sprintf("/?week=%s&saved=%d%s#i-%d", week, intention.ID, kept, intention.ID), r.PostForm), http.StatusSeeOther)
 			return
 		}
 	}
@@ -273,6 +278,15 @@ func (h *handler) restoreTrash(w http.ResponseWriter, r *http.Request) {
 	}
 
 	http.Redirect(w, r, "/settings#kosz", http.StatusSeeOther)
+}
+
+func trashKeptText(param string) string {
+	n, err := strconv.Atoi(param)
+	if err != nil || n <= 0 {
+		return ""
+	}
+
+	return "W koszu zostało: " + countOf(n, "intencja", "intencje", "intencji") + " – zamówienie z puli jest już zaplanowane albo przekazane gdzie indziej."
 }
 
 func (weekView) TrashDays() int {

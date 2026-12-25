@@ -169,6 +169,11 @@ func TestSlotsDoNotDuplicateFixedIntentions(t *testing.T) {
 			want:     []string{"2026-11-04 06:30 placeholder"},
 		},
 		{
+			name:     "loaded before and replaced with an ordinary one",
+			existing: []intentions.Intention{{MassAt: massAt(t, "2026-11-04 18:00"), Content: "+ Jan Bielak", FixedID: -7}},
+			want:     []string{"2026-11-04 06:30 placeholder"},
+		},
+		{
 			name:     "loaded before and moved to another hour",
 			existing: []intentions.Intention{{MassAt: massAt(t, "2026-11-04 06:30"), Content: "Intencje nowennowe", FixedID: 7}},
 			want:     []string{"2026-11-04 18:00 placeholder"},

@@ -175,6 +175,10 @@
 		</form>
 		{{- end}}
 
+		{{- with .TrashKept}}
+		<p class="week-notice" role="status">{{.}} <a href="/settings#kosz">Kosz</a></p>
+		{{- end}}
+
 		{{- with .Undo}}
 		<form class="week-notice undo-bar" method="post" action="{{.Action}}" role="status">
 			{{- range $.Mode.Fields}}
@@ -524,13 +528,19 @@
 				{{- else}}
 				<p class="site-state">Tego tygodnia nie ma jeszcze na stronie parafii.</p>
 				{{- end}}
-				{{- if .CanSend}}
+				{{- if .Clears}}
+				<p class="hint">W programie ten tydzień nie ma już intencji do pokazania. „Nadpisz” usunie ze strony te, które są tam teraz.</p>
+				{{- else if .CanSend}}
 				<p class="hint">Do wysłania: {{.Summary}} – tak jak na wydruku, bez ukrytych intencji i bez kwot.</p>
 				{{- else if not .Overlap}}
 				<p class="hint">W tym tygodniu nie ma intencji do wysłania – ukryte intencje i puste Msze nie trafiają na stronę.</p>
 				{{- end}}
 				{{- else if .Is "confirm"}}
+				{{- if .Clears}}
+				<p>Wszystkie intencje tego tygodnia znikną ze strony parafii.</p>
+				{{- else}}
 				<p>Do wysłania: {{.Summary}}.{{if .Overwrite}} Intencje, które są teraz na stronie, zostaną zastąpione.{{end}}</p>
+				{{- end}}
 				<p class="hint">{{if .Publish}}Tydzień będzie od razu widoczny na stronie parafii.{{else}}Tydzień trafi na stronę jako szkic – nie będzie widoczny, dopóki nie opublikujesz go w WordPressie.{{end}}</p>
 				{{- else if .Is "done"}}
 				<p>{{.Done}}</p>

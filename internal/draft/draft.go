@@ -32,6 +32,7 @@ type Draft struct {
 	Gregorian bool      `json:"gregorian,omitempty"`
 	Hidden    bool      `json:"hidden,omitempty"`
 	Amount    string    `json:"amount,omitempty"`
+	Replaced  bool      `json:"fixed_replaced,omitempty"`
 	SeriesID  int       `json:"series_id,omitempty"`
 	Accepted  string    `json:"accepted_on,omitempty"`
 

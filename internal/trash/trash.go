@@ -170,6 +170,43 @@ func Purge(db *gorm.DB, now time.Time) error {
 	return db.Where("trashed_at < ?", now.AddDate(0, 0, -RetentionDays)).Delete(&Entry{}).Error
 }
 
+// splitBlocked sets aside the Masses whose pool order is used elsewhere now,
+// together with the rest of their series. Orders deleted from the pool are
+// only dropped from the entry: nothing else counts their offering.
+func splitBlocked(tx *gorm.DB, entries []Entry) (ready, blocked []Entry, err error) {
+	blockedIDs := make(map[int]bool)
+	blockedSeries := make(map[int]bool)
+	for i := range entries {
+		entry := &entries[i]
+		orders, err := funeral.LoadOrders(tx, entry.Orders)
+		if err != nil {
+			return nil, nil, err
+		}
+		entry.Orders = nil
+		for _, o := range orders {
+			entry.Orders = append(entry.Orders, o.ID)
+			if o.Planned() || o.Handed() && !entry.Intention.IsOutsideParish {
+				blockedIDs[entry.ID] = true
+				if entry.Intention.SeriesID > 0 {
+					blockedSeries[entry.Intention.SeriesID] = true
+				}
+			}
+		}
+	}
+
+	for _, entry := range entries {
+		if blockedIDs[entry.ID] || blockedSeries[entry.Intention.SeriesID] {
+			blocked = append(blocked, entry)
+		} else {
+			ready = append(ready, entry)
+		}
+	}
+
+	return ready, blocked, nil
+}
+
+// Restore puts a batch back. Masses whose pool order was used in the meantime
+// stay in the trash; when nothing else is left to restore it is ErrOrderTaken.
 func Restore(db *gorm.DB, batch int64) ([]intentions.Intention, error) {
 	var restored []intentions.Intention
 
@@ -181,6 +218,15 @@ func Restore(db *gorm.DB, batch int64) ([]intentions.Intention, error) {
 		}
 		if len(entries) == 0 {
 			return ErrBatchNotFound
+		}
+
+		week, scheduleID, stopped := entries[0].Week, entries[0].ScheduleID, entries[0].StoppedSeries
+		entries, blocked, err := splitBlocked(tx, entries)
+		if err != nil {
+			return err
+		}
+		if len(blocked) > 0 && !slices.ContainsFunc(entries, func(e Entry) bool { return !e.Intention.IsPlaceholder }) {
+			return funeral.ErrOrderTaken
 		}
 
 		existed, err := restoreSeries(tx, entries)
@@ -251,25 +297,37 @@ func Restore(db *gorm.DB, batch int64) ([]intentions.Intention, error) {
 				return err
 			}
 		}
-		if id := entries[0].StoppedSeries; id > 0 {
-			err = gregorian.Resume(tx, id)
+		if stopped > 0 {
+			err = gregorian.Resume(tx, stopped)
 			if err != nil {
 				return err
 			}
 		}
 
-		if week := entries[0].Week; week != "" && entries[0].ScheduleID > 0 {
+		if week != "" && scheduleID > 0 {
 			start, err := time.ParseInLocation(intentions.DateLayout, week, intentions.TimeZone)
 			if err != nil {
 				return err
 			}
-			err = masses.MarkLoaded(tx, start, entries[0].ScheduleID)
+			err = masses.MarkLoaded(tx, start, scheduleID)
 			if err != nil {
 				return err
 			}
 		}
 
-		return tx.Where("batch = ?", batch).Delete(&Entry{}).Error
+		if len(blocked) == 0 {
+			return tx.Where("batch = ?", batch).Delete(&Entry{}).Error
+		}
+		done := make([]int, 0, len(entries))
+		for _, entry := range entries {
+			done = append(done, entry.ID)
+		}
+		err = tx.Where("id IN ?", done).Delete(&Entry{}).Error
+		if err != nil {
+			return err
+		}
+
+		return tx.Model(&Entry{}).Where("batch = ?", batch).Updates(map[string]any{"schedule_id": 0, "stopped_series": 0}).Error
 	})
 	if err != nil {
 		return nil, err

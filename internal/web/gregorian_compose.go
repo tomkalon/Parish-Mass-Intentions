@@ -194,7 +194,7 @@ func (h *handler) startGregorian(w http.ResponseWriter, r *http.Request) {
 	}
 	outside := r.PostForm.Get("outside") == "1"
 
-	d, err := funeral.Find(h.db, id)
+	list, err := funeral.Load(h.db, id, h.now())
 	if err != nil {
 		h.funeralDone(w, r, start, id, err)
 		return
@@ -227,7 +227,7 @@ func (h *handler) startGregorian(w http.ResponseWriter, r *http.Request) {
 
 	input := intentions.Input{
 		MassAt:          massAt.Format(intentions.MassAtLayout),
-		Content:         "+ " + d.Name,
+		Content:         "+ " + list.Deceased.Name,
 		IsOutsideParish: outside,
 		IsDeceased:      true,
 		IsGregorian:     true,
@@ -258,6 +258,11 @@ func (h *handler) startGregorian(w http.ResponseWriter, r *http.Request) {
 			return err
 		}
 
+		err = h.reopenClosed(tx, list)
+		if err != nil {
+			return err
+		}
+
 		return funeral.TakeOrders(tx, id, ids, first)
 	})
 	if err != nil {
@@ -276,6 +281,35 @@ func joinOrderedBy(names []string) string {
 	}
 
 	return string([]rune(text)[:maxOrderedBy-1]) + "…"
+}
+
+func orderNames(orders []funeral.Order) []string {
+	names := make([]string, 0, len(orders))
+	for _, o := range orders {
+		names = append(names, o.OrderedBy)
+	}
+
+	return names
+}
+
+// changeOrderedBy adds and removes names in a text that somebody typed or
+// corrected by hand, leaving the rest of it alone.
+func changeOrderedBy(text string, added, removed []string) string {
+	var parts []string
+	if text != "" {
+		parts = strings.Split(text, ", ")
+	}
+	for _, name := range removed {
+		gone := strings.Split(name, ", ")
+		for i := 0; i+len(gone) <= len(parts); i++ {
+			if slices.Equal(parts[i:i+len(gone)], gone) {
+				parts = slices.Delete(parts, i, i+len(gone))
+				break
+			}
+		}
+	}
+
+	return joinOrderedBy(append(parts, added...))
 }
 
 const maxOrderedBy = 200
@@ -357,6 +391,10 @@ func (h *handler) saveSeriesOrders(w http.ResponseWriter, r *http.Request) {
 			return gregorian.ErrSeriesNotFound
 		}
 
+		previous, err := funeral.SeriesOrders(tx, id, seriesID)
+		if err != nil {
+			return err
+		}
 		added, removed, err := funeral.SetSeriesOrders(tx, id, seriesID, ids)
 		if err != nil {
 			return err
@@ -388,12 +426,12 @@ func (h *handler) saveSeriesOrders(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return err
 		}
-		by := make([]string, 0, len(current))
-		for _, o := range current {
-			by = append(by, o.OrderedBy)
+		by := joinOrderedBy(orderNames(current))
+		if masses[0].OrderedBy != joinOrderedBy(orderNames(previous)) {
+			by = changeOrderedBy(masses[0].OrderedBy, orderNames(added), orderNames(removed))
 		}
 
-		return tx.Model(&intentions.Intention{}).Where("series_id = ?", seriesID).Update("ordered_by", joinOrderedBy(by)).Error
+		return tx.Model(&intentions.Intention{}).Where("series_id = ?", seriesID).Update("ordered_by", by).Error
 	})
 	if errors.Is(err, gregorian.ErrSeriesNotFound) {
 		http.Error(w, "ta gregorianka nie należy do tego zmarłego", http.StatusNotFound)

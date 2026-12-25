@@ -294,3 +294,30 @@ func TestSentRecords(t *testing.T) {
 		t.Error("the record must be gone after ForgetSent")
 	}
 }
+
+func TestCheckRedirect(t *testing.T) {
+	tests := []struct {
+		target   string
+		status   int
+		refused  bool
+		insecure bool
+	}{
+		{target: "https://www.parafia.pl/x", status: http.StatusPermanentRedirect},
+		{target: "https://www.parafia.pl/x", status: http.StatusMovedPermanently, refused: true},
+		{target: "http://parafia.pl/x", status: http.StatusPermanentRedirect, refused: true, insecure: true},
+		{target: "http://127.0.0.1/x", status: http.StatusTemporaryRedirect},
+	}
+	for _, tt := range tests {
+		req, err := http.NewRequest(http.MethodPut, tt.target, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Response = &http.Response{StatusCode: tt.status}
+
+		var redirect *RedirectError
+		refused := errors.As(checkRedirect(req, []*http.Request{req}), &redirect)
+		if refused != tt.refused || refused && redirect.Insecure != tt.insecure {
+			t.Errorf("%d to %s: refused = %v (%+v)", tt.status, tt.target, refused, redirect)
+		}
+	}
+}

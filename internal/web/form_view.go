@@ -27,6 +27,9 @@ type formView struct {
 	IsGregorian     bool
 	IsDeceased      bool
 	IsHidden        bool
+	FromFixed       bool
+	FixedReplaced   bool
+	SavedContent    string
 	Amount          string
 	AcceptedOn      string
 	Today           string
@@ -38,6 +41,7 @@ type formView struct {
 	FuneralLocked   bool
 	DeceasedSearch  bool
 	PoolLocked      bool
+	HandedLocked    bool
 	DeceasedID      int
 	NewDeceased     bool
 	DeceasedName    string
@@ -99,7 +103,28 @@ func (f formView) OffersPool() bool {
 }
 
 func (f formView) OutsideLocked() bool {
-	return f.SeriesID > 0 && f.SeriesStep != 1
+	return f.HandedLocked || f.SeriesID > 0 && f.SeriesStep != 1
+}
+
+// prefill repeats in a link what a new form was opened for.
+func (f formView) prefill() string {
+	if f.EditID > 0 || !f.IsFuneral || f.DeceasedID == 0 {
+		return ""
+	}
+
+	target := "&deceased_id=" + strconv.Itoa(f.DeceasedID)
+	if f.OrderID > 0 {
+		target += "&order=" + strconv.Itoa(f.OrderID)
+	}
+	target += ordersParam(f.ComposeOrders)
+	if len(f.ComposeOrders) > 0 && f.IsOutsideParish {
+		target += "&outside=1"
+	}
+	if f.FromList != nil {
+		target += f.FromList.param()
+	}
+
+	return target
 }
 
 func (f formView) OutsideForSeries() bool {

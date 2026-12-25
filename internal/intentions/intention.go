@@ -19,6 +19,23 @@ type Intention struct {
 	OrderedBy       string    `json:"ordered_by" gorm:"not null;default:''"`
 }
 
+// FromFixed tells that the Mass was loaded with a fixed intention of the
+// schedule. A negative FixedID means somebody replaced it with an ordinary one.
+func (i Intention) FromFixed() bool {
+	return i.FixedID != 0
+}
+
+func (i Intention) FixedReplaced() bool {
+	return i.FixedID < 0
+}
+
+func (i *Intention) SetFixedReplaced(replaced bool) {
+	i.FixedID = max(i.FixedID, -i.FixedID)
+	if replaced {
+		i.FixedID = -i.FixedID
+	}
+}
+
 type Input struct {
 	MassAt          string `json:"mass_at" validate:"required,datetime=2006-01-02 15:04,quarter_hour"`
 	Content         string `json:"content" validate:"required,max=500"`

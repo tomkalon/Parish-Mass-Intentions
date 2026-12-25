@@ -47,6 +47,7 @@ type weekView struct {
 	Notices       *noticesView
 	Site          siteButton
 	SiteDialog    *siteDialog
+	TrashKept     string
 	ActiveSeries  int
 	SeriesNotices []seriesNotice
 
@@ -279,7 +280,7 @@ func (v weekView) urlFor(start time.Time) string {
 		day = start.AddDate(0, 0, v.Form.dayIndex).Format(intentions.DateLayout)
 	}
 
-	return withMode(formURL(week, day, v.Form.Time, v.Form.EditID), v.Mode)
+	return withMode(formURL(week, day, v.Form.Time, v.Form.EditID)+v.Form.prefill(), v.Mode)
 }
 
 func (v weekView) IsEmpty() bool {

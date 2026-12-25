@@ -148,7 +148,7 @@ func UpdateOrder(db *gorm.DB, deceasedID int, o Order) error {
 func ReturnToPool(db *gorm.DB, deceasedID int, ids ...int) error {
 	ids = uniqueIDs(ids)
 	return db.Transaction(func(tx *gorm.DB) error {
-		result := tx.Model(&Order{}).Where("id IN ? AND deceased_id = ? AND handed_to <> ''", ids, deceasedID).
+		result := tx.Model(&Order{}).Where("id IN ? AND deceased_id = ? AND handed_to <> '' AND "+unplanned, ids, deceasedID).
 			Updates(map[string]any{"handed_to": "", "handed_on": ""})
 		if result.Error != nil {
 			return result.Error

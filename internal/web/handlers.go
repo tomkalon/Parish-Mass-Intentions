@@ -349,6 +349,7 @@ func (h *handler) week(w http.ResponseWriter, r *http.Request) {
 		f.IsGregorian = intention.IsGregorian
 		f.IsDeceased = intention.IsDeceased
 		f.IsHidden = intention.IsHidden
+		f.FromFixed, f.FixedReplaced, f.SavedContent = intention.FromFixed(), intention.FixedReplaced(), intention.Content
 		f.Amount = intention.Amount.FormValue()
 		f.SeriesID = intention.SeriesID
 		f.AcceptedOn = intention.AcceptedOn
@@ -364,6 +365,7 @@ func (h *handler) week(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			f.PoolLocked = len(orders) > 0
+			f.HandedLocked = intention.IsOutsideParish && anyHandedTo(orders)
 		}
 		if intention.IsPlaceholder {
 			f.AcceptedOn = h.today()
@@ -514,6 +516,7 @@ func (h *handler) week(w http.ResponseWriter, r *http.Request) {
 	}
 
 	state.saved, _ = strconv.Atoi(query.Get("saved"))
+	state.trashKept = trashKeptText(query.Get("kept"))
 	state.fromSearch = query.Get("from") == fromSearch
 	if origin, ok := parseListOrigin(query); ok && state.form == nil {
 		state.fromList = &origin
@@ -822,7 +825,7 @@ func (h *handler) createEmptyMass(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	http.Redirect(w, r, fmt.Sprintf("/?week=%s&saved=%d#i-%d", week, mass.ID, mass.ID), http.StatusSeeOther)
+	http.Redirect(w, r, keepMode(fmt.Sprintf("/?week=%s&saved=%d#i-%d", week, mass.ID, mass.ID), r.PostForm), http.StatusSeeOther)
 }
 
 func (h *handler) update(w http.ResponseWriter, r *http.Request) {
@@ -1520,9 +1523,10 @@ func (h *handler) save(w http.ResponseWriter, r *http.Request, intention intenti
 
 	token := r.PostForm.Get("draft_token")
 	isNew := intention.ID == 0
+	wasEmpty := intention.IsPlaceholder
 	before := intentionValues(intention)
 	if isNew {
-		if id, ok := h.submitted.lookup(token); ok {
+		if id, ok := h.submitted.lookup(token, r.PostForm); ok {
 			var done intentions.Intention
 			if err := h.db.Limit(1).Find(&done, id).Error; err == nil && done.ID != 0 {
 				h.redirectSaved(w, r, done, r.PostForm.Get("copy") == "1")
@@ -1624,12 +1628,17 @@ func (h *handler) save(w http.ResponseWriter, r *http.Request, intention intenti
 		amount = 0
 	}
 
+	fixedReplaced := intention.FixedReplaced()
+	if r.PostForm.Get("from_fixed") == "1" {
+		fixedReplaced = r.PostForm.Get("fixed_replaced") == "on"
+	}
+
 	today := h.today()
 	if acceptedOn == "" && (intention.ID == 0 || intention.IsPlaceholder) {
 		acceptedOn = today
 	}
 
-	poolLocked := false
+	poolLocked, handedLocked := false, false
 	if intention.ID > 0 && intention.DeceasedID > 0 {
 		orders, err := funeral.PlannedOrders(h.db, intention)
 		if err != nil {
@@ -1640,6 +1649,8 @@ func (h *handler) save(w http.ResponseWriter, r *http.Request, intention intenti
 		if len(orders) > 0 {
 			poolLocked = true
 			funeralOn, deceasedChoice = true, strconv.Itoa(intention.DeceasedID)
+			handedLocked = intention.IsOutsideParish && anyHandedTo(orders)
+			outside = outside || handedLocked
 		}
 	}
 
@@ -1774,6 +1785,8 @@ func (h *handler) save(w http.ResponseWriter, r *http.Request, intention intenti
 		form.SeriesID = seriesID
 		form.IsFuneral = funeralOn
 		form.PoolLocked = poolLocked
+		form.FromFixed, form.FixedReplaced, form.SavedContent = intention.FromFixed(), fixedReplaced, intention.Content
+		form.HandedLocked = handedLocked
 		form.DeceasedID = deceasedID
 		form.NewDeceased = deceasedChoice == "new"
 		form.DeceasedName, form.DeceasedDied, form.DeceasedNote = newDeceased.Name, newDeceased.DiedOn, newDeceased.Note
@@ -1846,6 +1859,7 @@ func (h *handler) save(w http.ResponseWriter, r *http.Request, intention intenti
 			}
 		}
 		intention.Apply(input)
+		intention.SetFixedReplaced(fixedReplaced)
 		intention.DeceasedID = deceasedID
 		err := intentions.Save(tx, &intention)
 		if err != nil {
@@ -1876,8 +1890,8 @@ func (h *handler) save(w http.ResponseWriter, r *http.Request, intention intenti
 	}
 	h.finishDraft(token)
 	if isNew {
-		h.submitted.remember(token, intention.ID)
-	} else if !copying {
+		h.submitted.remember(token, r.PostForm, intention.ID)
+	} else if !copying && !wasEmpty {
 		var saved intentions.Intention
 		if err := h.db.Limit(1).Find(&saved, intention.ID).Error; err == nil && saved.ID != 0 {
 			h.edits.remember(intention.ID, before, intentionValues(saved))
@@ -1885,6 +1899,10 @@ func (h *handler) save(w http.ResponseWriter, r *http.Request, intention intenti
 	}
 
 	h.redirectSaved(w, r, intention, copying)
+}
+
+func anyHandedTo(orders []funeral.Order) bool {
+	return slices.ContainsFunc(orders, func(o funeral.Order) bool { return o.HandedTo != "" })
 }
 
 func (h *handler) redirectSaved(w http.ResponseWriter, r *http.Request, intention intentions.Intention, copying bool) {
@@ -1954,6 +1972,7 @@ type weekState struct {
 	clear        bool
 	calendarYear int
 	saved        int
+	trashKept    string
 	unpaid       bool
 	importError  string
 	undo         *undoView
@@ -2100,6 +2119,7 @@ func (h *handler) renderWeek(w http.ResponseWriter, status int, start time.Time,
 	}
 	view.ImportError = state.importError
 	view.Undo = state.undo
+	view.TrashKept = state.trashKept
 	if state.undo == nil {
 		view.EditUndo = h.editUndo(state.saved, state.mode)
 	}

@@ -1243,7 +1243,7 @@ func (h *handler) saveSettings(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if r.PostForm.Has("list_bold") {
-		err = settings.SaveListBold(h.db, setting.ListBold)
+		err = settings.SaveListBoldHidden(h.db, setting.ListBoldHidden)
 		if err != nil {
 			log.Printf("error saving bold text on the list: %v", err)
 			serverError(w)
@@ -2087,7 +2087,7 @@ func (h *handler) renderWeek(w http.ResponseWriter, status int, start time.Time,
 		return
 	}
 	setSeriesSteps(view.Days, steps)
-	h.setListBold(view.Days, setting.ListBold)
+	h.setListBold(view.Days, !setting.ListBoldHidden)
 	view.Site, _ = h.siteButton(start, newSitePayload(view))
 	view.SiteDialog = state.site
 	setFixedLinks(view.Days, schedules, view.Week())

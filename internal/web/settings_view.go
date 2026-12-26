@@ -139,7 +139,7 @@ func newSettingsView(setting settings.Setting, schedules []masses.Schedule, week
 		Address:    setting.Address,
 		Designs:    printDesignOptions(setting.PrintDesign),
 		NamesBold:  setting.PrintNamesBold,
-		ListBold:   setting.ListBold,
+		ListBold:   !setting.ListBoldHidden,
 	}
 	if view.Week != "" {
 		view.BackURL = "/?week=" + view.Week
@@ -192,7 +192,7 @@ func settingsFromForm(form url.Values) (settings.Setting, map[string]string) {
 
 		PrintDesign:    string(parsePrintDesign(form.Get("print_design"))),
 		PrintNamesBold: slices.Contains(form["print_names"], "1"),
-		ListBold:       slices.Contains(form["list_bold"], "1"),
+		ListBoldHidden: !slices.Contains(form["list_bold"], "1"),
 	}
 
 	for _, k := range feastKinds {

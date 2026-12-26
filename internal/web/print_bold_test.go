@@ -283,7 +283,8 @@ func TestBoldIsShownInTheWeek(t *testing.T) {
 		plain  = `(+ Ewa &lt;Lis&gt;, od Ewy)`
 		jans   = `Kowalski <span class="ordered-by">– od Jana</span>`
 	)
-	checkBody(t, week(), plain, `+ Jan `+jans)
+	checkBody(t, week(), manual, `+ Jan `+jans)
+	checkBody(t, serveRouter(t, h.db, http.MethodGet, "/settings", nil).Body.String(), `name="list_bold" value="1" checked`)
 	save("1", "")
 	checkBody(t, week(), plain, `+ Jan `+jans)
 	save("", "1")

@@ -147,7 +147,7 @@ func (h *handler) register(w http.ResponseWriter, r *http.Request) (registerView
 
 	view := newRegisterView(p.label(start), list, steps)
 	view.ParishName = setting.ParishName
-	view.Address = setting.Address
+	view.Address = setting.PrintedAddress()
 	look, _ := h.printLook(setting)
 
 	return view, look, "ksiega-intencji-" + p.fileSuffix(start), true

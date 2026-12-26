@@ -95,11 +95,16 @@
 			</div>
 
 			<div class="field">
-				<label class="label" for="content">Treść intencji</label>
+				<div class="content-head">
+					<label class="label" for="content">Treść intencji</label>
+					<button class="button-small bold-toggle" type="button" data-bold-toggle title="Pogrub na wydruku zaznaczony tekst, np. imię zmarłego (Ctrl+B). Drugie kliknięcie cofa pogrubienie."{{if .ContentLocked}} disabled{{end}}><strong aria-hidden="true">B</strong><span>Pogrub</span></button>
+				</div>
 				<textarea class="textarea{{if .Errors.content}} is-invalid{{end}}" id="content" name="content" maxlength="500" required autofocus{{if .ContentLocked}} readonly{{end}}{{if .Errors.content}} aria-invalid="true" aria-describedby="content-error"{{end}}>{{.Content}}</textarea>
 				{{- with .Errors.content}}
 				<p class="field-error" id="content-error">{{.}}</p>
 				{{- end}}
+				<input type="hidden" name="bold" value="{{.Bold}}" data-bold autocomplete="off">
+				<p class="bold-preview" data-bold-preview hidden>Na wydruku: <span></span></p>
 				<p class="hint" id="content-series-hint"{{if not .ContentLocked}} hidden{{end}}>Treść i „Poza parafią” pochodzą z serii. Zmienisz je, edytując pierwszą Mszę serii (1/30).</p>
 			</div>
 

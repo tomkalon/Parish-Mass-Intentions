@@ -23,6 +23,7 @@ type formView struct {
 	Day             string
 	Time            string
 	Content         string
+	Bold            string
 	IsOutsideParish bool
 	IsGregorian     bool
 	IsDeceased      bool

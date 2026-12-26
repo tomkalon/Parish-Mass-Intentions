@@ -38,6 +38,10 @@ type Setting struct {
 	Theme              string              `json:"theme" gorm:"not null;default:''"`
 	PrintFont          string              `json:"print_font" gorm:"not null;default:''"`
 	PrintScale         int                 `json:"print_scale" gorm:"not null;default:0"`
+	PrintDesign        string              `json:"print_design" gorm:"not null;default:''"`
+	PrintAddressHidden bool                `json:"print_address_hidden" gorm:"not null;default:false"`
+	PrintSingleNumber  bool                `json:"print_single_number" gorm:"not null;default:false"`
+	PrintNamesBold     bool                `json:"print_names_bold" gorm:"not null;default:false"`
 	FuneralGregJoined  bool                `json:"funeral_greg_joined" gorm:"not null;default:false"`
 
 	GregorianNoticeOff  bool `json:"gregorian_notice_off" gorm:"not null;default:false"`
@@ -63,6 +67,15 @@ func (s Setting) PrintPercent() int {
 	}
 
 	return s.PrintScale
+}
+
+// PrintedAddress is the parish address for printouts, empty when the user has hidden it.
+func (s Setting) PrintedAddress() string {
+	if s.PrintAddressHidden {
+		return ""
+	}
+
+	return s.Address
 }
 
 // ExportDays is how many days after the last export to remind about a copy on a pendrive.
@@ -120,6 +133,22 @@ func SavePrintLook(db *gorm.DB, font string, scale int) error {
 	}
 
 	return upsert(db, Setting{PrintFont: font, PrintScale: scale}, "print_font", "print_scale")
+}
+
+func SavePrintDesign(db *gorm.DB, design string) error {
+	return upsert(db, Setting{PrintDesign: design}, "print_design")
+}
+
+func SavePrintSingleNumber(db *gorm.DB, on bool) error {
+	return upsert(db, Setting{PrintSingleNumber: on}, "print_single_number")
+}
+
+func SavePrintNamesBold(db *gorm.DB, bold bool) error {
+	return upsert(db, Setting{PrintNamesBold: bold}, "print_names_bold")
+}
+
+func SavePrintAddressHidden(db *gorm.DB, hidden bool) error {
+	return upsert(db, Setting{PrintAddressHidden: hidden}, "print_address_hidden")
 }
 
 func SaveCalendarMarks(db *gorm.DB, value string) error {

@@ -5,6 +5,7 @@ import (
 	"log"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode"
@@ -20,6 +21,11 @@ type printFontView struct {
 	Scales    []searchOption
 	IsDefault bool
 	Problem   string
+
+	HasAddress  bool
+	ShowAddress bool
+	HasSingle   bool
+	Single      bool
 }
 
 type fontOption struct {
@@ -30,7 +36,7 @@ type fontOption struct {
 }
 
 func (h *handler) printLook(setting settings.Setting) (pdfLook, string) {
-	look := pdfLook{scale: float64(setting.PrintPercent()) / 100}
+	look := pdfLook{scale: float64(setting.PrintPercent()) / 100, design: parsePrintDesign(setting.PrintDesign), single: setting.PrintSingleNumber}
 	if setting.PrintFont == "" || setting.PrintFont == builtinFontName {
 		return look, ""
 	}
@@ -75,7 +81,12 @@ func (h *handler) printFontBar(r *http.Request) printFontView {
 		Back:      pageURL(r),
 		IsDefault: (setting.PrintFont == "" || setting.PrintFont == builtinFontName) && setting.PrintPercent() == settings.DefaultPrintScale,
 		Problem:   problem,
-		Fonts:     []fontOption{{Label: builtinFontName + " (domyślna)", Selected: setting.PrintFont == "" || setting.PrintFont == builtinFontName}},
+
+		HasAddress:  setting.Address != "",
+		ShowAddress: setting.PrintedAddress() != "",
+		Single:      setting.PrintSingleNumber,
+
+		Fonts: []fontOption{{Label: builtinFontName + " (domyślna)", Selected: setting.PrintFont == "" || setting.PrintFont == builtinFontName}},
 	}
 
 	found := false
@@ -140,6 +151,24 @@ func (h *handler) savePrintFont(w http.ResponseWriter, r *http.Request) {
 		log.Printf("error saving the print font: %v", err)
 		serverError(w)
 		return
+	}
+
+	if address := r.PostForm["address"]; len(address) > 0 {
+		err = settings.SavePrintAddressHidden(h.db, !slices.Contains(address, "1"))
+		if err != nil {
+			log.Printf("error saving the print address choice: %v", err)
+			serverError(w)
+			return
+		}
+	}
+
+	if single := r.PostForm["single"]; len(single) > 0 {
+		err = settings.SavePrintSingleNumber(h.db, slices.Contains(single, "1"))
+		if err != nil {
+			log.Printf("error saving the choice of numbering single intentions: %v", err)
+			serverError(w)
+			return
+		}
 	}
 
 	http.Redirect(w, r, localTarget(r.PostForm.Get("back")), http.StatusSeeOther)

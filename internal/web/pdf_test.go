@@ -83,7 +83,7 @@ func TestLayoutWeek(t *testing.T) {
 		"6:30",
 		"18:00",
 		"+ Jan Kowalski",
-		"POZA PARAFIĄ · ",
+		"POZA PARAFIĄ:",
 		"+ Piotr Wiśniewski",
 		"— brak intencji —",
 		"N",
@@ -107,7 +107,7 @@ func TestLayoutWeek(t *testing.T) {
 
 	for _, text := range texts {
 		if strings.Contains(text, "Poza Parafią:") {
-			t.Errorf("page contains %q, want the „poza parafią ·” prefix instead", text)
+			t.Errorf("page contains %q, want the „poza parafią:” label in small capitals instead", text)
 		}
 	}
 }
@@ -310,16 +310,16 @@ func TestLayoutHeader(t *testing.T) {
 			name:       "name and address",
 			parishName: "Parafia św. Jana",
 			address:    "ul. Kościelna 1, 32-765 Rzezawa",
-			want:       []string{"Parafia św. Jana", "ul. Kościelna 1, 32-765 Rzezawa", "INTENCJE MSZY ŚWIĘTYCH", "2 – 8 listopada 2026"},
+			want:       []string{"Parafia św. Jana", "ul. Kościelna 1, 32-765 Rzezawa", "2 – 8 listopada 2026", "INTENCJE MSZY ŚWIĘTYCH"},
 		},
 		{
 			name:       "name without address",
 			parishName: "Parafia św. Jana",
-			want:       []string{"Parafia św. Jana", "INTENCJE MSZY ŚWIĘTYCH", "2 – 8 listopada 2026"},
+			want:       []string{"Parafia św. Jana", "2 – 8 listopada 2026", "INTENCJE MSZY ŚWIĘTYCH"},
 		},
 		{
 			name: "nothing configured",
-			want: []string{"INTENCJE MSZY ŚWIĘTYCH", "2 – 8 listopada 2026"},
+			want: []string{"2 – 8 listopada 2026", "INTENCJE MSZY ŚWIĘTYCH"},
 		},
 	}
 
@@ -419,15 +419,23 @@ func TestLayoutWeekNumbersParishAndOutsideSeparately(t *testing.T) {
 	}
 
 	e := findRun(t, runs, "Parafia E")
-	var prefix pdfRun
+	d := findRun(t, runs, "Poza D")
+	if c.X != d.X || c.X <= e.X {
+		t.Errorf("outside list starts at x = %.1f and %.1f, want one column right of the parish list (%.1f)", c.X, d.X, e.X)
+	}
+
+	var labels []pdfRun
 	for _, run := range runs {
-		if run.Text == "POZA PARAFIĄ · " && run.Baseline > e.Baseline {
-			prefix = run
-			break
+		if run.Text == "POZA PARAFIĄ:" {
+			labels = append(labels, run)
 		}
 	}
-	if prefix.X != e.X {
-		t.Errorf("unnumbered outside intention starts at x = %.1f, want %.1f (aligned with the numbered parish ones)", prefix.X, e.X)
+	if len(labels) != 2 {
+		t.Fatalf("outside labels = %d, want one per Mass", len(labels))
+	}
+	end := labels[0].X + fakeMeasurer{}.width(labels[0].Text, labels[0].Font, labels[0].Size, labels[0].Spacing)
+	if labels[0].Baseline != c.Baseline || end >= c.X {
+		t.Errorf("the label ends at %.1f on %.1f, want it in the line of the first outside intention (%.1f, %.1f)", end, labels[0].Baseline, c.X, c.Baseline)
 	}
 }
 
@@ -450,9 +458,9 @@ func TestPrintedDaySplit(t *testing.T) {
 	}
 
 	day := printedDay{
-		feast:     "uroczystość",
-		masses:    []printedMass{mass("7:00", "A", "B"), mass("9:00", "C", "D", "E")},
-		ruleBelow: true,
+		feast:  "uroczystość",
+		masses: []printedMass{mass("7:00", "A", "B"), mass("9:00", "C", "D", "E")},
+		last:   true,
 	}
 
 	tests := []struct {
@@ -474,11 +482,11 @@ func TestPrintedDaySplit(t *testing.T) {
 			if got := contents(rest.masses); !slices.Equal(got, tt.wantRest) {
 				t.Errorf("rest = %q, want %q", got, tt.wantRest)
 			}
-			if first.feast != "uroczystość" || first.continued || first.ruleBelow {
-				t.Errorf("first = feast %q, continued %v, rule %v; want the feast, not continued, no rule (the day goes on)", first.feast, first.continued, first.ruleBelow)
+			if first.feast != "uroczystość" || first.continued || first.last {
+				t.Errorf("first = feast %q, continued %v, rule %v; want the feast, not continued, no rule (the day goes on)", first.feast, first.continued, first.last)
 			}
-			if rest.feast != "" || !rest.continued || !rest.ruleBelow {
-				t.Errorf("rest = feast %q, continued %v, rule %v; want no feast, continued, the day's rule", rest.feast, rest.continued, rest.ruleBelow)
+			if rest.feast != "" || !rest.continued || !rest.last {
+				t.Errorf("rest = feast %q, continued %v, rule %v; want no feast, continued, the day's rule", rest.feast, rest.continued, rest.last)
 			}
 		})
 	}

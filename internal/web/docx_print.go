@@ -137,7 +137,7 @@ func weekDOCX(view weekView, opts pdfOptions, name string) (docxFile, error) {
 	days, rangeText := weekDays(view, opts)
 
 	return buildDOCX(name, "Intencje mszy świętych – "+rangeText, opts.look, func(m textMeasurer) docx.Document {
-		return docx.Document{Page: a4Page(), Body: weekBlocks(view, days, rangeText, false, m)}
+		return docx.Document{Page: a4Page(), Body: weekBlocks(view, days, rangeText, opts.look.design, false, m)}
 	})
 }
 
@@ -154,7 +154,7 @@ func yearDOCX(year int, weeks []weekView, opts pdfOptions) (docxFile, error) {
 				continue
 			}
 			rangeText := rangeInWords(days[0].date, days[len(days)-1].date)
-			doc.Body = append(doc.Body, weekBlocks(view, days, rangeText, len(doc.Body) > 0, m)...)
+			doc.Body = append(doc.Body, weekBlocks(view, days, rangeText, opts.look.design, len(doc.Body) > 0, m)...)
 		}
 		if len(doc.Body) == 0 {
 			size := 14.0 * k
@@ -165,37 +165,11 @@ func yearDOCX(year int, weeks []weekView, opts pdfOptions) (docxFile, error) {
 	})
 }
 
-func weekBlocks(view weekView, days []printedDay, rangeText string, newPage bool, m textMeasurer) []docx.Block {
-	k := m.textScale()
-	header := layoutHeaderRange(view, rangeText, m)
+func weekBlocks(view weekView, days []printedDay, rangeText string, design printDesign, newPage bool, m textMeasurer) []docx.Block {
+	header := layoutHeaderRange(view, rangeText, design, m)
 	style := pickStyle(header, days, m)
 
-	var blocks []docx.Block
-	add := func(p docx.Paragraph) {
-		p.KeepNext = true
-		if len(blocks) == 0 {
-			p.PageBreakBefore = newPage
-		}
-		blocks = append(blocks, p)
-	}
-	if view.ParishName != "" {
-		add(fitLine(view.ParishName, 13*px*k, 1.3, contentWidth, docx.Run{Italic: true}, m))
-	}
-	if view.Address != "" {
-		add(fitLine(view.Address, 11*px*k, 1.3, contentWidth, docx.Run{}, m))
-	}
-	if len(blocks) > 0 {
-		last := blocks[len(blocks)-1].(docx.Paragraph)
-		last.After = 6 * px * k
-		blocks[len(blocks)-1] = last
-	}
-	titleSize := 11 * px * k
-	add(fitLine("INTENCJE MSZY ŚWIĘTYCH", titleSize, 1.3, contentWidth, docx.Run{Bold: true, Spacing: 0.32 * titleSize}, m))
-	rangeLine := fitLine(rangeText, 26*px*k, 1.2, contentWidth, docx.Run{}, m)
-	rangeLine.Bottom = &docx.Line{Style: "double", Width: px, Space: 12 * px * k}
-	rangeLine.After = 4 * px
-	add(rangeLine)
-
+	blocks := headerBlocks(view, rangeText, design, newPage, m)
 	for i, table := range dayTables(days, style, m) {
 		if i > 0 {
 			blocks = append(blocks, spacer(0))
@@ -206,78 +180,61 @@ func weekBlocks(view weekView, days []printedDay, rangeText string, newPage bool
 	return blocks
 }
 
-func dayTables(days []printedDay, style pdfStyle, m textMeasurer) []docx.Table {
+func dayHeadingParagraph(day printedDay, m textMeasurer) docx.Paragraph {
 	k := m.textScale()
-	left := style.dayColumn + 14*px*k
-	right := contentWidth - left
-
-	tables := make([]docx.Table, 0, len(days))
-	for _, day := range days {
-		table := docx.Table{
-			Widths:  []float64{left, right},
-			Padding: docx.Padding{Top: style.padTop, Bottom: style.padBottom},
-		}
-		row := docx.Row{CantSplit: true, Cells: []docx.Cell{
-			{Paragraphs: dayNameParagraphs(day.date, k)},
-			{Paragraphs: massParagraphs(day, right, style, k)},
-		}}
-		if day.ruleBelow {
-			for i := range row.Cells {
-				row.Cells[i].Borders.Bottom = docx.Single(0.75 * px)
-				row.Cells[i].Padding = padInside(table.Padding, row.Cells[i].Borders)
-			}
-		}
-		table.Rows = []docx.Row{row}
-		tables = append(tables, table)
-	}
-
-	return tables
-}
-
-func dayNameParagraphs(date time.Time, k float64) []docx.Paragraph {
 	nameSize := dayNameSize * k
-	name := docx.Run{Text: weekdayNames[date.Weekday()], Bold: true, Size: nameSize}
-	if date.Weekday() == time.Sunday {
+	name := docx.Run{Text: weekdayNames[day.date.Weekday()], Bold: true, Size: nameSize}
+	if day.date.Weekday() == time.Sunday {
 		name.SmallCaps = true
 		name.Spacing = 0.06 * nameSize
 	}
 	dateSize := dayDateSize * k
+	_, dateX, noteX := dayHeading(day.date, m)
 
-	return []docx.Paragraph{
-		{Runs: []docx.Run{name}, Line: nameSize * 1.25, Size: nameSize},
-		{Runs: []docx.Run{{Text: dateInWords(date), Size: dateSize}}, Line: dateSize * 1.3, Size: dateSize},
+	p := docx.Paragraph{
+		Runs:     []docx.Run{name, tab(), {Text: dateInWords(day.date), Size: dateSize}},
+		Line:     nameSize * dayHeadingLine,
+		Size:     nameSize,
+		KeepNext: true,
+		Tabs:     []docx.Tab{{Pos: dateX}},
 	}
+	if note := day.headingNote(); note != "" {
+		p.Indent, p.Hanging = noteX, noteX
+		p.Tabs = append(p.Tabs, docx.Tab{Pos: noteX})
+		p.Runs = append(p.Runs, tab(), docx.Run{Text: note, Italic: true, Size: dateSize})
+	}
+
+	return p
 }
 
-func massParagraphs(day printedDay, width float64, style pdfStyle, k float64) []docx.Paragraph {
+func massParagraphs(day printedDay, width float64, style pdfStyle, m textMeasurer) []docx.Paragraph {
+	k := m.textScale()
+	outsideWidth := outsideMarkWidth(m)
 	size := style.textSize
 	line := size * style.lineHeight
 	var list []docx.Paragraph
 
-	if day.feast != "" {
-		feastSize := 12.5 * px * k
-		list = append(list, docx.Paragraph{
-			Runs:  []docx.Run{{Text: day.feast, Italic: true, Size: feastSize}},
-			Line:  feastSize * 1.3,
-			Size:  feastSize,
-			After: 4 * px * k,
-		})
-	}
 	if len(day.masses) == 0 {
 		return append(list, docx.Paragraph{Runs: []docx.Run{{Text: "— brak intencji —", Italic: true}}, Line: line, Size: size})
 	}
 
-	timeWidth := max(style.timeColumn, 46*px)
+	timeWidth := timeColumnWidth(day.masses, style, k)
 	textX := timeWidth + 8*px*k
 	numberWidth := 20 * px * k
 	end := width - docxRuleSlack
 
 	for i, mass := range day.masses {
-		start := textX
-		if mass.numbered {
-			start += numberWidth
-		}
 		for n, intention := range mass.intentions {
+			numberX, numbered := textX, mass.numbered
+			if intention.outside {
+				numberX += outsideWidth
+				numbered = intention.number > 0
+			}
+			start := numberX
+			if numbered {
+				start += numberWidth
+			}
+
 			p := docx.Paragraph{Line: line, Size: size, Indent: start, Hanging: start, KeepLines: true}
 			if i > 0 && n == 0 {
 				p.Before = 4 * px * k
@@ -287,8 +244,8 @@ func massParagraphs(day printedDay, width float64, style pdfStyle, k float64) []
 			}
 
 			if n == 0 && mass.time == "" {
-				p.Tabs = append(p.Tabs, docx.Tab{Pos: 8 * px * k}, docx.Tab{Pos: timeWidth, Right: true, Dotted: true})
-				p.Runs = append(p.Runs, tab(), tab())
+				p.Tabs = append(p.Tabs, docx.Tab{Pos: timeWidth, Right: true, Dotted: true})
+				p.Runs = append(p.Runs, tab())
 			} else {
 				p.Tabs = append(p.Tabs, docx.Tab{Pos: timeWidth, Right: true})
 				p.Runs = append(p.Runs, tab())
@@ -296,8 +253,16 @@ func massParagraphs(day printedDay, width float64, style pdfStyle, k float64) []
 					p.Runs = append(p.Runs, docx.Run{Text: mass.time, Bold: true})
 				}
 			}
-			if mass.numbered {
+			if intention.outside {
 				p.Tabs = append(p.Tabs, docx.Tab{Pos: textX})
+				p.Runs = append(p.Runs, tab())
+				if mass.startsOutside(n) {
+					markSize := outsideMarkSize * k
+					p.Runs = append(p.Runs, docx.Run{Text: outsideMark, SmallCaps: true, Size: markSize, Spacing: 0.04 * markSize})
+				}
+			}
+			if numbered {
+				p.Tabs = append(p.Tabs, docx.Tab{Pos: numberX})
 				p.Runs = append(p.Runs, tab())
 				if intention.number > 0 && !intention.blank {
 					p.Runs = append(p.Runs, text(strconv.Itoa(intention.number)+"."))
@@ -314,7 +279,9 @@ func massParagraphs(day printedDay, width float64, style pdfStyle, k float64) []
 				continue
 			}
 
-			p.Runs = append(p.Runs, intentionRuns(intention, 12.5*px*k)...)
+			for _, part := range boldParts(intention.content) {
+				p.Runs = append(p.Runs, docx.Run{Text: part.text, Bold: part.bold})
+			}
 			list = append(list, p)
 		}
 	}

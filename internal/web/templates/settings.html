@@ -25,6 +25,7 @@
 				<h1>Ustawienia</h1>
 				<ul>
 					<li><a href="#parafia">Parafia</a></li>
+					<li><a href="#wydruk">Wygląd wydruku</a></li>
 					<li><a href="#wplaty">Wpłaty</a></li>
 					<li><a href="#swieta">Święta z GCatholic</a></li>
 					<li><a href="#powiadomienia">Powiadomienia</a></li>
@@ -87,7 +88,48 @@
 							{{- with .Errors.address}}
 							<p class="field-error" id="address-error">{{.}}</p>
 							{{- end}}
-							<p class="hint" id="address-hint">Druga linia nagłówka na wydruku. Puste pole – wydruk bez adresu.</p>
+							<p class="hint" id="address-hint">Druga linia nagłówka na wydruku. Puste pole – wydruk bez adresu. Adres można też ukryć w podglądzie wydruku.</p>
+						</div>
+
+						<div class="settings-section-actions">
+							<button class="button button-primary" type="submit">Zapisz</button>
+						</div>
+					</section>
+
+					<section class="settings-section" id="wydruk" aria-labelledby="print-title">
+						<header class="settings-section-head">
+							<h2 class="settings-heading" id="print-title">Wygląd wydruku</h2>
+							<p class="hint">Dotyczy wydruku tygodnia, dnia i roku, w PDF i DOCX.</p>
+						</header>
+
+						<div class="print-designs" role="radiogroup" aria-labelledby="print-title">
+							{{- range .Designs}}
+							<label class="print-design">
+								<input type="radio" name="print_design" value="{{.Value}}"{{if .Selected}} checked{{end}}>
+								<svg class="print-design-sheet" viewBox="0 0 120 92" aria-hidden="true">
+									<rect width="120" height="92" fill="#fff"/>
+									{{- if eq .Value "bars"}}
+									<path d="M10 11h52" stroke="#111" stroke-width="4"/><path d="M84 11h26" stroke="#888" stroke-width="2"/><path d="M10 18h100" stroke="#111" stroke-width="2"/>
+									<path d="M10 28h100M10 52h100M10 76h100" stroke="#dcdcdc" stroke-width="9"/>
+									{{- else}}
+									<path d="M34 11h52" stroke="#111" stroke-width="4"/>
+									{{- if eq .Value "stripes"}}<path d="M10 56h100" stroke="#e6e6e6" stroke-width="24"/>{{end}}
+									<path d="M10 20h100M10 44h100M10 68h100" stroke="#111" stroke-width="1.6"/><path d="M10 31.500h100M10 55.500h100M10 79.500h100" stroke="#b0b0b0"/>
+									{{- end}}
+									<path d="M14 {{if eq .Value "bars"}}28{{else}}26{{end}}h22M14 {{if eq .Value "bars"}}52{{else}}50{{end}}h16M14 {{if eq .Value "bars"}}76{{else}}74{{end}}h20" stroke="#111" stroke-width="3"/>
+									<path d="M14 38h62M14 62h74M14 86h54" stroke="#777" stroke-width="2"/>
+								</svg>
+								<span class="print-design-name">{{.Name}}</span>
+								<span class="hint">{{.Hint}}</span>
+							</label>
+							{{- end}}
+						</div>
+						<p class="hint">Na wydruku jednego dnia „Dni na przemian” wygląda tak jak „Linie” – nie ma tam dni do rozróżnienia.</p>
+
+						<div class="field">
+							<input type="hidden" name="print_names" value="0">
+							<label class="checkbox"><input type="checkbox" name="print_names" value="1"{{if .NamesBold}} checked{{end}}> Pogrubiaj imię zmarłego w Mszach po pogrzebie</label>
+							<p class="hint">Program zna zmarłego z listy „Po pogrzebie” i pogrubia samo imię, np. + <strong>Jan</strong> Kowalski. W pozostałych intencjach zaznacz tekst w panelu i kliknij „Pogrub” – to pogrubienie działa zawsze i ma pierwszeństwo.</p>
 						</div>
 
 						<div class="settings-section-actions">

@@ -1,5 +1,5 @@
 {{define "printfont"}}
-	<form class="print-fontbar" method="post" action="/print/font" aria-label="Czcionka wydruku">
+	<form class="print-fontbar" method="post" action="/print/font" aria-label="Wygląd wydruku">
 		<input type="hidden" name="back" value="{{.Back}}">
 		<span class="print-fontbar-title">Tekst wydruku</span>
 		<select class="print-select print-select-font" id="p-font" name="font" aria-label="Czcionka" data-autosubmit>
@@ -22,6 +22,16 @@
 		{{- with .Problem}}
 		<span class="print-font-problem" role="status">{{.}}</span>
 		{{- end}}
+		<div class="print-fontbar-checks">
+			{{- if .HasAddress}}
+			<input type="hidden" name="address" value="0">
+			{{- end}}
+			<label class="checkbox" title="{{if .HasAddress}}Adres parafii w nagłówku wszystkich wydruków{{else}}Adres parafii nie jest wpisany w Ustawieniach{{end}}"><input type="checkbox" id="p-address" name="address" value="1"{{if .ShowAddress}} checked{{end}}{{if not .HasAddress}} disabled{{end}} data-autosubmit> Adres parafii</label>
+			{{- if .HasSingle}}
+			<input type="hidden" name="single" value="0">
+			<label class="checkbox" title="Numer 1. także wtedy, gdy na Mszy jest tylko jedna intencja"><input type="checkbox" id="p-single" name="single" value="1"{{if .Single}} checked{{end}} data-autosubmit> Numer przy jednej intencji</label>
+			{{- end}}
+		</div>
 	</form>
 {{- end}}
 {{- define "docxsave"}}

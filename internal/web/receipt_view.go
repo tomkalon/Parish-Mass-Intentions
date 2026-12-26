@@ -178,7 +178,7 @@ func (h *handler) receipt(w http.ResponseWriter, r *http.Request) (receiptView, 
 
 	view := receiptView{
 		ParishName: setting.ParishName,
-		Address:    setting.Address,
+		Address:    setting.PrintedAddress(),
 		Lines:      newReceiptLines(data.intention, data.series, data.showAmount),
 	}
 	look, _ := h.printLook(setting)

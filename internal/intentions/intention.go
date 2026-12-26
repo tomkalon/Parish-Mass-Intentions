@@ -17,6 +17,7 @@ type Intention struct {
 	FixedID         int       `json:"fixed_id" gorm:"not null;default:0"`
 	DeceasedID      int       `json:"deceased_id" gorm:"index;not null;default:0"`
 	OrderedBy       string    `json:"ordered_by" gorm:"not null;default:''"`
+	Bold            string    `json:"bold,omitempty" gorm:"not null;default:''"`
 }
 
 // FromFixed tells that the Mass was loaded with a fixed intention of the

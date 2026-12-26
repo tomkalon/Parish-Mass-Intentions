@@ -140,9 +140,9 @@ func TestDefaultLookColumns(t *testing.T) {
 	m := &gopdfMeasurer{pdf: pdf}
 
 	style := scaledStyle(pdfStyles[0], m)
-	widest := max(m.width("Poniedziałek", fontBold, dayNameSize, 0), m.width("28 października", fontRegular, dayDateSize, 0))
-	if style.dayColumn != widest || style.timeColumn != 46*px || style.textSize != pdfStyles[0].textSize {
-		t.Errorf("default style = %+v, want the day column as wide as „Poniedziałek” or „28 października” (%.1f) and the time column 46 px", style, widest)
+	hours := m.width("00:00", fontBold, pdfStyles[0].textSize, 0)
+	if style.timeColumn != hours || style.textSize != pdfStyles[0].textSize {
+		t.Errorf("default style = %+v, want the time column as wide as „00:00” (%.1f)", style, hours)
 	}
 	if m.err != nil {
 		t.Fatal(m.err)
@@ -276,7 +276,7 @@ func TestPrintPageShowsFontBar(t *testing.T) {
 
 	body := getPrintPage(t, h, "/print?week=2026-12-21&hidden=1")
 	checkBody(t, body,
-		`<form class="print-fontbar" method="post" action="/print/font" aria-label="Czcionka wydruku">`,
+		`<form class="print-fontbar" method="post" action="/print/font" aria-label="Wygląd wydruku">`,
 		`<input type="hidden" name="back" value="/print?week=2026-12-21&amp;hidden=1">`,
 		`<option value="" selected>Liberation Serif (domyślna)</option>`,
 		`<option value="Liberation Psalm" style="font-family: &#34;Liberation Psalm&#34;, serif">Liberation Psalm</option>`,

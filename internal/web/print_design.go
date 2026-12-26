@@ -147,7 +147,8 @@ func newBarsHeader(view weekView, rangeText string, m textMeasurer) barsHeader {
 
 		return fits && len(h.parish) <= 4
 	}
-	if !wrap(contentWidth - rangeWidth - 24*px*k) {
+	left := max(rangeWidth, m.width(printTitle, fontBold, h.titleSize, 0.2*h.titleSize))
+	if !wrap(contentWidth - left - 24*px*k) {
 		h.stacked = true
 		wrap(contentWidth)
 	}

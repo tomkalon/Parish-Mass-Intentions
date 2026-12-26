@@ -153,3 +153,15 @@ func TestPrintDesignIsChosenInSettings(t *testing.T) {
 	form.Set("print_design", "nieznany")
 	save("")
 }
+
+func TestBarsHeaderLeavesRoomForTheTitle(t *testing.T) {
+	m := fakeMeasurer{}
+	view := weekView{ParishName: "Parafia pw. św. Jana Apostoła"}
+	for _, rangeText := range []string{"1 maja 2027", "28 grudnia 2026 – 3 stycznia 2027"} {
+		h := newBarsHeader(view, rangeText, m)
+		title := m.width(printTitle, fontBold, h.titleSize, 0.2*h.titleSize)
+		if !h.stacked && contentWidth-h.parishWidth < title {
+			t.Errorf("%q: %v left for a title of %v", rangeText, contentWidth-h.parishWidth, title)
+		}
+	}
+}

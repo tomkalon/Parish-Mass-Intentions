@@ -3,7 +3,9 @@ package web
 import (
 	"bytes"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
@@ -184,11 +186,21 @@ func TestBoldOfASeriesFollowsItsFirstMass(t *testing.T) {
 }
 
 func TestBoldSurvivesADraft(t *testing.T) {
-	d, ok := draftFromForm(url.Values{"draft_token": {"abc"}, "content": {"+ Ewa"}, "bold": {"2-5"}})
-	if !ok || d.Bold != "2-5" {
-		t.Errorf("draft = %+v", d)
+	now := time.Date(2026, 12, 15, 10, 0, 0, 0, intentions.TimeZone)
+	h := newTestHandler(t, now)
+	h.drafts = draft.NewStore(filepath.Join(t.TempDir(), draft.FileName))
+	d, ok := draftFromForm(url.Values{"draft_token": {"abc"}, "day": {"2026-12-21"}, "content": {"+ Ewa"}, "bold": {"2-5"}})
+	if !ok {
+		t.Fatal("draft rejected")
 	}
-	var _ draft.Draft = d
+	if err := h.drafts.Save(d); err != nil {
+		t.Fatal(err)
+	}
+
+	form, ok := h.restoredForm(httptest.NewRecorder(), intentions.WeekStart(now))
+	if !ok || form == nil || form.Content != "+ Ewa" || form.Bold != "2-5" {
+		t.Errorf("restored form = %+v", form)
+	}
 }
 
 func TestBoldNamesAreChosenInSettings(t *testing.T) {

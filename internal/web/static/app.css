@@ -1560,6 +1560,10 @@ body:has(.toolbar-return) .intention {
 	overflow-wrap: anywhere;
 }
 
+.intention-text strong {
+	font-weight: 800;
+}
+
 .kinds {
 	display: flex;
 	flex-direction: column;

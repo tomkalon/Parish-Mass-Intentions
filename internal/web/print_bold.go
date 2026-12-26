@@ -37,12 +37,49 @@ func (h *handler) boldNames() map[int]string {
 	return names
 }
 
+func (i intentionView) boldRunes(names map[int]string) []bool {
+	if i.Bold != nil {
+		return i.Bold
+	}
+
+	return funeral.BoldFirstName(i.Content, names[i.DeceasedID])
+}
+
+func (h *handler) setListBold(days []dayView, shown bool) {
+	var names map[int]string
+	if shown {
+		names = h.boldNames()
+	}
+	forEachIntention(days, func(intention *intentionView) {
+		if shown {
+			intention.Bold = intention.boldRunes(names)
+		} else {
+			intention.Bold = nil
+		}
+	})
+}
+
+type contentPart struct {
+	Text string
+	Bold bool
+}
+
+func (i intentionView) Parts() []contentPart {
+	if i.Bold == nil {
+		return []contentPart{{Text: i.Content}}
+	}
+
+	var parts []contentPart
+	for _, part := range boldParts(markBold(i.Content, i.Bold)) {
+		parts = append(parts, contentPart{Text: part.text, Bold: part.bold})
+	}
+
+	return parts
+}
+
 func boldContent(intention intentionView, names map[int]string) string {
 	printed := printedContent(intention)
-	flags := intention.Bold
-	if flags == nil {
-		flags = funeral.BoldFirstName(intention.Content, names[intention.DeceasedID])
-	}
+	flags := intention.boldRunes(names)
 	if flags == nil {
 		return printed
 	}

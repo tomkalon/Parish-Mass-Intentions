@@ -250,3 +250,52 @@ func TestBoldNamesAreChosenInSettings(t *testing.T) {
 	}
 	save(false, "0")
 }
+
+func TestBoldIsShownInTheWeek(t *testing.T) {
+	now := time.Date(2026, 12, 15, 10, 0, 0, 0, intentions.TimeZone)
+	h := newTestHandler(t, now)
+	jan := funeral.Deceased{Name: "Jan Kowalski"}
+	if err := funeral.Create(h.db, &jan, now); err != nil {
+		t.Fatal(err)
+	}
+	at := time.Date(2026, 12, 21, 18, 0, 0, 0, intentions.TimeZone)
+	ewa := intentions.Intention{MassAt: at, Content: "+ Ewa <Lis>, od Ewy", IsOutsideParish: true}
+	ewa.SetBold(intentions.ParseBold(ewa.Content, "2-5"))
+	for _, m := range []intentions.Intention{{MassAt: at, Content: "+ Jan Kowalski", DeceasedID: jan.ID, OrderedBy: "od Jana"}, {MassAt: at, Content: "+ Jan Kowalski, ojciec"}, ewa} {
+		if err := h.db.Create(&m).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	week := func() string {
+		return strings.ReplaceAll(serveRouter(t, h.db, http.MethodGet, "/?week=2026-12-21", nil).Body.String(), "&#43;", "+")
+	}
+
+	save := func(names, list string) {
+		t.Helper()
+		form := url.Values{"parish_name": {"Parafia"}, "print_names": {"0", names}, "list_bold": {"0", list}}
+		if rec := postForm(t, h.saveSettings, "/settings", form); rec.Code != http.StatusSeeOther {
+			t.Fatalf("status %d", rec.Code)
+		}
+	}
+
+	const (
+		manual = `(+ <strong>Ewa</strong> &lt;Lis&gt;, od Ewy)`
+		plain  = `(+ Ewa &lt;Lis&gt;, od Ewy)`
+		jans   = `Kowalski <span class="ordered-by">– od Jana</span>`
+	)
+	checkBody(t, week(), manual, `+ Jan `+jans)
+	checkBody(t, serveRouter(t, h.db, http.MethodGet, "/settings", nil).Body.String(), `name="list_bold" value="1" checked`)
+	save("1", "")
+	checkBody(t, week(), plain, `+ Jan `+jans)
+	save("", "1")
+	checkBody(t, week(), manual, `+ Jan `+jans)
+	save("1", "1")
+	checkBody(t, week(), manual, `+ <strong>Jan</strong> `+jans, `+ Jan Kowalski, ojciec`)
+	checkBody(t, serveRouter(t, h.db, http.MethodGet, "/settings", nil).Body.String(), `name="list_bold" value="1" checked`)
+
+	form := url.Values{"parish_name": {"Parafia"}}
+	postForm(t, h.saveSettings, "/settings", form)
+	checkBody(t, week(), manual)
+	save("1", "")
+	checkBody(t, week(), plain)
+}

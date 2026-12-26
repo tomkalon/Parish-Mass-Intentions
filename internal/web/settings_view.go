@@ -53,6 +53,8 @@ type settingsView struct {
 	ParishName string
 	Address    string
 	Kinds      []kindOption
+	Designs    []printDesignOption
+	NamesBold  bool
 	Errors     map[string]string
 
 	QuickAmounts string
@@ -134,6 +136,8 @@ func newSettingsView(setting settings.Setting, schedules []masses.Schedule, week
 		BackURL:    "/",
 		ParishName: setting.ParishName,
 		Address:    setting.Address,
+		Designs:    printDesignOptions(setting.PrintDesign),
+		NamesBold:  setting.PrintNamesBold,
 	}
 	if view.Week != "" {
 		view.BackURL = "/?week=" + view.Week
@@ -183,6 +187,9 @@ func settingsFromForm(form url.Values) (settings.Setting, map[string]string) {
 	setting := settings.Setting{
 		ParishName: strings.TrimSpace(form.Get("parish_name")),
 		Address:    strings.TrimSpace(form.Get("address")),
+
+		PrintDesign:    string(parsePrintDesign(form.Get("print_design"))),
+		PrintNamesBold: slices.Contains(form["print_names"], "1"),
 	}
 
 	for _, k := range feastKinds {

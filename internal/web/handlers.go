@@ -344,7 +344,7 @@ func (h *handler) week(w http.ResponseWriter, r *http.Request) {
 
 		f := newFormView(start, day, massTime)
 		f.EditID = intention.ID
-		f.Content = intention.Content
+		f.Content, f.Bold = intention.Content, intention.BoldRanges()
 		f.IsOutsideParish = intention.IsOutsideParish
 		f.IsGregorian = intention.IsGregorian
 		f.IsDeceased = intention.IsDeceased
@@ -698,7 +698,7 @@ func (h *handler) weekPrint(w http.ResponseWriter, r *http.Request) (weekView, p
 		serverError(w)
 		return weekView{}, pdfOptions{}, "", false
 	}
-	opts := pdfOptions{hidden: options.Hidden, day: options.Day, planned: planned}
+	opts := pdfOptions{hidden: options.Hidden, day: options.Day, planned: planned, single: options.Single, names: h.boldNames()}
 	opts.look, _ = h.printLook(setting)
 	if options.Blanks {
 		opts.blanks = options.Lines
@@ -730,7 +730,7 @@ func (h *handler) weekPrint(w http.ResponseWriter, r *http.Request) (weekView, p
 	setFeasts(view.Days, feasts)
 	setSeriesSteps(view.Days, steps)
 	view.ParishName = setting.ParishName
-	view.Address = setting.Address
+	view.Address = setting.PrintedAddress()
 
 	return view, opts, printFileName(start, options), true
 }
@@ -787,7 +787,7 @@ func (h *handler) createEmptyMass(w http.ResponseWriter, r *http.Request) {
 		}
 
 		form := newFormView(start, day, massTime)
-		form.Content = r.PostForm.Get("content")
+		form.Content, form.Bold = r.PostForm.Get("content"), r.PostForm.Get("bold")
 		form.IsOutsideParish = r.PostForm.Get("outside") == "on"
 		form.IsGregorian = r.PostForm.Get("gregorian") == "on"
 		form.IsDeceased = r.PostForm.Get("deceased") == "on"
@@ -1233,6 +1233,22 @@ func (h *handler) saveSettings(w http.ResponseWriter, r *http.Request) {
 		serverError(w)
 		return
 	}
+	if r.PostForm.Has("print_names") {
+		err = settings.SavePrintNamesBold(h.db, setting.PrintNamesBold)
+		if err != nil {
+			log.Printf("error saving bold names on printouts: %v", err)
+			serverError(w)
+			return
+		}
+	}
+	if r.PostForm.Has("print_design") {
+		err = settings.SavePrintDesign(h.db, setting.PrintDesign)
+		if err != nil {
+			log.Printf("error saving the print design: %v", err)
+			serverError(w)
+			return
+		}
+	}
 	if r.PostForm.Has("notices") {
 		err = settings.SaveNotices(h.db, setting)
 		if err != nil {
@@ -1538,6 +1554,10 @@ func (h *handler) save(w http.ResponseWriter, r *http.Request, intention intenti
 	day := r.PostForm.Get("day")
 	massTime := r.PostForm.Get("time")
 	content := r.PostForm.Get("content")
+	bold := intentions.ParseBold(content, r.PostForm.Get("bold"))
+	if !r.PostForm.Has("bold") && content == intention.Content {
+		bold = intention.BoldRunes()
+	}
 	outside := r.PostForm.Get("outside") == "on"
 	isGregorian := r.PostForm.Get("gregorian") == "on"
 	deceased := r.PostForm.Get("deceased") == "on"
@@ -1607,7 +1627,10 @@ func (h *handler) save(w http.ResponseWriter, r *http.Request, intention intenti
 			funeralOn = first.DeceasedID > 0
 			deceasedChoice = strconv.Itoa(first.DeceasedID)
 			orderedBy = first.OrderedBy
-			content = summary.Series.Content
+			content, bold = summary.Series.Content, nil
+			if first.Content == content {
+				bold = first.BoldRunes()
+			}
 			amount, amountErr = 0, nil
 			if len(summary.Masses) > 0 && summary.Masses[0].AcceptedOn != "" {
 				acceptedOn = summary.Masses[0].AcceptedOn
@@ -1732,9 +1755,10 @@ func (h *handler) save(w http.ResponseWriter, r *http.Request, intention intenti
 		}
 	}
 
+	trimmed, trimmedBold := intentions.TrimBold(content, bold)
 	input := intentions.Input{
 		MassAt:          day + " " + massTime,
-		Content:         strings.TrimSpace(content),
+		Content:         trimmed,
 		IsOutsideParish: outside,
 		IsGregorian:     isGregorian,
 		IsDeceased:      deceased,
@@ -1772,7 +1796,7 @@ func (h *handler) save(w http.ResponseWriter, r *http.Request, intention intenti
 		}
 
 		form := newFormView(start, day, massTime)
-		form.Content = content
+		form.Content, form.Bold = content, intentions.FormatBold(content, bold)
 		form.IsOutsideParish = outside
 		form.IsGregorian = isGregorian
 		form.IsDeceased = deceased
@@ -1859,6 +1883,13 @@ func (h *handler) save(w http.ResponseWriter, r *http.Request, intention intenti
 			}
 		}
 		intention.Apply(input)
+		intention.SetBold(trimmedBold)
+		if seriesID > 0 && step == 1 {
+			err := tx.Model(&intentions.Intention{}).Where("series_id = ?", seriesID).Update("bold", intention.Bold).Error
+			if err != nil {
+				return err
+			}
+		}
 		intention.SetFixedReplaced(fixedReplaced)
 		intention.DeceasedID = deceasedID
 		err := intentions.Save(tx, &intention)

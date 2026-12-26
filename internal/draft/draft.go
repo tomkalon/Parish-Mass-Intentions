@@ -27,6 +27,7 @@ type Draft struct {
 	Day       string    `json:"day"`
 	Time      string    `json:"time"`
 	Content   string    `json:"content"`
+	Bold      string    `json:"bold,omitempty"`
 	Outside   bool      `json:"outside,omitempty"`
 	Deceased  bool      `json:"deceased,omitempty"`
 	Gregorian bool      `json:"gregorian,omitempty"`

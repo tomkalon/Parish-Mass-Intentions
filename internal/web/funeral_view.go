@@ -1598,7 +1598,7 @@ func (h *handler) funeralPrint(w http.ResponseWriter, r *http.Request) (funeralL
 
 	view := newFuneralListView(d, masses, orders, inSeries, parseListOptions(r.URL.Query(), !setting.FuneralGregJoined))
 	view.ParishName = setting.ParishName
-	view.Address = setting.Address
+	view.Address = setting.PrintedAddress()
 	look, _ := h.printLook(setting)
 
 	return view, look, "msze-za-" + fileSlug(d.Name), true

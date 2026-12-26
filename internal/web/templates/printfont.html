@@ -1,5 +1,5 @@
 {{define "printfont"}}
-	<form class="print-fontbar" method="post" action="/print/font" aria-label="Czcionka wydruku">
+	<form class="print-fontbar" method="post" action="/print/font" aria-label="Wygląd wydruku">
 		<input type="hidden" name="back" value="{{.Back}}">
 		<span class="print-fontbar-title">Tekst wydruku</span>
 		<select class="print-select print-select-font" id="p-font" name="font" aria-label="Czcionka" data-autosubmit>
@@ -12,6 +12,10 @@
 			<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>
 			{{- end}}
 		</select>
+		{{- if .HasAddress}}
+		<input type="hidden" name="address" value="0">
+		{{- end}}
+		<label class="checkbox print-address" title="{{if .HasAddress}}Adres parafii w nagłówku wszystkich wydruków{{else}}Adres parafii nie jest wpisany w Ustawieniach{{end}}"><input type="checkbox" id="p-address" name="address" value="1"{{if .ShowAddress}} checked{{end}}{{if not .HasAddress}} disabled{{end}} data-autosubmit> Adres parafii</label>
 		{{- if not .IsDefault}}
 		<button class="print-reset" type="submit" name="reset" value="1" title="Wróć do czcionki Liberation Serif i wielkości 100%">
 			<svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8a5 5 0 1 0 1.5-3.6M3 2.5v2.8h2.8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>

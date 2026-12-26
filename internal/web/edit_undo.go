@@ -69,6 +69,7 @@ func intentionValues(i intentions.Intention) url.Values {
 		"amount":     {i.Amount.FormValue()},
 		"accepted":   {i.AcceptedOn},
 		"ordered_by": {i.OrderedBy},
+		"bold":       {i.BoldRanges()},
 	}
 	for name, on := range map[string]bool{"outside": i.IsOutsideParish, "gregorian": i.IsGregorian, "deceased": i.IsDeceased, "hidden": i.IsHidden, "funeral": i.DeceasedID > 0} {
 		if on {

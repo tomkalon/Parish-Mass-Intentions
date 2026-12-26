@@ -179,6 +179,9 @@ type intentionView struct {
 	SeriesStep int
 	SeriesURL  string
 
+	DeceasedID int
+	Bold       []bool
+
 	OrderedBy  string
 	IsFuneral  bool
 	FuneralURL string
@@ -283,6 +286,9 @@ func appendIntention(list []intentionView, intention intentions.Intention, week 
 		SeriesURL: seriesLink(week, intention.SeriesID),
 		EditURL:   editURL(week, intention.ID),
 		DeleteURL: deleteURL(week, intention.ID),
+
+		DeceasedID: intention.DeceasedID,
+		Bold:       intention.BoldRunes(),
 
 		OrderedBy:  intention.OrderedBy,
 		IsFuneral:  intention.DeceasedID > 0,

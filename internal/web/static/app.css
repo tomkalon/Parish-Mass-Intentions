@@ -3194,6 +3194,56 @@ a.badge-funeral:hover {
 }
 
 
+.print-designs {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+	gap: 12px;
+}
+
+.print-design {
+	position: relative;
+	display: grid;
+	align-content: start;
+	gap: 6px;
+	padding: 10px;
+	border: 2px solid var(--line);
+	border-radius: var(--radius);
+	cursor: pointer;
+}
+
+.print-design:hover {
+	border-color: var(--line-strong);
+}
+
+.print-design:has(input:checked) {
+	border-color: var(--accent);
+	background: var(--accent-soft);
+}
+
+.print-design:has(input:focus-visible) {
+	outline: 3px solid var(--accent);
+	outline-offset: 2px;
+}
+
+.print-design input {
+	position: absolute;
+	opacity: 0;
+}
+
+.print-design-sheet {
+	width: 100%;
+	border: 1px solid var(--line);
+}
+
+.print-design-name {
+	font-weight: 700;
+}
+
+.print-design .hint {
+	margin: 0;
+	font-size: 14px;
+}
+
 .checkbox-hint {
 	display: block;
 	color: var(--muted);
@@ -7123,6 +7173,13 @@ a.scal-cell.is-selected:hover {
 	width: 82px;
 }
 
+.checkbox.print-address {
+	min-height: 30px;
+	margin: 0 4px;
+	padding: 0 8px;
+	font-size: 13px;
+}
+
 .print-reset {
 	display: inline-flex;
 	align-items: center;
@@ -7843,4 +7900,37 @@ form.is-sending button[type="submit"],
 form.is-sending input[type="submit"] {
 	cursor: progress;
 	opacity: .75;
+}
+
+.content-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+}
+
+.bold-toggle {
+	gap: 6px;
+	min-height: 30px;
+	margin-bottom: 6px;
+	background: none;
+	font-family: inherit;
+	font-size: 14px;
+	cursor: pointer;
+}
+
+.bold-toggle strong {
+	font-weight: 800;
+}
+
+.bold-toggle:disabled {
+	opacity: 0.5;
+	cursor: default;
+}
+
+.bold-preview {
+	margin: 6px 0 0;
+	font-size: 13px;
+	overflow-wrap: anywhere;
+	white-space: pre-wrap;
 }

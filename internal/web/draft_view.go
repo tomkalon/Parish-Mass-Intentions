@@ -114,7 +114,7 @@ func (h *handler) restoredForm(w http.ResponseWriter, start time.Time) (*formVie
 	}
 
 	form := newFormView(start, d.Day, d.Time)
-	form.Content = d.Content
+	form.Content, form.Bold = d.Content, d.Bold
 	form.IsOutsideParish = d.Outside
 	form.IsDeceased = d.Deceased
 	form.IsGregorian = d.Gregorian
@@ -190,6 +190,7 @@ func draftFromForm(form url.Values) (draft.Draft, bool) {
 		Day:       form.Get("day"),
 		Time:      form.Get("time"),
 		Content:   form.Get("content"),
+		Bold:      form.Get("bold"),
 		Outside:   form.Get("outside") == "on",
 		Deceased:  form.Get("deceased") == "on",
 		Gregorian: form.Get("gregorian") == "on",

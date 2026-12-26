@@ -382,3 +382,26 @@ func TestSaveFuneralGregJoinedKeepsOtherSettings(t *testing.T) {
 		t.Error("FuneralGregJoined stayed true after saving false")
 	}
 }
+
+func TestSavePrintAddressHidden(t *testing.T) {
+	db := newTestDB(t)
+	if err := SaveParish(db, Setting{ParishName: "Parafia", Address: "Rzezawa 1"}); err != nil {
+		t.Fatal(err)
+	}
+
+	if got, _ := Load(db); got.PrintedAddress() != "Rzezawa 1" {
+		t.Fatalf("default PrintedAddress = %q, want the address", got.PrintedAddress())
+	}
+	for _, hidden := range []bool{true, false} {
+		if err := SavePrintAddressHidden(db, hidden); err != nil {
+			t.Fatal(err)
+		}
+		got, err := Load(db)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got.PrintAddressHidden != hidden || got.Address != "Rzezawa 1" || (got.PrintedAddress() == "") != hidden {
+			t.Errorf("hidden %v: saved %v, Address %q, PrintedAddress %q", hidden, got.PrintAddressHidden, got.Address, got.PrintedAddress())
+		}
+	}
+}

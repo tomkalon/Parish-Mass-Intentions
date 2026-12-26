@@ -167,13 +167,13 @@ func TestWeekDOCX(t *testing.T) {
 	week.has(t,
 		"INTENCJE MSZY ŚWIĘTYCH",
 		"2 – 8 listopada 2026",
-		"Poniedziałek", "2 listopada",
+		"Poniedziałek\t2 listopada",
+		"Środa\t4 listopada\twspomnienie św. Karola Boromeusza",
 		"\t18:00\t1.\t+ Jan Kowalski",
 		"\t\t2.\t+ Anna Nowak",
-		"\t\t\tpoza parafią · + Tadeusz Wójcik",
-		"wspomnienie św. Karola Boromeusza",
+		"\t\tpoza parafią:\t+ Tadeusz Wójcik",
 		"— brak intencji —",
-		"Niedziela", "\t10:00\tZa parafian",
+		"Niedziela\t8 listopada", "\t10:00\tZa parafian",
 	)
 	week.lacks(t, "Ukryta intencja")
 	if week.tables != 7 {
@@ -183,8 +183,8 @@ func TestWeekDOCX(t *testing.T) {
 	if !strings.Contains(document, `<w:smallCaps/><w:spacing w:val="13"/><w:sz w:val="21"/><w:szCs w:val="21"/></w:rPr><w:t xml:space="preserve">Niedziela</w:t>`) {
 		t.Error("Sunday is not in small capitals like on the PDF")
 	}
-	if strings.Count(document, `<w:bottom w:val="single" w:sz="5"`) != 12 {
-		t.Errorf("day lines = %d, want 6 days × 2 cells (no line under Sunday)", strings.Count(document, `<w:bottom w:val="single" w:sz="5"`))
+	if strings.Count(document, `<w:top w:val="single" w:sz="12"`) != 7 {
+		t.Errorf("day lines = %d, want one above every day", strings.Count(document, `<w:top w:val="single" w:sz="12"`))
 	}
 	if !strings.Contains(week.parts["word/styles.xml"], `w:ascii="Liberation Serif"`) || !strings.Contains(week.parts["word/fontTable.xml"], `<w:altName w:val="Times New Roman"/>`) {
 		t.Error("built-in print font is not Liberation Serif with Times New Roman as fallback")
@@ -207,8 +207,8 @@ func TestWeekDOCX(t *testing.T) {
 	day := getDOCX(t, h, "/print.docx?week=2026-11-02&day=2026-11-08", "intencje-2026-11-08.docx")
 	day.has(t, "8 listopada 2026", "\t10:00\tZa parafian")
 	day.lacks(t, "+ Jan Kowalski")
-	if day.tables != 1 || strings.Contains(day.parts["word/document.xml"], `<w:tcBorders>`) {
-		t.Errorf("day print: %d tables, want one without a line under it", day.tables)
+	if day.tables != 1 {
+		t.Errorf("day print: %d tables, want one", day.tables)
 	}
 
 	blanks := getDOCX(t, h, "/print.docx?week=2026-11-02&set=1&blanks=1&lines=2", "intencje-2026-11-02-do-wpisania.docx")

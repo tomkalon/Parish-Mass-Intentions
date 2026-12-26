@@ -372,6 +372,7 @@ func MassesNamed(db *gorm.DB, id int, name string) (int64, error) {
 type namedRow struct {
 	ID      int
 	Content string
+	Bold    string
 }
 
 func namedMasses(db *gorm.DB, id int, name string) ([]namedRow, error) {
@@ -413,11 +414,18 @@ func RenameInMasses(tx *gorm.DB, id int, old, name string) (int64, error) {
 func renameRows(tx *gorm.DB, table string, rows []namedRow, old, name string) (int64, error) {
 	var changed int64
 	for _, row := range rows {
-		content := replaceName(row.Content, old, name)
+		mass := intentions.Intention{Content: row.Content, Bold: row.Bold}
+		content, bold := replaceNameBold(row.Content, old, name, mass.BoldRunes())
 		if content == row.Content {
 			continue
 		}
-		err := tx.Table(table).Where("id = ?", row.ID).Update("content", content).Error
+		fields := map[string]any{"content": content}
+		if row.Bold != "" {
+			mass.Content = content
+			mass.SetBold(bold)
+			fields["bold"] = mass.Bold
+		}
+		err := tx.Table(table).Where("id = ?", row.ID).Updates(fields).Error
 		if err != nil {
 			return 0, err
 		}
@@ -430,28 +438,44 @@ func renameRows(tx *gorm.DB, table string, rows []namedRow, old, name string) (i
 // replaceName changes old to name where old stands as whole words and is not
 // already a part of name.
 func replaceName(text, old, name string) string {
+	replaced, _ := replaceNameBold(text, old, name, nil)
+
+	return replaced
+}
+
+func replaceNameBold(text, old, name string, flags []bool) (string, []bool) {
+	flags = append(slices.Clone(flags), make([]bool, max(0, utf8.RuneCountInString(text)-len(flags)))...)
 	var b strings.Builder
+	var bold []bool
 	before := ' '
 	for rest := text; rest != ""; {
 		free := !isNameRune(before)
+		taken := 0
 		switch {
 		case free && strings.Contains(name, old) && startsWithName(rest, name):
 			b.WriteString(name)
 			rest = rest[len(name):]
+			taken = utf8.RuneCountInString(name)
+			bold = append(bold, flags[:taken]...)
 			before, _ = utf8.DecodeLastRuneInString(name)
 		case free && startsWithName(rest, old):
 			b.WriteString(name)
 			rest = rest[len(old):]
+			taken = utf8.RuneCountInString(old)
+			bold = append(bold, renamedBold(old, name, flags[:taken])...)
 			before, _ = utf8.DecodeLastRuneInString(old)
 		default:
 			r, size := utf8.DecodeRuneInString(rest)
 			b.WriteString(rest[:size])
 			rest = rest[size:]
+			taken = 1
+			bold = append(bold, flags[0])
 			before = r
 		}
+		flags = flags[taken:]
 	}
 
-	return b.String()
+	return b.String(), bold
 }
 
 func startsWithName(text, name string) bool {

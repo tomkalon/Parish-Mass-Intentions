@@ -831,6 +831,129 @@ if (updateProgress) {
 	}
 }
 
+const boldField = document.querySelector("[data-bold]");
+if (boldField) {
+	const content = document.getElementById("content");
+	const button = document.querySelector("[data-bold-toggle]");
+	const preview = document.querySelector("[data-bold-preview]");
+	const shown = preview.querySelector("span");
+	const isSpace = (char) => /\s/.test(char);
+
+	let text = [...content.value];
+	let flags = text.map(() => false);
+	for (const range of boldField.value.split(",")) {
+		const [from, to] = range.split("-").map(Number);
+		for (let i = from; i < to && i < flags.length; i++) {
+			flags[i] = true;
+		}
+	}
+
+	const draw = () => {
+		button.disabled = content.readOnly;
+		preview.hidden = content.readOnly || !flags.includes(true);
+		shown.replaceChildren();
+		for (let start = 0; start < text.length; ) {
+			let end = start;
+			while (end < text.length && flags[end] === flags[start]) {
+				end++;
+			}
+			const part = document.createElement(flags[start] ? "strong" : "span");
+			part.textContent = text.slice(start, end).join("");
+			shown.append(part);
+			start = end;
+		}
+	};
+
+	const store = () => {
+		const ranges = [];
+		flags.forEach((bold, i) => {
+			if (bold && !flags[i - 1]) {
+				ranges.push([i, i + 1]);
+			} else if (bold) {
+				ranges[ranges.length - 1][1] = i + 1;
+			}
+		});
+		const value = ranges.map((range) => range.join("-")).join(",");
+		if (value !== boldField.value) {
+			boldField.value = value;
+			boldField.dispatchEvent(new Event("change", { bubbles: true }));
+		}
+	};
+
+	const sync = () => {
+		if (!content.readOnly) {
+			const next = [...content.value];
+			const shorter = Math.min(text.length, next.length);
+			let head = 0;
+			while (head < shorter && text[head] === next[head]) {
+				head++;
+			}
+			let tail = 0;
+			while (tail < shorter - head && text[text.length - 1 - tail] === next[next.length - 1 - tail]) {
+				tail++;
+			}
+			const replaced = flags.slice(head, text.length - tail);
+			const inside = replaced.length > 0
+				? replaced.every(Boolean)
+				: head > 0 && flags[head - 1] && flags[head] === true;
+			const middle = next.slice(head, next.length - tail).map(() => inside);
+			flags = [...flags.slice(0, head), ...middle, ...flags.slice(text.length - tail)];
+			text = next;
+			store();
+		}
+		draw();
+	};
+
+	const toggle = () => {
+		if (content.readOnly) {
+			return;
+		}
+		sync();
+		let start = [...content.value.slice(0, content.selectionStart)].length;
+		let end = [...content.value.slice(0, content.selectionEnd)].length;
+		if (start === end) {
+			while (start > 0 && !isSpace(text[start - 1])) {
+				start--;
+			}
+			while (end < text.length && !isSpace(text[end])) {
+				end++;
+			}
+		}
+		while (start < end && isSpace(text[start])) {
+			start++;
+		}
+		while (end > start && isSpace(text[end - 1])) {
+			end--;
+		}
+		if (start === end) {
+			return;
+		}
+		const on = !flags.slice(start, end).every(Boolean);
+		flags = flags.map((bold, i) => (i >= start && i < end ? on : bold));
+		store();
+		draw();
+	};
+
+	button.addEventListener("mousedown", (event) => event.preventDefault());
+	button.addEventListener("click", () => {
+		toggle();
+		content.focus();
+	});
+	content.addEventListener("keydown", (event) => {
+		if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === "b") {
+			event.preventDefault();
+			toggle();
+		}
+	});
+	content.addEventListener("input", sync);
+	content.form.addEventListener("change", (event) => {
+		if (event.target !== boldField) {
+			setTimeout(sync, 0);
+		}
+	});
+	draw();
+}
+
 const funeralBox = document.getElementById("funeral-box");
 if (funeralBox) {
 	const fields = document.getElementById("funeral-fields");

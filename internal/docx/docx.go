@@ -62,6 +62,7 @@ type Line struct {
 	Style string
 	Width float64
 	Space float64
+	Color string
 }
 
 func Single(width float64) *Line { return &Line{Style: "single", Width: width} }
@@ -140,6 +141,7 @@ type Cell struct {
 	Span       int
 	Borders    Borders
 	Padding    *Padding
+	Shade      string
 }
 
 func (p Paragraph) writeBlock(b *builder) { b.paragraph(p) }
@@ -464,7 +466,11 @@ func (b *builder) border(side string, line *Line) {
 	if line == nil {
 		return
 	}
-	b.WriteString(`<w:` + side + ` w:val="` + line.Style + `" w:sz="` + strconv.Itoa(line.eighths()) + `" w:space="` + strconv.Itoa(int(line.Space+0.5)) + `" w:color="000000"/>`)
+	color := line.Color
+	if color == "" {
+		color = "000000"
+	}
+	b.WriteString(`<w:` + side + ` w:val="` + line.Style + `" w:sz="` + strconv.Itoa(line.eighths()) + `" w:space="` + strconv.Itoa(int(line.Space+0.5)) + `" w:color="` + color + `"/>`)
 }
 
 func (b *builder) borders(tag string, br Borders, table bool) {
@@ -531,6 +537,9 @@ func (b *builder) table(t Table) {
 				b.WriteString(`<w:gridSpan w:val="` + strconv.Itoa(span) + `"/>`)
 			}
 			b.borders("tcBorders", cell.Borders, false)
+			if cell.Shade != "" {
+				b.WriteString(`<w:shd w:val="clear" w:color="auto" w:fill="` + cell.Shade + `"/>`)
+			}
 			if cell.Padding != nil {
 				b.padding("tcMar", *cell.Padding)
 			}

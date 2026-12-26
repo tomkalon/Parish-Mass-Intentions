@@ -242,7 +242,7 @@ func TestWeekShowsIntentions(t *testing.T) {
 		`<span class="intention-text">&#43;&#43; Jan i Rozalia Leżanka</span>`,
 		`<a class="action" href="/?edit=1&amp;week=2026-11-02" aria-label="Edytuj intencję 1. z godz. 6:30"><svg`,
 		`<a class="action action-delete" href="/?delete=1&amp;week=2026-11-02" aria-label="Usuń intencję 1. z godz. 6:30"><svg`,
-		`<span class="outside-title">Poza parafią</span> <span class="outside-note">odprawiane gdzie indziej · nie zajmują tej Mszy · na wydruku w nawiasie</span>`,
+		`<span class="outside-title">Poza parafią</span> <span class="outside-note">odprawiane gdzie indziej · nie zajmują tej Mszy · na wydruku pod napisem „poza parafią”</span>`,
 		`<span class="intention-text">(&#43; Anna Kutyba (greg.))</span>`,
 		`<span class="print-state" title="Na wydruku w nawiasie, pod Mszą o tej godzinie">w nawiasie</span>`,
 		`<div class="mass-columns" aria-hidden="true"><span>Godz.</span>`,

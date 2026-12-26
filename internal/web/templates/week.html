@@ -329,7 +329,7 @@
 								{{- else}}
 								<span class="number">{{.Number}}.</span>
 								<span class="kinds">{{template "kinds" .}}</span>
-								<span class="intention-text">{{.Content}}{{with .OrderedBy}} <span class="ordered-by">– {{.}}</span>{{end}}</span>
+								<span class="intention-text">{{range .Parts}}{{if .Bold}}<strong>{{.Text}}</strong>{{else}}{{.Text}}{{end}}{{end}}{{with .OrderedBy}} <span class="ordered-by">– {{.}}</span>{{end}}</span>
 								{{template "print-state" .}}
 								{{template "amount" .}}
 								<span class="intention-actions">
@@ -343,13 +343,13 @@
 						{{- end}}
 						{{- if .Outside}}
 						<div class="outside-pocket">
-						<p class="outside-label"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2 8.2 8 3l6 5.2"/><path d="M4 7.4V13h3.5"/><path d="M10 11h5.2m-2-2 2 2-2 2"/></svg><span class="outside-title">Poza parafią</span> <span class="outside-note">odprawiane gdzie indziej · nie zajmują tej Mszy · na wydruku w nawiasie</span></p>
+						<p class="outside-label"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2 8.2 8 3l6 5.2"/><path d="M4 7.4V13h3.5"/><path d="M10 11h5.2m-2-2 2 2-2 2"/></svg><span class="outside-title">Poza parafią</span> <span class="outside-note">odprawiane gdzie indziej · nie zajmują tej Mszy · na wydruku pod napisem „poza parafią”</span></p>
 						<ol class="intentions outside">
 							{{- range .Outside}}
 							<li class="intention{{template "row-kind" .}}"{{if .ID}} id="i-{{.ID}}"{{end}}{{with .Kinds}} data-kinds="{{.}}"{{end}}>
 								<span class="number">{{.Number}}.</span>
 								<span class="kinds">{{template "kinds" .}}</span>
-								<span class="intention-text">({{.Content}}{{with .OrderedBy}} – {{.}}{{end}})</span>
+								<span class="intention-text">({{range .Parts}}{{if .Bold}}<strong>{{.Text}}</strong>{{else}}{{.Text}}{{end}}{{end}}{{with .OrderedBy}} – {{.}}{{end}})</span>
 								{{template "print-state" .}}
 								{{template "amount" .}}
 								<span class="intention-actions">

@@ -7173,9 +7173,17 @@ a.scal-cell.is-selected:hover {
 	width: 82px;
 }
 
-.checkbox.print-address {
+.print-fontbar-checks {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: flex-end;
+	gap: 0 4px;
+	margin-left: auto;
+}
+
+.print-fontbar-checks .checkbox {
 	min-height: 30px;
-	margin: 0 4px;
+	margin: 0;
 	padding: 0 8px;
 	font-size: 13px;
 }

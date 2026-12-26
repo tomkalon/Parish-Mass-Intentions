@@ -55,7 +55,6 @@ func (m hiddenMode) prints(hidden bool) bool {
 type printOptions struct {
 	Hidden     hiddenMode
 	Day        time.Time
-	Single     bool
 	Blanks     bool
 	Lines      int
 	Extra      bool
@@ -71,7 +70,6 @@ func parsePrintOptions(query url.Values, selectedSchedule int, schedules []masse
 
 	opts := printOptions{
 		Hidden:     hidden,
-		Single:     query.Get("single") == "1",
 		Blanks:     query.Get("blanks") == "1",
 		Lines:      1,
 		Extra:      query.Get("extra") == "1",
@@ -111,9 +109,6 @@ func (o printOptions) query(week string) string {
 	}
 	if param := o.Hidden.param(); param != "" {
 		query += "&hidden=" + param
-	}
-	if o.Single {
-		query += "&single=1"
 	}
 	if !o.Blanks {
 		return query

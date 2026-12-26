@@ -583,6 +583,7 @@ func (h *handler) printPreview(w http.ResponseWriter, r *http.Request) {
 
 	view := newPrintView(start, list, opts, schedules)
 	view.Font = h.printFontBar(r)
+	view.Font.HasSingle = true
 	view.DOCX = newDocxSave(r, view.DOCXURL())
 	view.Message = savedMessage(r)
 	render(w, http.StatusOK, printTemplate, view)
@@ -698,7 +699,7 @@ func (h *handler) weekPrint(w http.ResponseWriter, r *http.Request) (weekView, p
 		serverError(w)
 		return weekView{}, pdfOptions{}, "", false
 	}
-	opts := pdfOptions{hidden: options.Hidden, day: options.Day, planned: planned, single: options.Single, names: h.boldNames()}
+	opts := pdfOptions{hidden: options.Hidden, day: options.Day, planned: planned, names: h.boldNames()}
 	opts.look, _ = h.printLook(setting)
 	if options.Blanks {
 		opts.blanks = options.Lines

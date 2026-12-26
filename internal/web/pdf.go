@@ -100,6 +100,7 @@ type pdfLook struct {
 	family string
 	scale  float64
 	design printDesign
+	single bool
 }
 
 type pdfRun struct {
@@ -125,7 +126,6 @@ type pdfOptions struct {
 	blanks  int
 	extra   bool
 	planned map[string][]time.Time
-	single  bool
 	look    pdfLook
 }
 
@@ -679,7 +679,7 @@ func printableMasses(masses []massView, opts pdfOptions) []printedMass {
 }
 
 func isNumbered(group []printedIntention, opts pdfOptions) bool {
-	return len(group) > 1 || opts.single && len(group) == 1
+	return len(group) > 1 || opts.look.single && len(group) == 1
 }
 
 func printedGroup(list []intentionView, outside bool, opts pdfOptions) []printedIntention {

@@ -40,6 +40,7 @@ type Setting struct {
 	PrintScale         int                 `json:"print_scale" gorm:"not null;default:0"`
 	PrintDesign        string              `json:"print_design" gorm:"not null;default:''"`
 	PrintAddressHidden bool                `json:"print_address_hidden" gorm:"not null;default:false"`
+	PrintSingleNumber  bool                `json:"print_single_number" gorm:"not null;default:false"`
 	PrintNamesBold     bool                `json:"print_names_bold" gorm:"not null;default:false"`
 	FuneralGregJoined  bool                `json:"funeral_greg_joined" gorm:"not null;default:false"`
 
@@ -136,6 +137,10 @@ func SavePrintLook(db *gorm.DB, font string, scale int) error {
 
 func SavePrintDesign(db *gorm.DB, design string) error {
 	return upsert(db, Setting{PrintDesign: design}, "print_design")
+}
+
+func SavePrintSingleNumber(db *gorm.DB, on bool) error {
+	return upsert(db, Setting{PrintSingleNumber: on}, "print_single_number")
 }
 
 func SavePrintNamesBold(db *gorm.DB, bold bool) error {

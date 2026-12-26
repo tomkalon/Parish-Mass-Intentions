@@ -157,7 +157,7 @@ func (h *handler) yearPDFBytes(year int, opts pdfOptions) (*bytes.Buffer, error)
 }
 
 func (h *handler) yearOptions(values url.Values) pdfOptions {
-	opts := pdfOptions{hidden: hiddenSkip, single: values.Get("single") == "1", look: h.loadPrintLook(), names: h.boldNames()}
+	opts := pdfOptions{hidden: hiddenSkip, look: h.loadPrintLook(), names: h.boldNames()}
 	if values.Get("hidden") == "1" {
 		opts.hidden = hiddenInclude
 	}
@@ -176,7 +176,6 @@ func (h *handler) yearPrintPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	showHidden := query.Get("hidden") == "1"
-	single := query.Get("single") == "1"
 
 	from, to := yearSpan(year)
 	var hidden int64
@@ -203,10 +202,6 @@ func (h *handler) yearPrintPage(w http.ResponseWriter, r *http.Request) {
 	if showHidden {
 		saveFields = append(saveFields, previewField{Name: "hidden", Value: "1"})
 	}
-	if single {
-		pdfQuery.Set("single", "1")
-		saveFields = append(saveFields, previewField{Name: "single", Value: "1"})
-	}
 
 	view := previewView{
 		Title:     fmt.Sprintf("Wydruk roku %d", year),
@@ -221,15 +216,12 @@ func (h *handler) yearPrintPage(w http.ResponseWriter, r *http.Request) {
 			Label:    "Pokaż ukryte intencje (" + strconv.FormatInt(hidden, 10) + ")",
 			Checked:  showHidden,
 			Disabled: hidden == 0,
-		}, {
-			Name:    "single",
-			Label:   "Numer przy jednej intencji",
-			Checked: single,
 		}},
 		Save: &previewSave{Action: "/print/year/save", Hidden: saveFields},
 		DOCX: newDocxSave(r, "/print/year.docx?"+pdfQuery.Encode()),
 		Font: h.printFontBar(r),
 	}
+	view.Font.HasSingle = true
 
 	renderPreview(w, r, view)
 }
@@ -306,9 +298,6 @@ func (h *handler) saveYearPDF(w http.ResponseWriter, r *http.Request) {
 	back := url.Values{"year": {strconv.Itoa(year)}, "week": {r.PostForm.Get("week")}}
 	if showHidden {
 		back.Set("hidden", "1")
-	}
-	if r.PostForm.Get("single") == "1" {
-		back.Set("single", "1")
 	}
 
 	path, err := h.saveFile(yearFilename(year))

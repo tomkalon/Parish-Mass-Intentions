@@ -92,18 +92,64 @@ func TestSingleIntentionNumber(t *testing.T) {
 	if got := numbers(pdfOptions{}); !slices.Equal(got, []int{0, 0, 0}) {
 		t.Errorf("default numbers = %v, want none", got)
 	}
-	if got := numbers(pdfOptions{single: true}); !slices.Equal(got, []int{1, 1, 1}) {
+	if got := numbers(pdfOptions{look: pdfLook{single: true}}); !slices.Equal(got, []int{1, 1, 1}) {
 		t.Errorf("numbers = %v, want 1 everywhere", got)
 	}
 }
 
-func TestSingleNumberChoiceIsNotRemembered(t *testing.T) {
+func TestSingleNumberChoiceIsRemembered(t *testing.T) {
 	h := newTestHandler(t, time.Date(2026, 12, 15, 10, 0, 0, 0, intentions.TimeZone))
-
+	h.fonts = psalmCatalog(t)
+	seedPaid(t, h.db, "2025-05-06 18:00", false, "+ Jan", 0)
+	seedPaid(t, h.db, "2026-12-21 18:00", false, "+ Jan", 0)
 	checked := `id="p-single" name="single" value="1" checked`
-	page := getPrintPage(t, h, "/print?week=2026-12-21&single=1")
-	checkBody(t, page, checked, `/pdf?week=2026-12-21&amp;single=1`, `/print.docx?week=2026-12-21&amp;single=1`)
-	if strings.Contains(getPrintPage(t, h, "/print?week=2026-12-21"), checked) {
-		t.Error("the choice was remembered")
+
+	printed := func(target string) bool {
+		t.Helper()
+		rec := serveRouter(t, h.db, http.MethodGet, target, nil)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("%s: status %d", target, rec.Code)
+		}
+
+		return slices.ContainsFunc(readDOCX(t, rec.Body.Bytes()).paragraphs, func(p string) bool {
+			return strings.Contains(p, "1.\t+ Jan")
+		})
+	}
+
+	steps := []struct {
+		name   string
+		single []string
+		want   bool
+	}{
+		{"nothing chosen yet", nil, false},
+		{"checked", []string{"0", "1"}, true},
+		{"form without the field keeps the choice", nil, true},
+		{"unchecked", []string{"0"}, false},
+	}
+	for _, step := range steps {
+		form := url.Values{"font": {""}, "scale": {"100"}, "back": {"/print"}}
+		if step.single != nil {
+			form["single"] = step.single
+		}
+		if rec := postForm(t, h.savePrintFont, "/print/font", form); rec.Code != http.StatusSeeOther {
+			t.Fatalf("%s: status %d", step.name, rec.Code)
+		}
+
+		for _, page := range []string{"/print?week=2026-12-21", "/print?week=2026-12-28", "/print?week=2026-12-21&day=2026-12-21", "/print/year?year=2025"} {
+			body := serveRouter(t, h.db, http.MethodGet, page, nil).Body.String()
+			checkBody(t, body, `id="p-single"`)
+			if got := strings.Contains(body, checked); got != step.want {
+				t.Errorf("%s: %s checked = %v, want %v", step.name, page, got, step.want)
+			}
+		}
+		for _, file := range []string{"/print.docx?week=2026-12-21", "/print.docx?week=2026-12-21&day=2026-12-21", "/print/year.docx?year=2025"} {
+			if got := printed(file); got != step.want {
+				t.Errorf("%s: %s numbered = %v, want %v", step.name, file, got, step.want)
+			}
+		}
+	}
+
+	if body := serveRouter(t, h.db, http.MethodGet, "/register?week=2026-12-21", nil).Body.String(); strings.Contains(body, `name="single"`) {
+		t.Error("the register offers numbering, which it does not use")
 	}
 }

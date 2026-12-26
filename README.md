@@ -35,7 +35,7 @@ Działa jako zwykły program dla Windows (`Intencje Mszalne.exe`), z jednym okne
 - **Wygląd wydruku**: w Ustawieniach do wyboru „Linie”, „Szare paski” i „Dni na przemian” – dla wydruku tygodnia, dnia i roku.
 - **Pogrubienie na wydruku**: w panelu intencji zaznacz tekst, np. imię zmarłego, i kliknij „Pogrub” (Ctrl+B). W Ustawieniach można też włączyć pogrubianie samego imienia zmarłego w Mszach po pogrzebie.
 - **Adres parafii na wydruku**: pole „Adres parafii” w podglądzie, obok czcionki i wielkości tekstu. Wybór jest zapamiętywany i dotyczy wszystkich wydruków (PDF i DOCX).
-- **Numer przy jednej intencji**: domyślnie numery są dopiero od dwóch intencji na Mszy; checkbox w podglądzie tygodnia, dnia i roku dodaje „1.” także pojedynczym. Ten wybór nie jest zapamiętywany.
+- **Numer przy jednej intencji**: domyślnie numery są dopiero od dwóch intencji na Mszy; checkbox w podglądzie tygodnia, dnia i roku dodaje „1.” także pojedynczym. Pole jest obok „Adres parafii”, a wybór jest zapamiętywany.
 - **Wydruk całego roku**: w kalendarzu rocznym minionego roku (z intencjami) przycisk „Wydruk całego roku (PDF)” tworzy jeden plik ze wszystkimi tygodniami tego roku, każdy od nowej strony, z numeracją „str. N z M”. Pierwszy i ostatni tydzień obejmują tylko dni tego roku, a tygodnie bez intencji są pomijane. Plik można zapisać przyciskiem „Zapisz plik PDF”. Ukryte intencje są dołączane na życzenie.
 - **Ukrywanie na wydruku**: checkbox „Ukryj na wydruku” w formularzu. Ukryta intencja zostaje w widoku tygodnia (wyszarzona, z oznaczeniem), a w podglądzie wydruku można ją dołączyć checkboxem „Pokaż ukryte intencje”.
 - **Wydruk z miejscami do wpisania** (opcja „Miejsca do wpisania” w podglądzie wydruku), żeby uzupełnić tydzień długopisem:
